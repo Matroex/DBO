@@ -246,5 +246,11 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  // Mapa: parametry ścieżki trafiają na postać w walce.
  const state={hero:{hp:1,ki:1,waveEnabled:false}};
  await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
- assert.equal(state.hero.kiTree.kiZap.value,20);assert.equal(state.hero.kiAwake,false);
+ assert.equal(state.hero.kiTree.kiZap.value,20);assert.equal(state.hero.kiAwake,false);assert.equal(state.hero.kiTree.manual,undefined);
+ // Wyłącznik samoczynnych umiejętności jest zapamiętany dla postaci i trafia do walki na mapie.
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'ki',node:0,level:0})).tree.auto,false);
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.manual,true);
+ assert.equal((await service.read(player.id,hero.id)).tree.auto,false);
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'ki',node:0,level:1})).tree.auto,true);
 });

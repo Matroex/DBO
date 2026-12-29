@@ -23,12 +23,13 @@ const effects={
  kiTraining:v=>'+'+v+'% wyniku treningu KI',
  kiAura:(v,k,p,t,n)=>'gdy masz więcej KI, przeciwnik traci tę różnicę (najwyżej '+p+'% statystyki): '+stats.slice(0,n).join(', '),
  kiDisintegrate:(v,k,p)=>p+'% szansy co turę, po trafieniu przeciwnik traci '+v+'% maks. HP co turę do końca walki',
- kiAwaken:v=>v+'% szansy na podwojoną KI w walce',
+ kiAwaken:(v,k,p)=>v+'% szansy na KI większą o '+p+'% w walce',
  kiDominance:(v,k,p)=>'+'+v+' do bazowych obrażeń technik za każdy 1% przewagi KI (liczone do '+p+'%)',
  kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur'
 };
 function effectText(node,level){
- const value=Math.round((node.value+node.step*level)*1000)/1000,cost=node.kiCost+node.kiCostStep*level;
+ // Węzeł 15: siła to 1. poziom, przyrost od 2.
+ const value=Math.round((node.value+node.step*(node.effect==='kiDominance'?level-1:level))*1000)/1000,cost=node.kiCost+node.kiCostStep*level;
  return Object.hasOwn(effects,node.effect)?effects[node.effect](pl(value),pl(cost),pl(node.extra),node.cooldown,value):'+'+pl(value)+'% (bonus kategorii)';
 }
 const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_locked:'Drzewko otwiera się po pierwszym odrodzeniu.',rebirth_conflict:'Stan się zmienił. Spróbuj jeszcze raz.',tree_path_locked:'Masz już wybraną inną ścieżkę.',tree_node_closed:'Tego węzła nie da się teraz kupić.',tree_points:'Masz za mało punktów odrodzenia.',insufficient_funds:'Masz za mało Zeni.'};
@@ -58,8 +59,8 @@ export function initRebirthTree({root,api,characterId,changed}){
   parts??=build();
   const tree=data.tree,[,label,background,places]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
   const locked=!!tree.path&&tree.path!==shown,levels=tree.path===shown?tree.levels:nodes.map(()=>0),total=levels.reduce((a,b)=>a+b,0);
-  // Najwyżej 2 poziomy węzła na odrodzenie; kolejny węzeł otwiera 1. poziom poprzedniego.
-  const ready=i=>!!nodes[i].effect&&nodes[i].value+nodes[i].step>0&&nodes[i].cost>0,cap=i=>Math.min(nodes[i].levels,2*data.count);
+  // Najwyżej tyle poziomów węzła na odrodzenie, ile ustawia kreator; kolejny węzeł otwiera 1. poziom poprzedniego.
+  const ready=i=>!!nodes[i].effect&&nodes[i].value+nodes[i].step>0&&nodes[i].cost>0,cap=i=>Math.min(nodes[i].levels,tree.levelsPerRebirth*data.count);
   const open=i=>!locked&&ready(i)&&(!i||levels[i-1]>0)&&levels[i]<cap(i);
   const stage=h('div',{class:'dbi-tree-stage'},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
    const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
@@ -76,13 +77,18 @@ export function initRebirthTree({root,api,characterId,changed}){
    info.push(h('p',{},'Poziom '+level+' / '+node.levels+' · koszt poziomu: '+node.cost+' pkt'));
    if(level)info.push(h('p',{},'Teraz: '+effectText(node,level)));
    if(level<node.levels)info.push(h('p',{},'Następny poziom: '+effectText(node,level+1)));
-   if(level&&level<node.levels&&level>=cap(selected))info.push(h('p',{},'Kolejny poziom po następnym odrodzeniu (2 poziomy na odrodzenie).'));
+   if(level&&level<node.levels&&level>=cap(selected))info.push(h('p',{},'Kolejny poziom po następnym odrodzeniu (poziomów na odrodzenie: '+tree.levelsPerRebirth+').'));
   }
   if(open(selected)){
    const button=h('button',{type:'button',class:'dbi-rb-button',onclick:()=>{
     if(confirmClick(tree.path?'Kupić poziom za '+node.cost+' pkt?':'Ścieżkę wybierasz na zawsze. Kupić węzeł 1 ścieżki '+label+' za '+node.cost+' pkt?'))void send('unlock',selected,level);
    }},level?'Ulepsz':'Odblokuj');
    button.disabled=busy||tree.free<node.cost;info.push(button);
+  }
+  // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się na mapie same; gracz może to wyłączyć.
+  if(shown==='ki'&&nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
+   const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności na mapie odpalają się same: '+(tree.auto?'TAK':'NIE'));
+   toggle.disabled=busy;info.push(toggle);
   }
   if(total&&tree.resetZeni){
    const reset=h('button',{type:'button',class:'dbi-tree-reset',onclick:()=>{if(confirmClick('Zresetować węzły za '+tree.resetZeni+' Zeni? Punkty wrócą, ścieżka zostaje.'))void send('reset',0,total);}},'Zresetuj punkty ('+tree.resetZeni+' Zeni)');

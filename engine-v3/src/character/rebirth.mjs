@@ -40,7 +40,7 @@ async function state(c,characterId,{lock=false}={}){
  const {revisionId,rules,starter}=await published(c);
  if(!rules)return null;
  const {rows:[hero]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
- const {rows:[row]}=await c.query('SELECT count,points,bonuses,baselines,tree_path,tree_nodes,tree_spent,tree_levels FROM character_rebirth WHERE character_id=$1'+(lock?' FOR UPDATE':''),[characterId]);
+ const {rows:[row]}=await c.query('SELECT count,points,bonuses,baselines,tree_path,tree_nodes,tree_spent,tree_levels,tree_auto FROM character_rebirth WHERE character_id=$1'+(lock?' FOR UPDATE':''),[characterId]);
  const count=row?.count??0,wall=wallLevel(rules,count),all=await totals(c,characterId,revisionId,hero.level,wall);
  const progress=rebirthProgress(rules,count,sinceBaseline(all,row?.baselines));
  const {rows}=await c.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki','divineKi')",[characterId]);
@@ -49,7 +49,7 @@ async function state(c,characterId,{lock=false}={}){
  for(const key of trainedStats)if(current[key]!==undefined)after[key]=statAfterRebirth(current[key],Number(starter[key]??0),progress.removalPct);
  return {rules,all,progress,row,view:{enabled:true,count,maxRebirths:rules.maxRebirths,level:hero.level,wall,wallStep:rules.wallStep,
   canRebirth:hero.level>=wall&&count<rules.maxRebirths,points:row?.points??0,bonuses:row?.bonuses??{},
-  tree:{free:row?row.points-row.tree_spent:0,path:row?.tree_path??null,levels:treeLevels(row?.tree_nodes,row?.tree_levels),resetZeni:rules.tree.resetZeni,paths:rules.tree.paths},
+  tree:{free:row?row.points-row.tree_spent:0,path:row?.tree_path??null,levels:treeLevels(row?.tree_nodes,row?.tree_levels),auto:row?.tree_auto??true,levelsPerRebirth:rules.tree.levelsPerRebirth,resetZeni:rules.tree.resetZeni,paths:rules.tree.paths},
   readiness:progress.readiness,removalPct:progress.removalPct,categories:progress.categories,stats:{current,after},
   expBonusPct:rules.expBonusPct*count,nextExpBonusPct:rules.expBonusPct*(count+1),
   pressurePct:pressurePct(rules,count,hero.level),expPenaltyPct:(1-wallRemainder(rules,levelsOverWall(rules,count,hero.level)))*100}};
@@ -102,6 +102,7 @@ export class RebirthService{
   });
  }
  // Poziom węzła (kolejny węzeł otwiera 1. poziom poprzedniego) albo reset za Zeni.
+ // auto: level 1/0 włącza lub wyłącza samoczynne umiejętności na mapie.
  // level: poziom (przy resecie: suma poziomów) widziany przez gracza, więc podwójne kliknięcie nie kupi dwóch.
  tree(accountId,characterId,{action,path,node,level}){
   return this.run(accountId,characterId,async c=>{
@@ -114,10 +115,12 @@ export class RebirthService{
    if(action==='unlock'){
     const target=rules.tree.paths[path][node];
     if(levels[node]!==level)throw Error('rebirth_conflict');
-    if(!treeNodeOpen(target)||node&&!levels[node-1]||level>=treeLevelCap(target,row.count))throw Error('tree_node_closed');
+    if(!treeNodeOpen(target)||node&&!levels[node-1]||level>=treeLevelCap(target,row.count,rules.tree.levelsPerRebirth))throw Error('tree_node_closed');
     if(row.points-row.tree_spent<target.cost)throw Error('tree_points');
     levels[node]++;
     await c.query('UPDATE character_rebirth SET tree_path=$2,tree_nodes=$3,tree_spent=tree_spent+$4,tree_levels=$5 WHERE character_id=$1',[characterId,path,levels.filter(Boolean).length,target.cost,levels]);
+   }else if(action==='auto'){
+    await c.query('UPDATE character_rebirth SET tree_auto=$2 WHERE character_id=$1',[characterId,level===1]);
    }else{
     if(total!==level)throw Error('rebirth_conflict');
     if(!total||!rules.tree.resetZeni)throw Error('tree_node_closed');
@@ -136,7 +139,7 @@ const reply=(status,body)=>({status,body});
 const conflicts=['rebirth_disabled','rebirth_conflict','rebirth_locked','activity_busy','world_battle_busy','tree_path_locked','tree_node_closed','tree_points','insufficient_funds'];
 const whole=n=>Number.isSafeInteger(n)&&n>=0;
 const validCount=x=>Object.keys(x).length===1&&whole(x.expectedCount);
-const validTree=x=>Object.keys(x).length===4&&['unlock','reset'].includes(x.action)&&treePaths.some(([id])=>id===x.path)&&whole(x.node)&&x.node<treeNodeCount&&whole(x.level);
+const validTree=x=>Object.keys(x).length===4&&['unlock','reset','auto'].includes(x.action)&&treePaths.some(([id])=>id===x.path)&&whole(x.node)&&x.node<treeNodeCount&&whole(x.level)&&(x.action!=='auto'||x.level<=1);
 async function readBody(req,valid){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
  const chunks=[];let size=0;

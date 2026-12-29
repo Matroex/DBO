@@ -11,7 +11,7 @@ export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
 export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined;disintegrate?:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;minHitPct?:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined;stats?:{ki?:number}}
-export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput&{endurance?:number;enemyIntelligenceFactor?:number;techniqueBaseBonus?:number},random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;splitBasic?:boolean|undefined;noSkills?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
+export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput&{endurance?:number;enemyIntelligenceFactor?:number;techniqueBaseBonus?:number;heroIntelligenceBonus?:number;heroKiBonus?:number},random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;splitBasic?:boolean|undefined;noSkills?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
  const status=opts.statusRules??legacyWorldStatusRules;
  const definition=h.waveDefinition,id=h.techniqueId??'fala_uderzeniowa';
  const me=h as WorldAttackHero&EffectState,events:TurnEvent[]=[];
@@ -40,7 +40,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  // Naładowana technika strzela zamiast zwykłego ciosu.
  let wave=!!h.charge&&h.charge.turns<=0&&!!usable,action:'charge'|null=null;
  // [T-009] Umiejętności drzewka odpalają się same, gdy są odnowione i starcza KI; zabierają turę.
- if(!wave&&!opts.noSkills)for(const skill of ['overload','drain','zap'] as const){
+ if(!wave&&!opts.noSkills&&!h.kiTree?.manual)for(const skill of ['overload','drain','zap'] as const){
   const node=h.kiTree?.[kiSkillIds[skill]],last=h.kiUsed?.[skill],e=targets.find(x=>x.hp>0);
   if(!node||!e||(skill==='overload'&&h.kiOverload)||(last!==undefined&&turn-last<=node.cooldown))continue;
   const cost=kiSkillCost(kiSkillIds[skill],node,h.ki,me.maxKi??h.ki);
@@ -50,7 +50,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   if(hit&&skill==='overload')h.kiOverload=node.extra;
   // Mobki nie mają paska KI: jak przy technikach wyssanie liczy się od maks. KI postaci.
   if(hit&&skill==='drain')h.ki=round(Math.min(me.maxKi??h.ki,h.ki+(me.maxKi??0)*node.extra/100));
-  if(skill==='zap')results.push(hit&&e.hp>0?flat(e,(h.techniqueKi+(h.absorbed?.ki??0))*node.extra/100):{damage:0,critical:false,dodged:true,actual:0,defeated:false,target:e,wave:true});
+  if(skill==='zap')results.push(hit&&e.hp>0?flat(e,(h.techniqueKi+(h.absorbed?.ki??0)+(hitInput(e,true).heroKiBonus??0))*node.extra/100):{damage:0,critical:false,dodged:true,actual:0,defeated:false,target:e,wave:true});
   return {wave:false,techniqueId:null,results,action:null,counter};
  }
  if(h.charge&&h.charge.turns<=0)h.charge=undefined;
@@ -73,10 +73,10 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  selfEffects(me,fx,duration,events);
  // Obrażenia 0 i efekty: technika wspierająca, bez ciosu.
  const support=!!fx&&definition?.baseDamage===0;
- let shotPower=(_bonus:number)=>h.attack;
+ let shotPower=(_bonus:number,_ki=0)=>h.attack;
  if(wave&&definition){
   const scale=(1+(h.gathered?.[id]??0)/100)*(1+(definition.divine?mine?.divineTechPct?.pct??0:0)/100)*(1+(h.kiOverload??0)/100),ki=h.techniqueKi+(h.absorbed?.ki??0);
-  shotPower=bonus=>techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage+(definition.baseDamage>0?bonus:0),h.techniquePvm,ki,h.techniqueValuePct,h.techniqueDamagePct)*scale;
+  shotPower=(bonus,kiBonus=0)=>techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage+(definition.baseDamage>0?bonus:0),h.techniquePvm,ki+kiBonus,h.techniqueValuePct,h.techniqueDamagePct)*scale;
   if(h.gathered?.[id])h.gathered={...h.gathered,[id]:0};
  }
  // World Bossa nie da się ogłuszyć, zamienić w cukierka ani zabrać mu statystyk.
@@ -116,10 +116,10 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    for(const factor of full){
     if(e.hp<=0)break;
     const input=hitInput(e,shot),gain=h.absorbed,loss=e.fx?.absorbed;
-    const base=shot?shotPower(input.techniqueBaseBonus??0):(h.attackMax===undefined?h.attack:input.attack)+(gain?.attack??0);
+    const base=shot?shotPower(input.techniqueBaseBonus??0,input.heroKiBonus??0):(h.attackMax===undefined?h.attack:input.attack)+(gain?.attack??0);
     const hit=resolveHit(r,{...input,attack:base*factor*bonus,armor:Math.max(0,input.armor-(loss?.armor??0))*(1-pierce/100)*(pellets?1:factor),attackerSpeed:input.attackerSpeed+(gain?.speed??0),defenderSpeed:Math.max(0,input.defenderSpeed-(loss?.speed??0)),technique:shot,noDodge:!!own?.unavoidable,
      ...(crit?{criticalChancePct:input.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
-     intelligenceReduction:shot?intelligenceReduction(t,Math.max(0,e.intelligence*(input.enemyIntelligenceFactor??1)-(loss?.intelligence??0)),(h.techniqueIntelligence??0)+(gain?.intelligence??0)):0},random);
+     intelligenceReduction:shot?intelligenceReduction(t,Math.max(0,e.intelligence*(input.enemyIntelligenceFactor??1)-(loss?.intelligence??0)),(h.techniqueIntelligence??0)+(gain?.intelligence??0)+(input.heroIntelligenceBonus??0)):0},random);
     const whole=hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1);
     const actual=Math.min(e.hp,!shot&&crowd>1?Math.min(whole,Math.max(1,whole/crowd)):whole);
     e.hp=round(Math.max(0,e.hp-actual));

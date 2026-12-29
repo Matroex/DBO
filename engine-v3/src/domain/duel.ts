@@ -52,13 +52,14 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
 }
 // [T-009] Bierne Energii KI: raz na początku walki, obie strony od statystyk sprzed biernych.
 const kiStats=(f:Fighter):KiStats=>({strength:f.strength??0,speed:f.speed,endurance:f.endurance??0,intelligence:f.intelligence,ki:f.kiStat});
-const awaken=(f:Fighter,random:()=>number):Fighter=>{const n=f.kiTree?.kiAwaken;return n&&random()*100<n.value?{...f,kiStat:f.kiStat*2}:f;};
+const awaken=(f:Fighter,random:()=>number):Fighter=>{const n=f.kiTree?.kiAwaken;return n&&random()*100<n.value?{...f,kiStat:f.kiStat*(1+n.extra/100)}:f;};
 function kiStart(f:Fighter,foe:Fighter):Fighter{
  if(!f.kiTree&&!foe.kiTree)return f;
  const own=f.kiTree?kiSelf(f.kiTree,kiStats(f)):null,mine=f.kiTree?kiFoe(f.kiTree,f.kiStat,kiStats(foe)):null;
  const theirs=foe.kiTree?kiFoe(foe.kiTree,foe.kiStat,kiStats(f)):null;
- const next=(value:number,stat:keyof KiStats,add=0)=>Math.max(0,value*(theirs?.[stat]??1)+add);
- return {...f,attack:next(f.attack,'strength',own?.attack),armor:next(f.armor,'endurance',own?.armor),
+ // Węzeł 12: to, co traci przeciwnik, dostaje właściciel.
+ const gain=mine?.gain,next=(value:number,stat:keyof KiStats,add=0)=>Math.max(0,value*(theirs?.[stat]??1)+add+(gain?.[stat]??0));
+ return {...f,attack:Math.max(0,f.attack*(theirs?.strength??1)+(own?.attack??0)+(gain?.attack??0)),armor:Math.max(0,f.armor*(theirs?.endurance??1)+(own?.armor??0)+(gain?.armor??0)),
   ...f.strength!==undefined&&{strength:next(f.strength,'strength',own?.strength)},...f.endurance!==undefined&&{endurance:next(f.endurance,'endurance',own?.endurance)},
   speed:next(f.speed,'speed',own?.speed),intelligence:next(f.intelligence,'intelligence',own?.intelligence),kiStat:next(f.kiStat,'ki',own?.ki),
   ...mine?.techniqueBase&&{kiBase:mine.techniqueBase}};

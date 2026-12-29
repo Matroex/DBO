@@ -2,7 +2,8 @@
 export interface KiNode {value:number;extra:number;cost:number;cooldown:number}
 export type KiSkill='kiZap'|'kiDrain'|'kiOverload';
 export type KiEffect=KiSkill|'kiAttack'|'kiShare'|'kiIgnore'|'kiEndurance'|'kiMind'|'kiAura'|'kiDisintegrate'|'kiAwaken'|'kiDominance';
-export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number};
+// manual: gracz wyłączył samoczynne odpalanie umiejętności na mapie.
+export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean};
 export interface KiStats {strength:number;speed:number;endurance:number;intelligence:number;ki:number}
 export const kiSkillIds:Readonly<Record<'zap'|'drain'|'overload',KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload'};
 // Węzeł 12 dodaje statystyki w tej kolejności.
@@ -15,20 +16,22 @@ export function kiSelf(t:KiTree,me:KiStats){
  const add={strength:each,speed:each,endurance:each+part(t.kiEndurance),intelligence:each,ki:-share};
  return {...add,attack:add.strength*t.perStrength+part(t.kiAttack),armor:add.endurance*t.perEndurance};
 }
-// Bierne 9, 12, 15: co zostaje przeciwnikowi (ułamek każdej statystyki) i premia do bazy moich technik.
+// Bierne 9, 12, 15: co zostaje przeciwnikowi (ułamek każdej statystyki), co przechodzi na mnie (12) i premia do bazy moich technik.
 export function kiFoe(t:KiTree,ki:number,foe:Partial<KiStats>){
  const theirs=foe.ki??0,lead=Math.max(0,ki-theirs);
+ const gain={strength:0,speed:0,endurance:0,intelligence:0,ki:0};
  const taken=(stat:keyof KiStats)=>{
   const have=foe[stat]??0;if(have<=0)return 1;
   let off=stat==='intelligence'?ki*(t.kiMind?.value??0)/100:0;
   const aura=t.kiAura;
-  if(aura&&auraOrder.indexOf(stat)<aura.value)off+=Math.min(lead,have*aura.extra/100);
+  if(aura&&auraOrder.indexOf(stat)<aura.value){gain[stat]=Math.max(0,Math.min(lead,have*aura.extra/100,have-off));off+=gain[stat];}
   return Math.max(0,1-off/have);
  };
  const dominance=t.kiDominance;
  // Przewaga w pełnych procentach, najwyżej `extra` (przeciwnik bez KI = pełny limit).
  const percent=dominance&&lead>0?Math.min(dominance.extra,theirs>0?Math.floor(lead/theirs*100):Infinity):0;
- return {strength:taken('strength'),speed:taken('speed'),endurance:taken('endurance'),intelligence:taken('intelligence'),ki:taken('ki'),techniqueBase:percent*(dominance?.value??0)};
+ const left={strength:taken('strength'),speed:taken('speed'),endurance:taken('endurance'),intelligence:taken('intelligence'),ki:taken('ki')};
+ return {...left,gain:{...gain,attack:gain.strength*t.perStrength,armor:gain.endurance*t.perEndurance},techniqueBase:percent*(dominance?.value??0)};
 }
 // Umiejętność gotowa: odnowienie jak w technikach (tura − ostatnie użycie > odnowienie) i starcza KI.
 // Koszt: porażenie % maks. KI, wyssanie punkty KI, przeładowanie % aktualnego KI.

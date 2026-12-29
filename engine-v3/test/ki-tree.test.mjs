@@ -6,7 +6,7 @@ import {heroWorldAttack} from '../dist/domain/world-attacks.js';
 import {worldHitInputs} from '../src/battle/world-hit-input.mjs';
 import {applyKiTree} from '../src/battle/world-player.mjs';
 import {trainingReward} from '../src/character/training.mjs';
-import {defaultRebirthRules,validateRebirthRules,kiTreeOf,withTree,treeLevelCap,treeNodeOpen} from '../src/content/rebirth-rules.mjs';
+import {defaultRebirthRules,validateRebirthRules,kiTreeOf,withTree,treeLevelCap,treeNodeOpen,treeValue} from '../src/content/rebirth-rules.mjs';
 
 const r={normalCritPct:100,techniqueCritPct:100,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
 const t={kiAttackFactor:1,intelligenceReductionFactor:1,maxIntelligenceReduction:.5,cooldownRounds:0};
@@ -22,13 +22,15 @@ const duel=(a,d,{mode='pvp',moves=[],rounds=1,random=()=>.999}={})=>simulateDuel
 const mine=result=>result.log.filter(x=>x.side==='player').flatMap(x=>x.events);
 const technique={kind:'technique',id:'fala',cost:10,baseDamage:1000,cooldownRounds:0};
 
-test('[T-009] ścieżka Energii KI: maksimum = baza + 10 × przyrost, 2 poziomy na odrodzenie',()=>{
+test('[T-009] ścieżka Energii KI: maksimum = baza + 10 × przyrost (węzeł 15: od 1500), limit poziomów na odrodzenie',()=>{
  validateRebirthRules(defaultRebirthRules);
  const nodes=tree.paths.ki,max=withTree({},tree,'ki',16,nodes.map(n=>n.levels));
  assert.deepEqual([max.zenkaiPvm,max.overLevel,max.trainings,max.kiZap,max.kiAttack,max.kiShare,max.kiIgnore,max.kiEndurance,max.kiMind,max.kiDrain,max.kiTraining,max.kiAura,max.kiDisintegrate,max.kiAwaken,max.kiDominance,max.kiOverload],
-  [4.1,500,100,110,20,30,50,20,20,11,6,5,2,5,46500,6]);
+  [4.1,500,100,110,20,30,50,20,20,11,6,5,2,5,42000,6]);
  assert.ok(nodes.every(n=>treeNodeOpen(n)&&n.cost===1));
- assert.equal(treeLevelCap(nodes[0],1),2);assert.equal(treeLevelCap(nodes[0],7),10);assert.equal(treeLevelCap(nodes[11],3),5);
+ assert.equal(treeLevelCap(nodes[0],1,2),2);assert.equal(treeLevelCap(nodes[0],7,2),10);assert.equal(treeLevelCap(nodes[11],3,2),5);assert.equal(treeLevelCap(nodes[0],2,3),6);
+ // Węzeł 15: 1500, potem +4500.
+ assert.deepEqual([1,2,10].map(l=>treeValue(nodes[14],l)),[1500,6000,42000]);
  assert.equal(kiTreeOf(tree,'ki',0,[]),null,'bez kupionych węzłów walka nic nie dostaje');
  assert.equal(kiTreeOf(tree,'ki',3,[]),null,'węzły 1–3 nie działają w walce');
  assert.equal(kiTreeOf(tree,'ki',16,[]).kiDrain.cost,4500);
@@ -59,6 +61,11 @@ for(const mode of ['pvp','pvm'])test('[T-009] bierne w walce turowej ('+mode+')'
  const weak=()=>fighter({kiStat:6000,strength:20000,attack:2000,speed:5000,endurance:1000,armor:100,intelligence:8000});
  const two=duel(fighter({kiTree:ki(12,2)}),weak(),{mode}).enemy;
  assert.deepEqual([two.strength,two.attack,two.speed,two.armor,two.intelligence,two.kiStat],[16000,1600,2500,100,8000,6000]);
+ // To, co przeciwnik traci, dostaje właściciel (siła daje też atak).
+ const got=duel(fighter({kiTree:ki(12,2)}),weak(),{mode}).player;
+ assert.deepEqual([got.strength,got.attack,got.speed,got.endurance,got.kiStat],[5000,9000,2600,1000,10000]);
+ const all=duel(fighter({kiTree:ki(12,5)}),weak(),{mode}).player;
+ assert.deepEqual([all.endurance,all.armor,all.intelligence,all.kiStat],[1500,1500,4100,13000]);
  const five=duel(fighter({kiTree:ki(12,5)}),weak(),{mode}).enemy;
  assert.deepEqual([five.endurance,five.armor,five.intelligence,five.kiStat],[500,50,4000,3000]);
  assert.equal(duel(fighter({kiTree:ki(12,5),kiStat:6000}),weak(),{mode}).enemy.strength,20000,'równe KI nic nie odbiera');
@@ -67,10 +74,11 @@ for(const mode of ['pvp','pvm'])test('[T-009] bierne w walce turowej ('+mode+')'
  assert.equal(duel(fighter({kiTree:both}),fighter(),{mode,random:()=>0}).player.kiStat,20000);
  assert.equal(dealt(fighter({kiTree:both}),fighter(),{random:()=>0}),5000);
  assert.equal(duel(fighter({kiTree:both}),fighter(),{mode}).player.kiStat,10000);
- // 15: 100% przewagi (limit) × 46 500 do bazy techniki; KI techniki 10 000.
+ assert.equal(duel(fighter({kiTree:{...both,kiAwaken:{...both.kiAwaken,extra:50}}}),fighter(),{mode,random:()=>0}).player.kiStat,15000,'mnożnik z kreatora');
+ // 15: 100% przewagi (limit) × 42 000 do bazy techniki; KI techniki 10 000.
  const boosted=dealt(fighter({kiTree:ki(15)}),fighter({kiStat:100}),{moves:[technique]});
  assert.equal(boosted,100000,'obrażenia zabierają całe HP celu');
- assert.equal(dealt(fighter({kiTree:ki(15,1),hp:1e9}),fighter({kiStat:9000,hp:1e9}),{moves:[technique]}),1000+11*6000+10000);
+ assert.equal(dealt(fighter({kiTree:ki(15,1),hp:1e9}),fighter({kiStat:9000,hp:1e9}),{moves:[technique]}),1000+11*1500+10000);
  // 7: połowa obrażeń techniki omija redukcję 60%.
  const cut=fighter({technique:{...hit,techniqueReductionPct:60}});
  assert.equal(dealt(cut,fighter(),{moves:[technique]}),4400);
@@ -128,13 +136,17 @@ test('[T-009] mapa: bierne przeciw wrogowi i obrażenia technik',()=>{
  assert.equal(off.outgoing(true).enemyIntelligenceFactor,undefined);
  assert.equal(on.incoming().attack,1600,'12: siła przeciwnika −4000 z 20 000');
  assert.equal(on.outgoing(false).armor,50);assert.equal(on.outgoing(false).defenderSpeed,2500);
+ assert.equal(on.outgoing(false).attack,9000);assert.equal(on.outgoing(false).attackerSpeed,2600);
+ assert.equal(on.incoming().armor,1500);assert.equal(on.incoming().defenderSpeed,2600);
  const shot=on.outgoing(true);
+ assert.equal(shot.heroIntelligenceBonus,4000);assert.equal(shot.heroKiBonus,3000);
  assert.equal(shot.enemyIntelligenceFactor,.25,'9 i 12 razem: −2000 i −4000 z 8000');
- assert.equal(shot.techniqueBaseBonus,6000*66);assert.equal(shot.techniqueIgnorePct,50);
+ assert.equal(shot.techniqueBaseBonus,1500*66);assert.equal(shot.techniqueIgnorePct,50);
  const wave=(input,definition={cost:0,baseDamage:1000})=>attack(hero({waveEnabled:true,waveDefinition:definition}),enemy({intelligence:0}),()=>input,{},()=>.999).results[0].actual;
  assert.equal(wave(hit),11000);
  assert.equal(wave({...hit,techniqueBaseBonus:6000}),17000);
  assert.equal(Math.round(wave({...hit,techniqueReductionPct:60,techniqueIgnorePct:50})),7700);
+ assert.equal(wave({...hit,heroKiBonus:1000}),12000,'KI zabrane wrogowi wzmacnia technikę');
  // Inteligencja przeciwnika zbita do zera znosi jej redukcję.
  const reduced=(factor)=>attack(hero({waveEnabled:true,waveDefinition:{cost:0,baseDamage:1000},techniqueIntelligence:100}),enemy({intelligence:1000}),()=>({...hit,enemyIntelligenceFactor:factor}),{},()=>.999).results[0].actual;
  assert.equal(reduced(1),5500);assert.equal(reduced(0),11000);
@@ -150,6 +162,8 @@ test('[T-009] mapa: umiejętności odpalają się same i dezintegracja działa n
  const over=hero({kiTree:ki(16),waveDefinition:{cost:0,baseDamage:1000},waveEnabled:true});
  assert.equal(attack(over,enemy()).results.length,0);assert.equal(over.ki,50000);assert.equal(over.kiOverload,100);
  assert.equal(attack(over,enemy({intelligence:0})).results[0].actual,22000);
+ // Wyłącznik gracza: umiejętności nie odpalają się same.
+ assert.equal(attack(hero({kiTree:{...ki(4),manual:true}}),enemy()).results[0].actual,1000);
  // Ręczna Wieża: wciśnięta technika nie jest podmieniana na umiejętność.
  assert.equal(attack(hero({kiTree:ki(4)}),enemy(),()=>hit,{noSkills:true}).results[0].actual,1000);
  const boss=enemy(),m=hero({kiTree:ki(13)});
