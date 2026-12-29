@@ -42,8 +42,12 @@ function enemyNumbers(statRules,xpRules,e){
 // Indeks liczymy raz na opublikowaną rewizję: publikacja zmienia id, więc zmiany z kreatora widać od razu.
 function knowledgeIndex(pool,revisionId){
  return catalogContent(revisionId,'knowledge',async()=>{
-  const {rows}=await pool.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind IN ('item','enemy','loot_table','quest','recipe','combat_rules','race','technique') ORDER BY kind,definition_id",[revisionId]);
-  const statRules=await loadEnemyStatRules(pool,revisionId).catch(()=>null);
+  const {rows}=await pool.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind IN ('item','enemy','loot_table','quest','recipe','combat_rules','race','technique','pickup') ORDER BY kind,definition_id",[revisionId]);
+  const statRules=await loadEnemyStatRules(pool,revisionId).catch(error=>{
+   // Brak zasad to stan treści; chwilowy błąd bazy nie może zostać w pamięci indeksu do następnej publikacji.
+   if(error.message!=='Missing mob rules')throw error;
+   return null;
+  });
   const xpRules=rows.find(r=>r.kind==='combat_rules'&&r.id==='mob_xp')?.data??{};
   return buildKnowledge(rows,{enemyInfo:e=>statRules?enemyNumbers(statRules,xpRules,e):{}});
  });

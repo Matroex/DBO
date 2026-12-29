@@ -7,6 +7,11 @@ import {defaultFishingRules,shellId,bonesId,rodId} from './fishing-rules.mjs';
 import {legacyUsableRules} from './usable-rules.mjs';
 import {legacyDailyRules} from './daily-rules.mjs';
 import {cardItemId,cardItemIds} from './card-rules.mjs';
+import {legacyHighTowerRules,highTowerRuleId,towerChestId} from './high-tower-rules.mjs';
+import {packs} from '../character/dragon-shop.mjs';
+import {kiKinds} from '../inventory/ki-energy.mjs';
+import {orbAttributes} from '../inventory/ki-orb.mjs';
+import {markBagId,markRemnantsId,markCleanerId,markSiphonId,markItemId} from '../client/marks.mjs';
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers,chanceWord} from './knowledge-rules.mjs';
 
 const departments={bron:'bronie',zbroja:'zbroje',rekawice:'zbroje',pas:'zbroje',opaska:'zbroje',buty:'zbroje',kolczyki:'bizuteria',naszyjnik:'bizuteria',pierscien:'bizuteria','materiał':'materialy',particle:'materialy'};
@@ -142,8 +147,27 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  if(cardsOn&&cards.cards.length)layer('cards',cardItemId,cards.dropPct);
 
  // Skrzynie z gwarantowaną zawartością.
- for(const [from,rows] of Object.entries((rule.get('usable_items')??legacyUsableRules()).containers))
+ for(const [from,rows] of Object.entries({...(rule.get('usable_items')??legacyUsableRules()).containers,...packs}))
   for(const row of rows)edge(from,row.itemId,{key:'container:'+from,quantity:row.quantity});
+ for(const row of weights((rule.get(highTowerRuleId)??legacyHighTowerRules()).contents))edge(towerChestId,row.itemId,{key:'chest:'+towerChestId,pct:100*row.share,quantity:row.quantity});
+ const kinds=Object.keys(kiKinds);
+ for(const kind of kinds)edge('ki-particle','energia-ki-'+kind,{key:'container:ki-particle',pct:100/kinds.length});
+
+ // Znaki: Sakwa i narzędzia od Mistrza Znaków, szczątki ze zniszczonego znaku.
+ const marks=rule.get('mark_rules');
+ if(marks){
+  const total=list=>list.reduce((n,w)=>n+w,0),types=total(Object.values(marks.typeWeights)),levels=total(marks.levelWeights);
+  for(const [type,weight] of Object.entries(marks.typeWeights))marks.levelWeights.forEach((w,level)=>
+   edge(markBagId,markItemId(type,level),{key:'container:'+markBagId,pct:100*weight/types*w/levels}));
+  for(const keeper of marks.keepers){
+   const trader={key:'shop:marks',path:[{label:'Sklep: '+keeper.name}]};
+   source(markBagId,{...trader,needs:[{id:markRemnantsId,count:marks.bagRemnants}]});
+   source(markCleanerId,{...trader,conditions:[amount(marks.cleanerPrice)+' złota']});
+   source(markSiphonId,{...trader,conditions:[amount(marks.siphonPrice)+' złota']});
+  }
+  source(markRemnantsId,{key:'marks:destroy',path:[{label:'Zniszczenie znaku z plecaka'}]});
+ }
+ for(const {id,data:p} of of('pickup'))source(p.itemId,{key:'pickup:'+id,path:[{label:'Leży na mapie'}],quantity:p.amount});
 
  // Łowienie: ryby i małże z wody, potem zabicie, smażenie i otwarcie.
  const fishing=rule.get('fishing')??defaultFishingRules();
@@ -177,6 +201,8 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
   for(const step of q.steps??[]){
    for(const r of step.rewards??[{type:step.rewardType,item:step.rewardItem,amount:step.rewardAmount}])
     if(r.type==='item')source(r.item,{key:'quest:'+id,path:[{label:'Zadanie '+name}],quantity:r.amount});
+    else if(r.type==='random-orb')for(const orb of Object.keys(orbAttributes))
+     source(orb,{key:'quest:'+id,path:[{label:'Zadanie '+name}],pct:100/Object.keys(orbAttributes).length,conditions:['Losowa kula']});
    // Przedmiot fabularny z dropu nie jest wpisem bazy; zwykły przedmiot z dropu zadania jest.
    const enemy=step.drop&&enemies.get('enemy:'+step.drop.enemyId);
    if(enemy&&enemy.maps[0]===step.drop.mapId&&items.get(canon(step.target))?.slot!=='quest')drop(enemy,step.target,step.drop.chancePct,{keys:['quest:'+id],conditions:['Tylko w czasie zadania '+name]});
@@ -232,7 +258,9 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
   const d=items.get(id);
   return {id,name:name(id),image:d.image??null,slot:d.slot,dept:departments[d.slot]??'inne',quality:qualityOf(d),category:d.slot==='particle'?'particle':itemCategories(id,d)[0]??'other',
    requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),
-   qualities:d.qualityIds??[],stats:d.base??{},description:typeof d.description==='string'?d.description:'',
+   qualities:d.qualityIds??[],stats:d.base??{},
+   // Szansa nałożenia znaku jest w opisie z treści; w bazie gracz nie widzi żadnej szansy liczbowej.
+   description:typeof d.description==='string'?d.description.replace(/\s*Szansa \d+%\./g,''):'',
    sources:sourcesOf(id,new Set()).filter(s=>!blocked(s,id)).map(s=>reveal(s,id)),contents:rows(contents.get(id)??[])};
  }).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
  const outEnemies=[...enemies.values()].filter(e=>!hiddenEnemies.has(e.id)).map(e=>({...e,drops:rows(e.drops),layers:e.layers.filter(l=>shown.has(l))}))

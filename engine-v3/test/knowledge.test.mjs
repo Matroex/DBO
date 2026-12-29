@@ -30,6 +30,11 @@ const content=()=>[
  {kind:'quest',id:'q',data:{name:'Misja',steps:[{rewards:[{type:'item',item:'rewarded',amount:1},{type:'item',item:'story',amount:1}]},
   {target:'questdrop',drop:{mapId:'forest',enemyId:'forest:mob:0',chancePct:20}}]}},
  rule('headhunters',{quests:[{id:'h',button:'Łowca',rewards:[{type:'item',item:'hunted',amount:1}]}]}),
+ ...['ki-particle','energia-ki-ataku','sakwa-znakow','mark-kruk-0','szczatki-znakow','ground','energia-ki-biala'].map(id=>item(id)),
+ item('opis',{description:'Atak. Szansa 50%. Dalej.'}),
+ rule('mark_rules',{keepers:[{id:'m',name:'Mistrz'}],typeWeights:{kruk:1},levelWeights:[1,0,0,0,0,0],bagRemnants:5,cleanerPrice:1,siphonPrice:1}),
+ {kind:'pickup',id:'p',data:{itemId:'ground',amount:1,mapId:'forest'}},
+ {kind:'quest',id:'orb',data:{name:'Kula',steps:[{rewardType:'random-orb',rewardAmount:1}]}},
  rule('daily_activities',{tasks:[{title:'Dzień',reward:{items:[{itemId:'daily',quantity:1}]}}]})
 ];
 const build=(settings={})=>buildKnowledge([...content(),rule('knowledge',{...defaultKnowledgeRules(),...settings})]);
@@ -46,12 +51,14 @@ test('every drop layer and item source is included, with the whole way through c
   'karta-dbo':['Wypada z każdego potwora i bossa=rzadko'],own:['E-own:boss=często'],
   bossprize:['E-own:boss>N-bossbox=często','WB>N-bossbox=często'],
   esence:['WB=często'],wb:['WB=często'],gb:['GB=często'],shellprize:['E-own:boss>N-skrzynia=często'],
-  sold:['Sklep: Handlarz=null'],'dust-b':['Kowal: wymiana pyłu=null'],made:['Kowalstwo: Kucie=null'],rewarded:['Zadanie „Misja”=null'],
+  sold:['Sklep: Handlarz=null'],'sakwa-znakow':['Sklep: Mistrz=null'],'mark-kruk-0':['Sklep: Mistrz>N-sakwa-znakow=często'],'energia-ki-ataku':['N-ki-particle=często'],
+  'szczatki-znakow':['Zniszczenie znaku z plecaka=null'],ground:['Leży na mapie=null'],'energia-ki-biala':['Zadanie „Kula”=często'],'dust-b':['Kowal: wymiana pyłu=null'],made:['Kowalstwo: Kucie=null'],rewarded:['Zadanie „Misja”=null'],
   hunted:['Łowca głów: Łowca=null'],daily:['Aktywności dzienne: Dzień=null'],questdrop:['E-forest:mob:0=często'],
   'pvp-saiyan-1-rekawice':['E-forest:mob:0=rzadko'],'ryba-karp':['Łowienie=często'],'zabita-karp':['Łowienie>N-ryba-karp=często'],
   'smazona-karp':['Łowienie>N-ryba-karp>N-zabita-karp=często'],wedka:['Sklep: Łowiectwo=null']
  };
  for(const [id,list] of Object.entries(expected))assert.deepEqual(paths(index,id).sort(),[...list].sort(),id);
+ assert.equal(index.items.get('opis').description,'Atak. Dalej.');
  assert.ok(paths(index,'malz').includes('Łowienie>N-ryba-karp=rzadko')||paths(index,'malz').includes('Łowienie>N-ryba-karp=często'));
  const mob=index.enemies.get('enemy:forest:mob:0');
  assert.deepEqual(mob.drops.map(d=>d.id).sort(),['leaf','pvp-saiyan-1-rekawice','questdrop','roza-z-aury-rose-plus']);
