@@ -29,4 +29,23 @@ test('the next task gets the lessons of the pull requests that changed the same 
  assert.deepEqual(of('engine-v3/src/battle'),['nowsza lekcja o walce','starsza lekcja o walce']);
  assert.deepEqual(of('src/cards/b.mjs'),['lekcja o kartach']);
  assert.deepEqual(of('engine-v3/src/batt'),[]);
+ // The same place written other ways, from the root and from inside engine-v3/.
+ const cards=['lekcja o kartach'];
+ for(const path of ['./engine-v3/src/cards','.\\engine-v3\\src\\cards\\b.mjs',join(cwd,'engine-v3/src/cards/b.mjs')])assert.deepEqual(of(path),cards,path);
+ assert.deepEqual(lessons(['./cards'],cwd,8,join(cwd,'engine-v3/src')).map(found=>found.lesson),cards);
+ assert.equal(of('.').length,3);
+ assert.throws(()=>of('..'),/outside the repository/);
+
+ // A task branch that took Enginev3 in: that merge is not a pull request.
+ git('switch','-qc','task','first');
+ git('merge','-q','--no-ff','Enginev3','-m','sync');
+ assert.deepEqual(of('src/cards'),cards);
+ git('switch','-q','Enginev3');
+
+ // Every "Nauka:" line counts, and so does a later correction of the entry.
+ git('switch','-qc','fix');
+ commit('dziennik/2026-01-01-other.md','# x\nNauka: karty po poprawce\n\nNauka: druga lekcja o kartach\n');
+ git('switch','-q','Enginev3');
+ git('merge','-q','--no-ff','fix','-m','merge fix');
+ assert.deepEqual(of('src/cards'),['karty po poprawce','druga lekcja o kartach']);
 });

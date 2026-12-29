@@ -123,15 +123,22 @@ test('database dumps are ignored by git',()=>{
 });
 
 // GitHub's default limit is six hours, and a hung checkout held a run for 64 minutes (harness, 2026-12-29).
+// A job key may carry quotes, a trailing space or a comment; missing one would merge it with the job above.
+const unlimitedJobs=text=>{
+ const jobs=text.replaceAll('\r','').split(/^jobs:[ \t]*(?:#.*)?\n/m)[1];
+ const bodies=jobs.split(/^ {2}(?:"[^"\n]*"|'[^'\n]*'|[\w-]+)[ \t]*:[ \t]*(?:#.*)?\n/m).slice(1);
+ return {jobs:bodies.length,unlimited:bodies.filter(body=>{
+  const limit=Number(body.match(/^ {4}timeout-minutes: (\d+)[ \t]*(?:#.*)?$/m)?.[1]);
+  return !(limit>0&&limit<=20);
+ }).length};
+};
 test('every CI job gives up after at most 20 minutes',()=>{
  const folder=new URL('../../.github/workflows/',import.meta.url);
  for(const file of readdirSync(folder)){
-  const jobs=readFileSync(new URL(file,folder),'utf8').replaceAll('\r','').split(/^jobs:\n/m)[1];
-  const bodies=jobs.split(/^ {2}[\w-]+:\n/m).slice(1);
-  assert.ok(bodies.length,file+': no jobs found');
-  for(const body of bodies){
-   const limit=Number(body.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
-   assert.ok(limit>0&&limit<=20,file+': give every job timeout-minutes of at most 20');
-  }
+  const found=unlimitedJobs(readFileSync(new URL(file,folder),'utf8'));
+  assert.ok(found.jobs,file+': no jobs found');
+  assert.equal(found.unlimited,0,file+': give every job timeout-minutes of at most 20');
  }
+ const limited='  a:\n    timeout-minutes: 5 # short\n';
+ for(const key of ['b: # new','b: ','"b":'])assert.deepEqual(unlimitedJobs('jobs:\n'+limited+'  '+key+'\n    runs-on: x\n'),{jobs:2,unlimited:1},key);
 });
