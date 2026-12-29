@@ -70,9 +70,11 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battleId,JSON.stringify(state)]);
   const won=await second.command('settle',{battleId});
   assert.equal(won.body.battle.outcome,'win',JSON.stringify(won.body));
-  // Każda wygrana może dodatkowo rzucić szkatułkę (0,18%) lub klucz (0,115%) z 204_chests_and_keys.
-  const treasure=['szkatulka-skarbu','klucz-skarbu'];
-  assert.deepEqual(won.body.battle.pendingLoot.map(i=>i.definitionId).filter(id=>!treasure.includes(id)),['esencja-boss-buu']);
+  // Każda wygrana może dodatkowo rzucić szkatułkę albo klucz; ich listę trzymają zasady skrzynek.
+  const {rows:[chestRules]}=await pool.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND definition_id='chest_rules'",[rev.id]);
+  const treasure=new Set([...chestRules.data.chests,...chestRules.data.bossChests??[]].flatMap(c=>[c.chestId,c.keyId]));
+  assert.ok(!treasure.has('esencja-boss-buu'));
+  assert.deepEqual(won.body.battle.pendingLoot.map(i=>i.definitionId).filter(id=>!treasure.has(id)),['esencja-boss-buu']);
   const claimed=await second.command('claim',{battleId});
   assert.equal(claimed.status,200,JSON.stringify(claimed.body));
   assert.ok(!(await second.presence()).bosses.some(b=>b.id==='buu'));
