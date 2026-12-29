@@ -5,3 +5,4 @@ Nauka: nowe źródło przedmiotów dopisuje się w `knowledge-index.mjs`; reguł
 Zrobione: włączony przycisk „Baza wiedzy”, przedmioty i potwory z linkami w obie strony, łup wspólny, słowa zamiast procentów (też w API), ustawienia w Panelu Twórcy (Parametry gry → Baza wiedzy). Bez migracji.
 Sprawdzone: `npm test`, testy bazy `knowledge-db` i `cards-db`, przeglądarka na komputerze i telefonie, zapis i publikacja z kreatora.
 Zostało: etap 2 (osobne zadanie). Dungeony, wieże i turnieje świadomie pominięte.
+Poprawka po obejrzeniu przez właściciela: nowy wygląd w oprawie gry, działy (Bronie, Zbroje, Biżuteria, Materiały, Inne) z podziałem na miejsce i PvP, kafle ikon, portrety potworów, scalone bliźniacze przedmioty i dopiski u imienników. Sprawdzone ponownie: komputer i telefon.

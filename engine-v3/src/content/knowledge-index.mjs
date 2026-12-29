@@ -9,6 +9,19 @@ import {legacyDailyRules} from './daily-rules.mjs';
 import {cardItemId,cardItemIds} from './card-rules.mjs';
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers,chanceWord} from './knowledge-rules.mjs';
 
+const departments={bron:'bronie',zbroja:'zbroje',rekawice:'zbroje',pas:'zbroje',opaska:'zbroje',buty:'zbroje',kolczyki:'bizuteria',naszyjnik:'bizuteria',pierscien:'bizuteria','materiał':'materialy',particle:'materialy'};
+const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
+const kiColours={biala:'biała',ciemnofioletowa:'ciemnofioletowa',czerwona:'czerwona',niebieska:'niebieska',zielona:'zielona'};
+const qualityOf=d=>d.defaultQualityId??d.qualityIds?.[0]??'common';
+// Czym różnią się przedmioty o tej samej nazwie: tylko pierwsza cecha, która je rozdziela.
+function nameHint(id,d,same){
+ if(d.slot==='quest')return 'fabularny';
+ const colour=d.slot==='energia'&&kiColours[id.split('-').pop()];
+ if(colour)return colour;
+ if(new Set(same.map(x=>x.requiredLevel??1)).size>1)return 'poz. '+(d.requiredLevel??1);
+ if(new Set(same.map(qualityOf)).size>1)return qualityNames[qualityOf(d)];
+ return d.category==='pvp'?'PvP':'';
+}
 const amount=n=>Number(n).toLocaleString('pl-PL');
 /** @param {any} a @param {any} b */
 const combine=(a,b)=>a===null?b:b===null?a:a*b/100;
@@ -32,19 +45,31 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const particles=rule.get('particles')?.particles??[];
  for(const p of particles)items.set('particle:'+p.id,{name:p.name,image:p.image,slot:'particle'});
 
+ // Ten sam przedmiot pod dwoma id (nazwa, statystyki i grafika identyczne) to w bazie jeden wpis; danych gry nie zmieniamy.
+ const twins=new Map(),originals=new Map();
+ for(const [id,d] of [...items].sort(([a],[b])=>Number(a.startsWith('quest-'))-Number(b.startsWith('quest-'))||a.localeCompare(b))){
+  if(!d.image||d.retired===true)continue;
+  const same=JSON.stringify([d.name,d.image,d.base??{},d.slot,d.category??null,d.requiredLevel??1,d.requiredRace??null,d.requiredRaces??null,d.qualityIds??[]]);
+  if(originals.has(same))twins.set(id,originals.get(same));else originals.set(same,id);
+ }
+ /** @param {any} id */
+ const canon=id=>twins.get(id)??id;
  const base=/** @type {Map<string,any[]>} */(new Map()),edges=/** @type {Map<string,any[]>} */(new Map()),enemies=/** @type {Map<string,any>} */(new Map());
  /** @type {(map:Map<string,any[]>,id:string,value:any)=>void} */
  const push=(map,id,value)=>{if(!map.has(id))map.set(id,[]);map.get(id)?.push(value);};
  /** @type {(item:any,options:any)=>void} */
  const source=(item,{key,path,pct=null,conditions=[],needs=[],quantity=1})=>{
+  item=canon(item);
   if(items.has(item)&&(pct===null||pct>0))push(base,item,{keys:[key].flat(),path,pct,conditions,needs,quantity});
  };
  /** @type {(from:any,to:any,options:any)=>void} */
  const edge=(from,to,{key,pct=null,conditions=[],needs=[],quantity=1})=>{
+  from=canon(from);to=canon(to);
   if(items.has(from)&&items.has(to)&&(pct===null||pct>0))push(edges,to,{from,key,pct,conditions,needs,quantity});
  };
  /** @type {(enemy:any,item:any,pct:number,options?:any)=>void} */
  const drop=(enemy,item,pct,{keys=[],conditions=[],quantity=1}={})=>{
+  item=canon(item);
   if(!items.has(item)||!(pct>0))return;
   const all=[enemy.id,...keys];
   enemy.drops.push({item,keys:all,pct,conditions,quantity,needs:[],path:[]});
@@ -88,6 +113,7 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const layers=new Map(Object.entries(commonLayers).map(([id,name])=>[id,{id,name,label:'Wypada z każdego potwora',conditions:[],drops:[]}]));
  /** @type {(id:string,item:any,pct:number,options?:any)=>void} */
  const layer=(id,item,pct,{quantity=1,conditions=[]}={})=>{
+  item=canon(item);
   if(!items.has(item)||!(pct>0))return;
   const l=layers.get(id),all=[...l.conditions,...conditions];
   l.drops.push({item,keys:['common:'+id],pct,conditions,quantity,needs:[],path:[]});
@@ -153,22 +179,28 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
     if(r.type==='item')source(r.item,{key:'quest:'+id,path:[{label:'Zadanie '+name}],quantity:r.amount});
    // Przedmiot fabularny z dropu nie jest wpisem bazy; zwykły przedmiot z dropu zadania jest.
    const enemy=step.drop&&enemies.get('enemy:'+step.drop.enemyId);
-   if(enemy&&enemy.maps[0]===step.drop.mapId&&items.get(step.target)?.slot!=='quest')drop(enemy,step.target,step.drop.chancePct,{keys:['quest:'+id],conditions:['Tylko w czasie zadania '+name]});
+   if(enemy&&enemy.maps[0]===step.drop.mapId&&items.get(canon(step.target))?.slot!=='quest')drop(enemy,step.target,step.drop.chancePct,{keys:['quest:'+id],conditions:['Tylko w czasie zadania '+name]});
   }
  }
  for(const q of rule.get('headhunters')?.quests??[])for(const r of q.rewards)if(r.type==='item')source(r.item,{key:'hunter:'+q.id,path:[{label:'Łowca głów: '+q.button}],quantity:r.amount});
  for(const task of (rule.get('daily_activities')??legacyDailyRules()).tasks)for(const r of task.reward.items)source(r.itemId,{key:'daily',path:[{label:'Aktywności dzienne: '+task.title}],quantity:r.quantity});
 
  // Widoczność i słowa.
- const hiddenItems=new Set(settings.hiddenItems),hiddenEnemies=new Set(settings.hiddenEnemies);
+ const hiddenItems=new Set(settings.hiddenItems.map(canon)),hiddenEnemies=new Set(settings.hiddenEnemies);
  const containers=new Set([...edges.values()].flat().map(e=>e.from));
- const listed=new Set([...items].filter(([id,d])=>!hiddenItems.has(id)&&d.retired!==true&&(cardsOn||!cardItemIds.includes(id))&&
+ const listed=new Set([...items].filter(([id,d])=>!twins.has(id)&&!hiddenItems.has(id)&&d.retired!==true&&(cardsOn||!cardItemIds.includes(id))&&
   (d.slot!=='quest'||containers.has(id)||(base.get(id)??[]).some(s=>/^(enemy|worldboss|groupboss|common):/.test(s.keys[0])))).map(([id])=>id));
- const blocked=(s,item)=>s.keys.some(k=>hiddenEnemies.has(k)||settings.hiddenSources.some(h=>h.source===k&&(!h.item||h.item===item)))||
-  s.needs.some(n=>!listed.has(n.id))||s.path.some(p=>p.kind==='item'&&!listed.has(p.id));
- const word=(s,item)=>settings.overrides.find(o=>o.item===item&&s.keys.includes(o.source))?.word??(s.pct===null?null:chanceWord(settings.words,s.pct));
- const name=id=>items.get(id).name;
- const reveal=(s,item)=>({word:word(s,item),path:s.path,conditions:[...new Set(s.conditions)],needs:s.needs.map(n=>({id:n.id,name:name(n.id),count:n.count})),quantity:s.quantity});
+ const blocked=(s,item)=>s.keys.some(k=>hiddenEnemies.has(k)||settings.hiddenSources.some(h=>h.source===k&&(!h.item||canon(h.item)===item)))||
+  s.needs.some(n=>!listed.has(canon(n.id)))||s.path.some(p=>p.kind==='item'&&!listed.has(p.id));
+ const word=(s,item)=>settings.overrides.find(o=>canon(o.item)===item&&s.keys.includes(o.source))?.word??(s.pct===null?null:chanceWord(settings.words,s.pct));
+ const byName=new Map();
+ for(const id of listed){const d=items.get(id);if(!byName.has(d.name))byName.set(d.name,[]);byName.get(d.name).push(d);}
+ /** @param {string} id */
+ const name=id=>{
+  const d=items.get(id),same=byName.get(d.name)??[],hint=same.length>1?nameHint(id,d,same):'';
+  return hint?d.name+' ('+hint+')':d.name;
+ };
+ const reveal=(s,item)=>({word:word(s,item),path:s.path,conditions:[...new Set(s.conditions)],needs:s.needs.map(n=>({id:canon(n.id),name:name(canon(n.id)),count:n.count})),quantity:s.quantity});
  const best=(rows,keyOf)=>{
   const out=new Map();
   for(const row of rows){const key=keyOf(row),old=out.get(key);if(!old||(row.pct??101)>(old.pct??101))out.set(key,row);}
@@ -198,7 +230,7 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const shown=new Set(outLayers.map(l=>l.id));
  const outItems=[...listed].map(id=>{
   const d=items.get(id);
-  return {id,name:d.name,image:d.image??null,slot:d.slot,category:d.slot==='particle'?'particle':itemCategories(id,d)[0]??'other',
+  return {id,name:name(id),image:d.image??null,slot:d.slot,dept:departments[d.slot]??'inne',quality:qualityOf(d),category:d.slot==='particle'?'particle':itemCategories(id,d)[0]??'other',
    requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),
    qualities:d.qualityIds??[],stats:d.base??{},description:typeof d.description==='string'?d.description:'',
    sources:sourcesOf(id,new Set()).filter(s=>!blocked(s,id)).map(s=>reveal(s,id)),contents:rows(contents.get(id)??[])};
@@ -206,5 +238,5 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const outEnemies=[...enemies.values()].filter(e=>!hiddenEnemies.has(e.id)).map(e=>({...e,drops:rows(e.drops),layers:e.layers.filter(l=>shown.has(l))}))
   .sort((a,b)=>(a.level??0)-(b.level??0)||a.name.localeCompare(b.name,'pl'));
  const named=kind=>of(kind).filter(d=>typeof d.data.name==='string').map(d=>({id:d.id,name:d.data.name,...(kind==='race'?{creationEnabled:d.data.creationEnabled===true}:{})})).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
- return {texts:settings.texts,items:new Map(outItems.map(i=>[i.id,i])),enemies:new Map(outEnemies.map(e=>[e.id,e])),layers:outLayers,race:named('race'),technique:named('technique')};
+ return {aliases:twins,texts:settings.texts,items:new Map(outItems.map(i=>[i.id,i])),enemies:new Map(outEnemies.map(e=>[e.id,e])),layers:outLayers,race:named('race'),technique:named('technique')};
 }

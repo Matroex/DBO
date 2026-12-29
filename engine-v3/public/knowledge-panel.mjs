@@ -7,53 +7,78 @@ import {allowedItemRaces} from './item-categories.mjs';
 
 const tabs=[['item','Przedmioty'],['enemy','Potwory'],['common','Łup wspólny'],['race','Rasy'],['technique','Techniki']];
 const modes={mob:'Potwór',boss:'Boss',worldboss:'World Boss',groupboss:'Światowy World Boss'};
+// Działy przedmiotów z grafiką z gry na przycisku.
+const departments=[['bronie','Bronie','assets/items/blogoslawiony-miecz.png'],['zbroje','Zbroje','assets/items/biale-kimono.png'],['bizuteria','Biżuteria','assets/items/bialy-pierscien.png'],['materialy','Materiały','assets/items/absorber-energii-androida.png'],['inne','Inne','assets/items/kapsula-przenosna.png']];
+const setLabels={pvm:'Zwykłe',pvp:'PvP'};
+const modeLabels={mob:'Potwory',boss:'Bossowie',worldboss:'World Bossy',groupboss:'Światowe'};
 const numbers={hp:'Życie',attack:'Atak',defense:'Obrona',exp:'Doświadczenie',gold:'Złoto'};
 const el=(tag,className,text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
 const button=(className,text,onclick)=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
 const art=path=>artSource(path)??(/^assets\/[A-Za-z0-9_./-]+$/.test(path??'')&&!path.includes('..')?'/engine-art/'+path.slice(7):null);
-function icon(path,name,big=false){
+function icon(path,name,big=false,fallback=null){
  const box=el('span',big?'kb-icon kb-big':'kb-icon'),src=art(path);
  const letter=()=>box.replaceChildren(Array.from(name)[0]??'?');
  if(!src){letter();return box;}
- const img=new Image();img.alt='';img.loading='lazy';img.onerror=letter;img.src=src;box.append(img);return box;
+ const img=new Image();img.alt='';img.loading='lazy';img.onerror=()=>{if(fallback&&!img.src.endsWith(fallback))img.src=fallback;else letter();};img.src=src;box.append(img);return box;
 }
+// Portret potwora: ta sama reguła nazw plików co w walce (play.mjs).
+const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
+const portrait=(e,big)=>icon(e.image??'assets/ui/moby/'+e.name.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.webp',e.name,big,defaultPortrait);
 const races=item=>allowedItemRaces(item).map(r=>raceLabels[r]??r).join(', ');
 
 export function initKnowledgePanel({api,characterId,page,isVisible}){
- const filters={q:'',category:'',race:'',from:'',to:''};
- let tab='item',view=null,pageNumber=1,request=0,categories=[];
+ const filters={q:'',race:'',from:'',to:''},picked={dept:'bronie',set:'pvm',slot:'',mode:'mob',layer:''};
+ let tab='item',view=null,pageNumber=1,request=0,filtersOpen=false;
  const history=[];
- const head=el('header','kb-head'),nav=el('nav','kb-tabs'),form=el('form','kb-filters'),status=el('p','kb-status'),body=el('div','kb-body');
+ const head=el('header','kb-head'),nav=el('nav','kb-tabs'),picker=el('div','kb-picker'),form=el('form','kb-filters'),status=el('p','kb-status'),body=el('div','kb-body');
  head.append(el('h2','','Baza wiedzy'));status.setAttribute('role','status');nav.setAttribute('aria-label','Działy bazy wiedzy');
- page.replaceChildren(head,nav,form,status,body);
+ page.replaceChildren(head,nav,picker,form,status,body);
 
  let timer=null;
- const control=(label,node,key)=>{
-  const wrap=el('label','',label);node.value=filters[key];node.name=key;
-  const apply=()=>{filters[key]=node.value;pageNumber=1;void load();};
-  if(node.tagName==='SELECT')node.onchange=apply;
-  else node.oninput=()=>{clearTimeout(timer);filters[key]=node.value;timer=setTimeout(apply,300);};
-  wrap.append(node);return wrap;
+ const apply=()=>{clearTimeout(timer);pageNumber=1;void load();};
+ const chip=(label,on,pick,className='kb-pick')=>{const b=button(className,label,pick);b.setAttribute('aria-pressed',String(on));return b;};
+ const row=(className,label,nodes)=>{const box=el('div',className);box.setAttribute('role','group');box.setAttribute('aria-label',label);box.append(...nodes);return box;};
+ const input=(type,key,placeholder)=>{
+  const x=el('input');x.type=type;x.name=key;x.value=filters[key];x.placeholder=placeholder;x.setAttribute('aria-label',placeholder);
+  if(type==='number'){x.min='1';x.max='9999999';x.inputMode='numeric';}else x.maxLength=100;
+  // Wpisanie nazwy przełącza na szukanie we wszystkich działach, więc wybór działu znika do czasu wyczyszczenia.
+  x.oninput=()=>{clearTimeout(timer);filters[key]=x.value;picker.hidden=key==='q'?x.value.trim()!=='':picker.hidden;timer=setTimeout(apply,300);};
+  return x;
  };
- const input=(type,max)=>{const x=el('input');x.type=type;if(type==='number'){x.min='1';x.max=max;x.inputMode='numeric';}else x.maxLength=100;return x;};
- const select=options=>{const x=el('select');x.append(...options.map(([v,name])=>new Option(name,v)));return x;};
  function drawFilters(){
-  form.hidden=view!==null||tab==='common';
-  if(form.hidden)return;
-  const list=[control('Nazwa',input('search'),'q')];
-  if(tab==='item')list.push(control('Dział',select([['','Wszystkie'],...categories.map(c=>[c.id,c.label])]),'category'),
-   control('Rasa',select([['','Wszystkie'],...Object.entries(raceLabels)]),'race'));
-  if(tab==='item'||tab==='enemy')list.push(control('Poziom od',input('number','9999999'),'from'),control('do',input('number','9999999'),'to'));
-  form.replaceChildren(...list);
+  form.hidden=view!==null||!['item','enemy'].includes(tab);
+  if(form.hidden){form.replaceChildren();return;}
+  const more=el('details','kb-more'),summary=el('summary','','Filtry');
+  more.open=filtersOpen;more.ontoggle=()=>{filtersOpen=more.open;};more.append(summary,row('kb-range','Poziom',[el('span','kb-label','Poziom'),input('number','from','od'),input('number','to','do')]));
+  if(tab==='item'){
+   const races=row('kb-chips','Rasa',[]);
+   const draw=()=>races.replaceChildren(el('span','kb-label','Rasa'),...[['','Każda'],...Object.entries(raceLabels)].map(([v,name])=>chip(name,filters.race===v,()=>{filters.race=v;draw();apply();})));
+   draw();more.append(races);
+  }
+  form.replaceChildren(input('search','q',tab==='item'?'Szukaj przedmiotu':'Szukaj potwora'),more);
  }
- form.onsubmit=e=>{e.preventDefault();clearTimeout(timer);pageNumber=1;void load();};
+ form.onsubmit=e=>{e.preventDefault();apply();};
+ function drawPicker(result){
+  const rows=[];
+  if(view===null&&!filters.q.trim()){
+   const select=(key,value)=>()=>{picked[key]=value;if(key==='dept'){picked.slot='';picked.set='pvm';}if(key==='set')picked.slot='';pageNumber=1;void load();};
+   if(tab==='item'){
+    rows.push(row('kb-depts','Dział',departments.map(([id,label,image])=>{const b=chip('',picked.dept===id,select('dept',id),'kb-dept');b.append(icon(image,label),el('span','',label));return b;})));
+    if(result?.sets?.length>1)rows.push(row('kb-sets','Zestaw',result.sets.map(x=>chip(setLabels[x],result.set===x,select('set',x)))));
+    if(result?.slots?.length>1)rows.push(row('kb-slots','Miejsce',result.slots.map(x=>chip(x.label,result.slot===x.id,select('slot',x.id)))));
+   }
+   if(tab==='enemy'&&result?.modes)rows.push(row('kb-slots','Rodzaj',result.modes.map(m=>chip(modeLabels[m],picked.mode===m,select('mode',m)))));
+   if(tab==='common'&&result?.layers?.length>1)rows.push(row('kb-slots','Warstwa',result.layers.map(l=>chip(l.name,picked.layer===l.id,()=>{picked.layer=l.id;void load();}))));
+  }
+  picker.hidden=!rows.length;picker.replaceChildren(...rows);
+ }
  function drawTabs(){
   nav.replaceChildren(...tabs.map(([key,label])=>{
-   const b=button('kb-tab',label,()=>{history.length=0;view=null;tab=key;pageNumber=1;Object.assign(filters,{q:'',category:'',from:'',to:''});open();});
+   const b=button('kb-tab',label,()=>{history.length=0;view=null;tab=key;pageNumber=1;Object.assign(filters,{q:'',from:'',to:''});open();});
    if(key===tab)b.setAttribute('aria-current','page');return b;
   }));
  }
- function open(){drawTabs();drawFilters();void load();}
+ function open(){drawTabs();drawFilters();picker.replaceChildren();void load();}
  function go(kind,id){history.push({tab,view,pageNumber,scroll:scrollY});tab=kind;view=kind==='common'?null:id;open();page.scrollIntoView({block:'start'});}
  function back(){
   const last=history.pop();if(!last)return;
@@ -95,8 +120,8 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   return list;
  }
  function itemView(item){
-  const top=el('div','kb-hero'),text=el('div');
-  text.append(el('h3','',item.name),chips([categories.find(c=>c.id===item.category)?.label,item.requiredLevel>1&&'Od poziomu '+displayNumber(item.requiredLevel),races(item)]));
+  const top=el('div','kb-hero q-'+item.quality),text=el('div');
+  text.append(el('h3','',item.name),chips([departments.find(d=>d[0]===item.dept)?.[1],item.category==='pvp'&&'PvP',item.requiredLevel>1&&'Od poziomu '+displayNumber(item.requiredLevel),races(item)]));
   top.append(icon(item.image,item.name,true),text);
   const effects=baseBonusLines(item.stats,displayNumber),list=el('ul','kb-effects');list.append(...effects.map(t=>el('li','',t)));
   const about=[...(effects.length?[list]:[]),...(item.description?[el('p','kb-text',item.description)]:[])];
@@ -105,21 +130,29 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
  function enemyView(e){
   const top=el('div','kb-hero'),text=el('div');
   text.append(el('h3','',e.name),chips([modes[e.mode],e.level&&!e.playerLevel&&'Poziom '+displayNumber(e.level),e.playerLevel&&'Poziom walczącej postaci']));
-  top.append(...(e.image?[icon(e.image,e.name,true)]:[]),text);
+  top.append(portrait(e,true),text);
   const stats=el('dl','kb-stats');
-  for(const [key,label] of Object.entries(numbers))if(e[key]!==undefined)stats.append(el('dt','',label),el('dd','',displayNumber(e[key])));
-  if(!stats.childElementCount)stats.append(el('dt','','Siła'),el('dd','','zależy od Twojej postaci'));
+  const stat=(label,value)=>{const box=el('div');box.append(el('dt','',label),el('dd','',value));stats.append(box);};
+  for(const [key,label] of Object.entries(numbers))if(e[key]!==undefined)stat(label,displayNumber(e[key]));
+  if(!stats.childElementCount)stat('Siła','zależy od Twojej postaci');
   const common=el('div','kb-needs');
   if(e.layers.length)common.append(el('small','','Oraz'),button('kb-link','łup wspólny dla wielu potworów',()=>go('common')));
   return [top,section('Statystyki',stats),section('Lokacje',chips(e.maps)),section('Co wypada',dropList(e.drops,e.layers.length?'Tylko łup wspólny.':'Nic nie wypada.'),common)];
  }
  function card(entry){
-  if(tab==='race'||tab==='technique')return el('div','kb-card',entry.name+(tab==='race'&&!entry.creationEnabled?' (wkrótce)':''));
-  const b=button('kb-card','',()=>go(tab,entry.id)),text=el('span');
-  text.append(el('strong','',entry.name),el('small','',tab==='item'
-   ?[entry.requiredLevel>1?'Poz. '+displayNumber(entry.requiredLevel):'',races(entry)].filter(Boolean).join(' · ')
-   :[modes[entry.mode],entry.level&&!entry.playerLevel?'poz. '+displayNumber(entry.level):'',entry.maps.join(', ')].filter(Boolean).join(' · ')));
-  b.append(...(tab==='item'||entry.image?[icon(entry.image,entry.name)]:[]),text);return b;
+  if(tab==='race'||tab==='technique')return el('div','kb-card kb-name',entry.name+(tab==='race'&&!entry.creationEnabled?' (wkrótce)':''));
+  const b=button('kb-card'+(entry.quality?' q-'+entry.quality:''),'',()=>go(tab,entry.id));
+  const note=tab==='item'
+   ?[entry.requiredLevel>1&&!entry.name.includes('(poz.')?'Poz. '+displayNumber(entry.requiredLevel):'',races(entry)].filter(Boolean).join(' · ')
+   :[entry.level&&!entry.playerLevel?'Poz. '+displayNumber(entry.level):'',entry.maps.join(', ')].filter(Boolean).join(' · ');
+  b.append(tab==='enemy'?portrait(entry):icon(entry.image,entry.name),el('strong','',entry.name),el('small','',note));return b;
+ }
+ function params(){
+  if(view!==null)return {kind:tab,id:view};
+  const search=filters.q.trim()!=='';
+  return {kind:tab,page:String(pageNumber),...Object.fromEntries(Object.entries(filters).filter(([,v])=>v!=='')),
+   ...(tab==='item'&&!search?{dept:picked.dept,set:picked.set,...(picked.slot?{slot:picked.slot}:{})}:{}),
+   ...(tab==='enemy'&&!search?{mode:picked.mode}:{})};
  }
  async function load(){
   if(!isVisible()||!characterId())return;
@@ -127,21 +160,21 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   const current=()=>mine===request&&isVisible()&&characterId()===character;
   status.textContent='Ładowanie…';body.replaceChildren();
   try{
-   // Nazwy działów przychodzą z listy przedmiotów, a strona przedmiotu może być otwarta jako pierwsza (z potwora).
-   const params=view!==null?{kind:tab,id:view}:{kind:tab,page:String(pageNumber),...Object.fromEntries(Object.entries(filters).filter(([,v])=>v!==''))};
-   const result=await api.knowledge(params);if(!current())return;
+   const result=await api.knowledge(params());if(!current())return;
    status.textContent='';
+   if(result.slot!==undefined){picked.set=result.set;picked.slot=result.slot;}
+   if(result.layers&&!result.layers.some(l=>l.id===picked.layer))picked.layer=result.layers[0]?.id??'';
+   drawPicker(result);
    const nodes=history.length?[button('kb-back','← Wstecz',back)]:[];
    if(view!==null)nodes.push(...(tab==='item'?itemView:enemyView)(result.entry));
    else{
     if(result.text)nodes.push(el('p','kb-text',result.text));
-    if(tab==='common')nodes.push(...result.layers.map(l=>section(l.name,...(l.conditions.length?[el('p','kb-text',l.conditions.join(' · '))]:[]),dropList(l.drops,''))));
+    if(tab==='common')nodes.push(...result.layers.filter(l=>l.id===picked.layer).map(l=>section(l.name,...(l.conditions.length?[el('p','kb-text',l.conditions.join(' · '))]:[]),dropList(l.drops,''))));
     else{
-     if(result.categories&&result.categories.length!==categories.length){categories=result.categories;drawFilters();}
      const grid=el('div','kb-grid');grid.append(...result.entries.map(card));nodes.push(grid);
      if(!result.entries.length)status.textContent='Brak wyników';
      else if(result.total>result.entries.length){
-      const pager=el('div','kb-pager'),prev=button('','Poprzednia',()=>{pageNumber--;void load();}),next=button('','Następna',()=>{pageNumber++;void load();});
+      const pager=el('div','kb-pager'),prev=button('kb-pick','‹ Poprzednia',()=>{pageNumber--;void load();}),next=button('kb-pick','Następna ›',()=>{pageNumber++;void load();});
       prev.disabled=result.page===1;next.disabled=!result.hasNext;prev.dataset.pending=prev.disabled?'1':'0';next.dataset.pending=next.disabled?'1':'0';
       pager.append(prev,el('span','','Strona '+result.page),next);nodes.push(pager);
      }

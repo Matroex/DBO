@@ -108,3 +108,24 @@ test('knowledge validates authorization, method and filters and lists a publishe
  assert.equal((await call('/api/v1/knowledge?id=nope')).status,404);
  assert.equal(revisionReads,1);
 });
+
+test('identical twins are one entry with every source; other namesakes get a distinguishing hint; departments split by set and slot',async()=>{
+ const gear=(id,extra)=>item(id,{name:'Opaska',slot:'opaska',image:'assets/items/a.png',stackable:false,...extra});
+ const definitions=[gear('band',{}),gear('quest-band',{}),gear('band-500',{requiredLevel:500}),gear('band-pvp',{requiredLevel:7,category:'pvp',image:'assets/items/b.png'}),item('dust',{}),
+  enemy('forest:mob:0',{drops:rows(['band',5])}),enemy('forest:mob:1',{drops:rows(['quest-band',5])}),rule('knowledge',defaultKnowledgeRules())];
+ const index=buildKnowledge(definitions);
+ assert.equal(index.items.has('quest-band'),false);assert.equal(index.aliases.get('quest-band'),'band');
+ assert.deepEqual(index.items.get('band').sources.map(s=>s.path[0].id).sort(),['enemy:forest:mob:0','enemy:forest:mob:1']);
+ assert.equal(index.enemies.get('enemy:forest:mob:1').drops[0].id,'band');
+ assert.deepEqual(['band','band-500','band-pvp'].map(id=>index.items.get(id).name),['Opaska (poz. 1)','Opaska (poz. 500)','Opaska (poz. 7)']);
+ assert.equal(buildKnowledge([...definitions.slice(0,-1),rule('knowledge',{...defaultKnowledgeRules(),hiddenItems:['quest-band']})]).items.has('band'),false);
+
+ const pool={query:async sql=>/SELECT id FROM content_revisions/.test(sql)?{rows:[{id:'rev-knowledge-departments'}]}:{rows:/kind IN \('item'/.test(sql)?definitions:[]}};
+ const call=async query=>(await knowledgeHandler(auth,pool)({url:'/api/v1/knowledge?'+query,method:'GET',headers:{authorization:'Bearer '+token}},'/api/v1/knowledge'));
+ const bands=(await call('dept=zbroje&slot=nope')).body;
+ assert.deepEqual([bands.set,bands.sets,bands.slot,bands.entries.map(e=>e.id)],['pvm',['pvm','pvp'],'opaska',['band','band-500']]);
+ assert.deepEqual((await call('dept=zbroje&set=pvp')).body.entries.map(e=>e.id),['band-pvp']);
+ assert.deepEqual((await call('dept=materialy')).body.entries.map(e=>e.id),['dust']);
+ assert.equal((await call('id=quest-band')).body.entry.id,'band');
+ assert.equal((await call('dept=inny')).status,400);
+});

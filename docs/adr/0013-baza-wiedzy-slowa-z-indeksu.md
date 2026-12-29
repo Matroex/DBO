@@ -9,3 +9,5 @@ Gracz widzi, skąd zdobyć przedmiot, także warstwy ukryte w grze, ale nie zna 
 - Ustawienia to `combat_rules/knowledge` w treści. Domyślne są w `knowledge-rules.mjs`, a wpis powstaje przy pierwszym zapisie w kreatorze, więc migracja nie jest potrzebna.
 - Droga przez pojemniki dostaje słowo z szansy łącznej.
 - Świadomie poza etapem 1: dungeony, wieże, turnieje, sklep za Smocze Monety. Łup grupowego bossa liczony jest na jedno losowanie, łowienie dla wędki +0 z najlepszą przynętą.
+- Przedmioty o identycznych danych (nazwa, obrazek, statystyki, miejsce, poziom, rasy, rzadkość) są jednym wpisem z sumą źródeł; ukrycie jednego ukrywa oba. Pozostali imiennicy dostają dopisek (poziom, rzadkość, kolor albo „PvP”). Danych gry to nie zmienia.
+- Lista przedmiotów idzie działami i miejscami ekwipunku (`departments` w `knowledge-index.mjs`), nie jedną długą listą (właściciel odrzucił pierwszy wygląd).

@@ -3,12 +3,28 @@ import {catalogContent,publishedRevisionId} from './content-cache.mjs';
 import {buildKnowledge} from './knowledge-index.mjs';
 import {loadEnemyStatRules,enemyStats} from '../battle/enemy-stats.mjs';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
-import {fitsItemRace,itemCategoryLabels} from '../client/item-categories.mjs';
+import {fitsItemRace} from '../client/item-categories.mjs';
 
 const reply=(status,body)=>({status,body});
 const size=30;
 const sections={item:'items',enemy:'enemies',common:'common',race:'races',technique:'techniques'};
-const categoryLabels={...itemCategoryLabels,particle:'Cząsteczki',other:'Inne'};
+// Kolejność tu to kolejność miejsc w dziale.
+const slotLabels={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',opaska:'Opaska',buty:'Buty',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',pierscien:'Pierścień','materiał':'Materiały',particle:'Cząsteczki',
+ energia:'Kula Energii KI','energia-ki':'Energia KI',chi:'Chi',symbol:'Symbol',stroj:'Strój',esencja:'Esencja',scouter:'Scouter',tytul:'Tytuły',wedka:'Wędka',uzytkowy:'Użytkowe',quest:'Fabularne','pozostałe':'Pozostałe'};
+const slotOrder=Object.keys(slotLabels);
+const departments=['bronie','zbroje','bizuteria','materialy','inne'];
+const enemyModes=['mob','boss','worldboss','groupboss'];
+const itemSet=x=>x.category==='pvp'?'pvp':'pvm';
+
+// Dział przedmiotów: najpierw zestaw (zwykłe albo PvP), potem miejsce w ekwipunku, żeby na ekranie było mało naraz.
+function department(items,dept,wantedSet,wantedSlot){
+ const inDept=items.filter(x=>x.dept===dept),sets=['pvm','pvp'].filter(s=>inDept.some(x=>itemSet(x)===s));
+ const set=sets.includes(wantedSet)?wantedSet:sets[0]??'pvm';
+ const inSet=inDept.filter(x=>itemSet(x)===set);
+ const present=[...new Set(inSet.map(x=>x.slot))].sort((a,b)=>slotOrder.indexOf(a)-slotOrder.indexOf(b));
+ const slot=present.includes(wantedSlot)?wantedSlot:present[0]??'';
+ return {entries:inSet.filter(x=>x.slot===slot),facets:{dept,set,slot,sets,slots:present.map(id=>({id,label:slotLabels[id]??id}))}};
+}
 const noXpBonuses={guildEducation:0,gearExpPct:0,spiritExp:0,skillMobPct:0,gearMobPct:0,skillDoublePct:0,gearDoublePct:0,chipDoublePct:0};
 
 // Liczby potwora bez premii gracza; doświadczenie moba jak dla postaci na jego poziomie.
@@ -43,8 +59,8 @@ export function knowledgeHandler(auth,pool,{loadMaps=async()=>[]}={}){
   const kind=p.get('kind')??'item',id=p.get('id'),query=(p.get('q')??'').trim().toLocaleLowerCase('pl');
   const number=(name,fallback)=>{const v=p.get(name);return !v?fallback:/^[1-9][0-9]{0,6}$/.test(v)?Number(v):NaN;};
   const page=number('page',1),from=number('from',1),to=number('to',9999999);
-  const category=p.get('category')??'',race=p.get('race')??'';
-  if(!Object.hasOwn(sections,kind)||query.length>100||Number.isNaN(page+from+to)||page>9999||id&&id.length>192||category.length>20||race.length>64)return reply(400,{error:'invalid_request'});
+  const dept=p.get('dept')??'',mode=p.get('mode')??'',race=p.get('race')??'';
+  if(!Object.hasOwn(sections,kind)||query.length>100||Number.isNaN(page+from+to)||page>9999||id&&id.length>192||dept&&!departments.includes(dept)||mode&&!enemyModes.includes(mode)||race.length>64)return reply(400,{error:'invalid_request'});
   const revisionId=await publishedRevisionId(pool);
   if(!revisionId)return reply(503,{error:'knowledge_unavailable'});
   const index=await knowledgeIndex(pool,revisionId);
@@ -55,19 +71,24 @@ export function knowledgeHandler(auth,pool,{loadMaps=async()=>[]}={}){
    return e=>({...e,maps:e.maps.length?e.maps.map(m=>names.get(m)??m):['Wszystkie otwarte lokacje']});
   };
   if(id){
-   const entry=kind==='item'?index.items.get(id):kind==='enemy'?index.enemies.get(id):null;
+   const entry=kind==='item'?index.items.get(index.aliases.get(id)??id):kind==='enemy'?index.enemies.get(id):null;
    if(!entry)return reply(404,{error:'not_found'});
    return reply(200,{entry:kind==='enemy'?(await places())(entry):entry});
   }
   if(kind==='common')return reply(200,{text,layers:index.layers});
   const all=kind==='item'?[...index.items.values()]:kind==='enemy'?[...index.enemies.values()]:index[kind];
-  const found=all.filter(x=>x.name.toLocaleLowerCase('pl').includes(query)
-   &&(kind!=='item'||(!category||x.category===category)&&(!race||fitsItemRace(x,race))&&x.requiredLevel>=from&&x.requiredLevel<=to)
+  let found=all.filter(x=>x.name.toLocaleLowerCase('pl').includes(query)
+   &&(kind!=='item'||(!race||fitsItemRace(x,race))&&x.requiredLevel>=from&&x.requiredLevel<=to)
    &&(kind!=='enemy'||(x.level??1)>=from&&(x.level??1)<=to));
+  let facets={};
+  if(kind==='item'&&dept)({entries:found,facets}=department(found,dept,p.get('set'),p.get('slot')));
+  if(kind==='enemy'){
+   facets={modes:enemyModes.filter(m=>all.some(x=>x.mode===m))};
+   if(mode)found=found.filter(x=>x.mode===mode);
+  }
   let entries=found.slice((page-1)*size,page*size);
   if(kind==='item')entries=entries.map(({sources,contents,stats,description,...x})=>x);
   if(kind==='enemy')entries=entries.map(({drops,layers,...e})=>e).map(await places());
-  const categories=kind==='item'?Object.entries(categoryLabels).filter(([key])=>all.some(x=>x.category===key)).map(([id,label])=>({id,label})):undefined;
-  return reply(200,{page,hasNext:found.length>page*size,total:found.length,text,...(categories?{categories}:{}),entries});
+  return reply(200,{page,hasNext:found.length>page*size,total:found.length,text,...facets,entries});
  };
 }

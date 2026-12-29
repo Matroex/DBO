@@ -1,47 +1,75 @@
-/* Baza wiedzy: oprawa jak w albumie kart (granat, złoto). */
-.dbi-knowledge{width:min(100%,900px);margin:0 auto;box-sizing:border-box;border:1px solid #b08c52;border-radius:9px;background:linear-gradient(180deg,#152c45,#091625);padding:14px 16px;color:#eaf4ff}
-.dbi-knowledge [hidden]{display:none!important}
-.kb-head h2{margin:0 0 10px;font:700 26px Georgia,serif;color:#ffd085}
-.kb-tabs,.kb-filters,.kb-pager,.kb-needs,.kb-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.kb-tabs{border-bottom:2px solid #b58a4d;padding-bottom:10px;margin-bottom:12px}
-.dbi-knowledge button{min-height:38px;padding:7px 12px;border:1px solid #4b697f;border-radius:6px;background:#162c3e;color:#e1ecf5;font:600 13px system-ui,sans-serif;cursor:pointer}
-.dbi-knowledge button:disabled{opacity:.45;cursor:default}
-.dbi-knowledge .kb-tab[aria-current]{border-color:#dfb973;background:#3a2c17;color:#ffd085}
-.kb-filters{align-items:flex-end}
-.kb-filters label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#a8bfd1}
-.kb-filters :is(input,select){min-height:38px;box-sizing:border-box;padding:7px 10px;border:1px solid #4b697f;border-radius:6px;background:#0d1c2c;color:#eef5fb;font:13px system-ui,sans-serif;max-width:100%}
-.kb-filters input[type=number]{width:96px}
-.kb-status:empty{display:none}
-.kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
-.dbi-knowledge .kb-card{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #38536a;border-radius:6px;background:#0d1c2c;padding:8px;min-height:58px;overflow-wrap:anywhere}
-.dbi-knowledge button.kb-card:hover{border-color:#dfb973}
-.kb-card>span:not(.kb-icon){min-width:0;display:flex;flex-direction:column;gap:2px}
-.kb-card small,.kb-list small{color:#8fa9bd;font-weight:400;font-size:12px}
-.kb-icon{flex:none;width:40px;height:40px;display:grid;place-items:center;border:1px solid #916c3d;border-radius:5px;background:#14100d;color:#ffd085;font-weight:800;overflow:hidden}
-.kb-icon img{width:100%;height:100%;object-fit:contain}
-.kb-big{width:84px;height:84px;font-size:32px}
-.kb-hero{display:flex;gap:14px;align-items:center;margin-top:12px}
-.kb-hero h3{margin:0 0 6px;font:700 22px Georgia,serif;color:#f3e0b4;overflow-wrap:anywhere}
-.kb-chip{border:1px solid #4b697f;border-radius:20px;padding:3px 10px;font-size:12px;color:#c9dbe8}
-#knowledgePage .kb-section{margin-top:10px}
-.kb-section h3{font-size:13px;color:#efc985;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid #8b7858}
-.kb-list,.kb-effects{list-style:none;margin:0;padding:0}
-.kb-list li{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid #38536a}
-.kb-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.kb-path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-size:13px}
-.dbi-knowledge .kb-link{display:inline-flex;align-items:center;gap:8px;text-align:left;border:0;background:none;padding:2px 0;min-height:32px;color:#8fd0ff;text-decoration:underline;overflow-wrap:anywhere}
-.kb-row>.kb-link{min-width:0}
-.kb-arrow{color:#b58a4d}
-.kb-word{flex:none;border:1px solid #b08c52;border-radius:4px;padding:3px 8px;font-size:12px;font-weight:700;color:#ffd085;background:#3a2c17}
-.kb-effects li{padding:2px 0;font-size:13px}
-.kb-text{color:#c9dbe8;font-size:13px;white-space:pre-line}
-.kb-empty{color:#8197a7;font-size:13px;font-style:italic}
-.kb-stats{display:grid;grid-template-columns:max-content 1fr;gap:4px 18px;margin:0;font-size:13px}
-.kb-stats dt{color:#a8bfd1}.kb-stats dd{margin:0;color:#f3e0b4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.kb-pager{justify-content:center;margin-top:12px}
-.dbi-knowledge .kb-back{margin-top:4px}
+/* Baza wiedzy w oprawie gry: rzeźbiona ramka jak przy treningu, złote zakładki i pola przedmiotów jak w plecaku.
+   Selektory zaczynają się od #knowledgePage, żeby wygrać z ogólnymi regułami `#game section` i `button` z play.css. */
+#game #pageBody>#knowledgePage{box-sizing:border-box;width:min(100%,960px);margin:0 auto;padding:6px 14px 18px;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(145deg,#19283d,#0b1727 72%,#142438);color:#f5f1e8;font:14px Georgia,"Times New Roman",serif}
+#knowledgePage [hidden]{display:none!important}
+#knowledgePage .kb-head h2{margin:0 0 12px;padding:2px 0 9px;font:700 27px Georgia,serif;text-align:center;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,transparent,#ee9c3d 30%,#ee9c3d 70%,transparent) bottom/100% 3px no-repeat;color:#fffbf5}
+#knowledgePage button{min-height:36px;padding:6px 12px;border:1px solid #566e87;border-radius:6px;background:linear-gradient(#263b51,#142333);color:#f3f2ec;font:700 13px Georgia,serif;cursor:pointer}
+#knowledgePage button:hover:not(:disabled){border-color:#ffd184}
+#knowledgePage button:focus-visible,#knowledgePage summary:focus-visible,#knowledgePage input:focus-visible{outline:2px solid #ffd184;outline-offset:1px}
+#knowledgePage button:disabled{opacity:.4;cursor:default}
+#knowledgePage :is(.kb-tab[aria-current],.kb-pick[aria-pressed=true]){border-color:#ffd184;background:linear-gradient(#f7a13e,#d46a0e 73%,#a6480c);color:#fff;box-shadow:inset 0 0 0 2px #df7a1a,0 0 10px #ff912f88;text-shadow:0 1px 2px #000}
+#knowledgePage :is(.kb-tabs,.kb-sets,.kb-slots,.kb-chips,.kb-needs,.kb-pager,.kb-range){display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+#knowledgePage .kb-tabs{margin-bottom:12px}
+#knowledgePage .kb-picker{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+#knowledgePage .kb-depts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#knowledgePage .kb-dept{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font-size:14px}
+#knowledgePage .kb-dept[aria-pressed=true]{border-color:#ffd184;background:linear-gradient(#5a3a17,#2a1a0b);color:#ffd184;box-shadow:inset 0 0 0 1px #df7a1a,0 0 12px #ff912f77}
+#knowledgePage .kb-dept .kb-icon{width:52px;height:52px;border:0;background:none;box-shadow:none}
+#knowledgePage .kb-filters{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:10px}
+#knowledgePage .kb-filters input{box-sizing:border-box;min-height:36px;padding:6px 12px;border:1px solid #6f849d;border-radius:6px;background:#0a1627;color:#f5f1e8;font:14px Georgia,serif;box-shadow:inset 0 2px 6px #000a}
+#knowledgePage .kb-filters input[type=search]{width:min(100%,380px);text-align:center}
+#knowledgePage .kb-range input{width:92px}
+#knowledgePage .kb-more{text-align:center;max-width:100%}
+#knowledgePage .kb-more summary{display:inline-block;cursor:pointer;color:#ffc56e;font-weight:700;padding:4px 8px}
+#knowledgePage .kb-more>div{margin-top:6px}
+#knowledgePage .kb-label{color:#a8bfd1;margin-right:4px}
+#knowledgePage .kb-status{text-align:center;color:#c9dbe8}
+#knowledgePage .kb-status:empty{display:none}
+#knowledgePage .kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px}
+#knowledgePage .kb-card{--quality:#6f849d;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;padding:8px 4px;text-align:center;overflow-wrap:anywhere;border:1px solid #41586f;border-radius:6px;background:linear-gradient(#152a42,#0b1729)}
+#knowledgePage .kb-card strong{font-size:12px;line-height:1.25}
+#knowledgePage .kb-card small{color:#9fb6cb;font-weight:400;font-size:11px}
+#knowledgePage .kb-card small:empty{display:none}
+#knowledgePage .kb-card.kb-name{justify-content:center;min-height:54px;font-weight:700}
+#knowledgePage .kb-icon{flex:none;width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--quality,#6f849d);border-radius:4px;background:linear-gradient(#18314b,#10233a 58%,#0c1c30);box-shadow:inset 0 0 0 1px #0a1627;color:#ffd184;font-weight:800;overflow:hidden}
+#knowledgePage .kb-icon img{width:100%;height:100%;object-fit:contain}
+#knowledgePage .kb-card .kb-icon{width:64px;height:64px;border-width:2px;font-size:26px}
+#knowledgePage .q-uncommon{--quality:#5fbf73}
+#knowledgePage .q-rare{--quality:#4a9cf0}
+#knowledgePage .q-epic{--quality:#b271e6}
+#knowledgePage .q-legendary{--quality:#f0a43a}
+#knowledgePage .q-mythic{--quality:#ee5a5a}
+#knowledgePage .kb-hero{display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 4px;text-align:center}
+#knowledgePage .kb-hero .kb-big{width:128px;height:128px;border-width:2px;font-size:44px;box-shadow:inset 0 0 0 1px #0a1627,0 0 22px color-mix(in srgb,var(--quality,#6f849d) 45%,transparent)}
+#knowledgePage .kb-hero h3{margin:0 0 6px;font:700 24px Georgia,serif;color:#ffe3ae;text-shadow:0 2px 3px #000;overflow-wrap:anywhere}
+#knowledgePage .kb-chip{border:1px solid #916c3d;border-radius:20px;padding:3px 12px;font-size:12px;color:#ffe3ae;background:#14100d}
+#knowledgePage .kb-section{margin:12px 0 0;padding:12px;min-width:0;border:1px solid #536f8c;border-radius:6px;background:linear-gradient(#142840,#0c192b);box-shadow:inset 0 0 0 1px #07111f}
+#knowledgePage .kb-section h3{margin:0 0 10px;padding-bottom:7px;font:700 17px Georgia,serif;color:#fffbf5;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,#fc832a,#ffaf4d 68%,transparent) left bottom/min(100%,240px) 2px no-repeat}
+#knowledgePage :is(.kb-list,.kb-effects){list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#knowledgePage .kb-list li{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid #38536a;border-radius:5px;background:linear-gradient(90deg,#10233a,#0c1a2c)}
+#knowledgePage .kb-effects li{padding:5px 10px;border-left:3px solid #ee9c3d;background:#0f2035}
+#knowledgePage .kb-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#knowledgePage .kb-path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+#knowledgePage .kb-link{display:inline-flex;align-items:center;gap:8px;min-width:0;min-height:32px;padding:4px 10px;text-align:left;overflow-wrap:anywhere;color:#bfe3ff}
+#knowledgePage .kb-row>.kb-link{padding:0;border-color:transparent;background:none}
+#knowledgePage .kb-arrow{color:#ee9c3d}
+#knowledgePage .kb-word{flex:none;border:1px solid #ffd184;border-radius:4px;padding:3px 9px;font-size:12px;font-weight:700;color:#ffd184;background:linear-gradient(#4a3015,#241706)}
+#knowledgePage .kb-needs{justify-content:flex-start}
+#knowledgePage small{color:#9fb6cb;font-size:12px}
+#knowledgePage .kb-text{margin:6px 0;color:#d5e4ee;text-align:center;white-space:pre-line}
+#knowledgePage .kb-empty{color:#8fa5bb;font-style:italic}
+#knowledgePage .kb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0}
+#knowledgePage .kb-stats div{padding:8px;text-align:center;border:1px solid #38536a;border-radius:5px;background:#0f2035}
+#knowledgePage .kb-stats dt{color:#a8bfd1;font-size:12px}
+#knowledgePage .kb-stats dd{margin:2px 0 0;font-size:18px;font-weight:700;color:#ffe3ae;overflow-wrap:anywhere}
+#knowledgePage .kb-pager{margin-top:14px}
+#knowledgePage .kb-back{margin-bottom:4px}
 @media (max-width:600px){
- .dbi-knowledge{padding:10px}
- .kb-grid{grid-template-columns:1fr}
- .kb-filters label:first-child{flex:1 1 100%}
+ #game #pageBody>#knowledgePage{padding:2px 4px 12px;border-width:10px}
+ #knowledgePage .kb-depts{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #knowledgePage .kb-tabs button{padding:6px 9px}
+ #knowledgePage .kb-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ #knowledgePage .kb-card{padding:8px 0;hyphens:auto}
+ #knowledgePage .kb-card strong{font-size:10.5px;letter-spacing:-.3px}
+ #knowledgePage .kb-card .kb-icon{width:56px;height:56px}
 }
