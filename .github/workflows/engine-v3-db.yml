@@ -48,6 +48,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - run: exit 1
       - run: docker compose up -d --wait
       - run: node tools/migrate.mjs
       - run: sh tools/migrate.sh
@@ -100,6 +101,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build
+      - run: exit 1
       - run: docker compose up -d --wait
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_online_lab
       - run: node tools/migrate.mjs
