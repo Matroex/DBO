@@ -7,7 +7,7 @@ import {arenaRankingTtlMs} from '../src/battle/arena-ranking.mjs';
 
 test('arena ranks match the full ranking, share one read and refresh in time',async t=>{
  const db=new pg.Pool({connectionString:process.env.DATABASE_URL});
- let now=1_000_000,reads=0,failNextRead=false;
+ let now=1_000_000,reads=0,failNextRead=false,holdNextRead=false,held=null,onHeld=null;
  t.mock.method(performance,'now',()=>now);
  // Ten sam klucz pamięci podręcznej przez cały test; liczymy odczyty całej kolejności.
  const pool={connect:async()=>{
@@ -16,6 +16,13 @@ test('arena ranks match the full ranking, share one read and refresh in time',as
    if(/name_order/.test(sql)){
     reads++;
     if(failNextRead){failNextRead=false;return Promise.reject(Error('read_failed'));}
+    if(holdNextRead){
+     holdNextRead=false;
+     return new Promise((resolve,reject)=>{
+      held={resolve:()=>resolve(c.query(sql,values)),reject};
+      if(onHeld)onHeld();
+     });
+    }
    }
    return c.query(sql,values);
   }};
@@ -63,12 +70,19 @@ test('arena ranks match the full ranking, share one read and refresh in time',as
   await assertExact(me);
   assert.equal(reads,1);
 
-  // Nowa i przemianowana postać wśród pokazywanych wymuszają świeżą kolejność.
+  // Nowa i przemianowana postać wśród pokazywanych wymuszają świeżą kolejność,
+  // a wymuszony odczyt zostaje w pamięci dla następnych żądań.
   const fresh=await add('Abc',700,3);
-  now+=1;await pick(me,[a,b,fresh]);
+  now+=1;reads=0;await pick(me,[a,b,fresh]);
   await assertExact(me);
-  now+=1;await db.query("UPDATE characters SET name='aaa' WHERE id=$1",[b.id]);
+  assert.equal(reads,1,'nowa postać wymusza jeden pełny odczyt');
   await assertExact(me);
+  assert.equal(reads,1,'wymuszony odczyt zostaje w pamięci');
+  now+=1;reads=0;await db.query("UPDATE characters SET name='aaa' WHERE id=$1",[b.id]);
+  await assertExact(me);
+  assert.equal(reads,1);
+  await assertExact(me);
+  assert.equal(reads,1,'przemianowana postać też korzysta z zapisanego odczytu');
 
   // Usunięta postać znika z listy od razu, a z cudzych miejsc po TTL.
   await db.query('UPDATE characters SET deleted_at=now(),deleted_account_id=account_id,account_id=NULL WHERE id=$1',[a.id]);
@@ -85,5 +99,22 @@ test('arena ranks match the full ranking, share one read and refresh in time',as
   now+=arenaRankingTtlMs;failNextRead=true;
   await assert.rejects(view(me),/read_failed/);
   await assertExact(me);
+
+  // Błąd starszego, wciąż trwającego odczytu nie usuwa nowszego z pamięci.
+  let heldStartedResolve;
+  const heldStarted=new Promise(resolve=>{heldStartedResolve=resolve;});
+  now+=arenaRankingTtlMs;reads=0;holdNextRead=true;onHeld=heldStartedResolve;
+  const older=view(heroes[4]);
+  const olderFailed=assert.rejects(older,/older_read_failed/);
+  await heldStarted;
+  now+=arenaRankingTtlMs;
+  await assertExact(me);
+  const readsWithHeldAndFresh=reads;
+  held.reject(Error('older_read_failed'));
+  await olderFailed;
+  assert.equal(readsWithHeldAndFresh,2,'stary czekający odczyt i nowszy po TTL');
+  reads=0;
+  await assertExact(me);
+  assert.equal(reads,0,'błąd starszego odczytu nie usuwa nowszego z pamięci');
  }finally{await db.end();}
 });

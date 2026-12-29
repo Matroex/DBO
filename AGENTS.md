@@ -28,6 +28,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
 | Folder lub luźny moduł w `engine-v3/src` ma dział w `engine-v3/tools/owners.json` | `engine-v3/tools/owners.test.mjs` (w `npm test`) |
+| Pamięć podręczna w pamięci procesu (TTL) ma test z SQL jako wzorcem (remisy, polskie znaki) i współdzielenie odczytu; wzór: `engine-v3/test/arena-ranking-db.integration.mjs` | brak, pilnuje review |
 | PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
 | Numery migracji i ADR się nie powtarzają | `tools/harness.test.mjs` |
 | CI publikuje porty produkcyjnego proxy tylko na `127.0.0.1` (runnery GitHuba trzymają `127.0.0.2:443`) | `tools/harness.test.mjs` |
