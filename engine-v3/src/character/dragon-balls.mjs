@@ -74,12 +74,15 @@ export class DragonBallService{
   return lost;
  }
 
+ async needsPlacing(c){
+  return Boolean(this.loadMaps)&&(await this.lostBalls(c)).length>0;
+ }
+
  // Układa na mapach kule, które nie mają posiadacza ani miejsca (start, po odnowieniu, po usunięciu postaci).
  // Wywoływane przy odczycie, więc nie potrzebuje osobnego zegara w serwerze.
  async ensure(c){
-  if(!this.loadMaps)return;
   // Zwykle nie ma czego układać, więc blokadę (wspólną dla wszystkich graczy) bierzemy dopiero, gdy któraś kula czeka.
-  if(!(await this.lostBalls(c)).length)return;
+  if(!await this.needsPlacing(c))return;
   await lockBalls(c);
   const lost=await this.lostBalls(c);
   if(!lost.length)return;
@@ -101,6 +104,9 @@ export class DragonBallService{
  // Kule leżące na mapie postaci, w tym samym kształcie co przedmioty misji do podniesienia.
  async pickups(c,{characterId,revisionId}){
   await this.ensure(c);
+  return this.lying(c,{characterId,revisionId});
+ }
+ async lying(c,{characterId,revisionId}){
   const {rows}=await c.query(`SELECT b.star,b.map_id,b.x,b.y,d.data AS item FROM dragon_balls b
    JOIN character_world_location l ON l.character_id=$1 AND l.map_id=b.map_id
    LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='item' AND d.definition_id='smocza-kula-'||b.star
