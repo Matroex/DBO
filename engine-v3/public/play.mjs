@@ -1290,7 +1290,17 @@ async function submitTournament(category,expectedRevisionId){
 }
 $('tournamentReload').onclick=()=>{if(!busy)void refreshTournament();};
 $('tournamentCategory').onchange=()=>{tournamentPastRequest++;tournamentWatchRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
-setInterval(()=>{if(currentPage==='tournament'&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000)void refreshTournament();},30000);
+// Po rozstrzygnięciu wszystkich obsadzonych kategorii nic się nie zmieni aż do północy w Warszawie.
+// Nieudane pobranie drabinki zostawia odpytywanie włączone, żeby samo się ponowiło.
+function tournamentSettled(){
+ const t=tournamentData;
+ if(t?.phase!=='closed'||t.day!==new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Warsaw'}).format(Date.now()))return false;
+ const listed=t.categories.find(c=>c.category===$('tournamentCategory').value);
+ return t.categories.every(c=>c.finished||!c.entrants.length)&&(!listed?.finished||tournamentDetail?.id===listed.id);
+}
+function pollTournament(){if(currentPage==='tournament'&&!document.hidden&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000&&!tournamentSettled())void refreshTournament();}
+setInterval(pollTournament,30000);
+document.addEventListener('visibilitychange',pollTournament);
 let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
 const arenaPending=new Map(),arenaRefreshPending=new Map();
 function clearArena(){
