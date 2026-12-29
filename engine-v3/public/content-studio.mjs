@@ -33,7 +33,7 @@ import {storageForm} from './storage-form.mjs';
 import {markForm} from './mark-form.mjs';
 import {chestForm} from './chest-form.mjs';
 import {knowledgeForm} from './knowledge-form.mjs';
-import {knowledgeEntries,bonusDepartments} from './knowledge-bonuses.mjs';
+import {knowledgeEntries,bonusDepartments,effectName} from './knowledge-bonuses.mjs';
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers} from './knowledge-rules.mjs';
 import {zeniPackForm} from './zeni-pack-form.mjs';
 import {cardForm} from './card-form.mjs';
@@ -1244,7 +1244,7 @@ function knowledgeChoices(){
  const entries=knowledgeEntries({},(rule('fishing')?.fish??[]).map(f=>f.friedId)).flatMap(e=>{
   if(!e.item)return [e];
   const id=[e.item,e.item+'-14',e.item+'-30'].find(x=>itemTitle.has(x));
-  return id?[{...e,name:itemTitle.get(id)}]:[];
+  return id?[{...e,name:effectName(itemTitle.get(id))}]:[];
  });
  return {items,enemies,sources,entries,depts:bonusDepartments};
 }

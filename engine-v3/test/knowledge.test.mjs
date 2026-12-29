@@ -143,6 +143,15 @@ test('identical twins are one entry with every source; other namesakes get a dis
  assert.equal((await call('dept=inny')).status,400);
 });
 
+test('all four Zen beans are listed even without a drop; item values are marked as base, PvM and PvP apart',()=>{
+ const beans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
+ const definitions=[...beans.map(id=>item(id,{slot:'quest'})),item('rod',{slot:'bron',stackable:false,base:{attackMax:6,attackMin:5}}),rule('knowledge',defaultKnowledgeRules())];
+ const index=buildKnowledge(definitions);
+ assert.deepEqual(beans.filter(id=>!index.bonuses.has('effect:'+id)),[]);
+ assert.equal(index.bonuses.get('effect:zen-bean-green').itemId,undefined);
+ assert.deepEqual(index.bonuses.get('attackRange').rows.map(r=>[r.label.split(' (')[0],r.value]),[['Na przedmiocie w PvM','5'],['Na przedmiocie w PvP','6']]);
+});
+
 test('every bonus the game can put on an item has a Polish description',()=>{
  const keys=[...Object.keys(creatorBonuses()),
   ...Object.keys(planBonusCatalog()),...Object.values(pvpPools).flat().map(b=>b[0]),...lostPool.map(b=>b.key),

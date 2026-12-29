@@ -1,6 +1,6 @@
 // Baza wiedzy → Bonusy i efekty: na czym dany bonus może być i w jakim zakresie, liczone z opublikowanej treści
 // i z pul zapisanych w kodzie. Nowe źródło bonusów dopisuje się tutaj.
-import {knowledgeEntries,bonusIdOf,boostIds,premiumIds} from './knowledge-bonuses.mjs';
+import {knowledgeEntries,bonusIdOf,beanIds,boostIds,premiumIds,effectName} from './knowledge-bonuses.mjs';
 import {defaultFishingRules} from './fishing-rules.mjs';
 import {bonusName} from '../client/bonus-labels.mjs';
 import {markTypes} from '../client/marks.mjs';
@@ -42,7 +42,9 @@ export function buildBonuses({items,listed,rule,planRules,settings,nameOf,slotLa
  // Statystyki zapisane na przedmiotach (także przedmiotach-znakach).
  for(const id of listed){
   const d=items.get(id),place=slotLabel(d.slot);
-  for(const [key,value] of Object.entries(d.base??{}))if(Number(value))add(key==='ki'&&d.slot!=='tytul'?'maxKi':key,Number(value),Number(value),'Na przedmiocie',place);
+  // To liczby bazowe (zwykła jakość, +0); attackMin to wartość w PvM, attackMax w PvP.
+  for(const [key,value] of Object.entries(d.base??{}).sort(([x],[y])=>Number(x.endsWith('Max'))-Number(y.endsWith('Max'))))if(Number(value))add(key==='ki'&&d.slot!=='tytul'?'maxKi':key,Number(value),Number(value),
+   'Na przedmiocie'+(/AttackMin$|^attackMin$/.test(key)?' w PvM':/AttackMax$|^attackMax$/.test(key)?' w PvP':'')+' (wartość bazowa, rośnie z jakością i ulepszeniem)',place);
   for(const b of rule.get('sign_bonuses')?.[id]??[])add(b.key,b.base,b.base,'Przedmiot-znak (rośnie z ulepszeniem)',place);
   if(d.slot==='bron'&&hasFixedAverages(id))for(const key of averages)add(key,-30,60,'Na broni uniwersalnej',place);
  }
@@ -78,8 +80,10 @@ export function buildBonuses({items,listed,rule,planRules,settings,nameOf,slotLa
  for(const e of entries){
   if(e.hidden)continue;
   if(e.dept==='efekty'){
-   const id=[e.item,e.item+'-14',e.item+'-30'].find(x=>listed.has(x));
-   if(id)out.set(e.id,{id:e.id,dept:e.dept,name:e.name||nameOf(id),text:e.text,itemId:id,image:items.get(id).image??null,rows:effects.get(e.item)??[]});
+   // Fasolki są przedmiotami „fabularnymi” z Torebki Senzu, więc nie mają własnej strony w dziale Przedmioty.
+   const id=[e.item,e.item+'-14',e.item+'-30'].find(x=>listed.has(x))
+    ??(beanIds.includes(e.item)&&items.has(e.item)&&items.get(e.item).retired!==true&&!settings.hiddenItems?.includes(e.item)?e.item:null);
+   if(id)out.set(e.id,{id:e.id,dept:e.dept,name:e.name||effectName(nameOf(id)),text:e.text,...(listed.has(id)?{itemId:id}:{}),image:items.get(id).image??null,rows:effects.get(e.item)??[]});
    continue;
   }
   const rows=found.get(e.id);

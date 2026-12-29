@@ -149,7 +149,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
     row('kb-slots','Poziom ulepszenia',group.steps.map((x,i)=>chip('+'+x.level,x===step,pick('step',i)))),
     facts,materials);
    if(step.target){const after=el('div','kb-needs');after.append(el('small','','Przekucie w:'),step.target.id?link('item',step.target.id,step.target.name,step.target.image):el('span','',step.target.name));box.append(after);}
-   box.append(el('p','kb-note','Ulepsza Kowal (wymaga Podstawowego Kowalstwa). Szansa bez premii Twojej postaci.'
+   box.append(el('p','kb-note','Ulepsza Kowal (wymaga Podstawowego Kowalstwa). Szansa i materiały bez premii Twojej postaci (także bez zniżki na materiały).'
     +(burns?' Przedmiot PvP płonie po nieudanej próbie, chyba że chroni go Smocze Życzenie.':'')+(endless?' Poziomy nie mają końca.':'')));
   };
   draw();return section('Ulepszenia',box);
@@ -157,7 +157,8 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
  function bonusView(e){
   const top=el('div','kb-hero'),text=el('div');
   text.append(el('h3','',e.name));
-  if(e.itemId)top.append(icon(e.image,e.name,true));
+  const effect=e.dept==='efekty';
+  if(effect)top.append(icon(e.image,e.name,true));
   top.append(text);
   const list=el('ul','kb-list');
   // Jedna karta na źródło bonusu, w środku miejsca i ich wartości.
@@ -168,7 +169,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
    li.append(...rows.map(r=>{const line=el('div','kb-row');line.append(el('span','',r.places?r.places.join(', '):label),el('span','kb-word',r.value));return line;}));
    return li;
   }));
-  return [top,el('p','kb-text',e.text),...(e.rows.length?[section(e.itemId?'W liczbach':'Na czym może być',list)]:[]),...(e.itemId?[link('item',e.itemId,'Skąd zdobyć',e.image)]:[])];
+  return [top,el('p','kb-text',e.text),...(e.rows.length?[section(effect?'W liczbach':'Na czym może być',list)]:[]),...(e.itemId?[link('item',e.itemId,'Skąd zdobyć',e.image)]:[])];
  }
  function enemyView(e){
   const top=el('div','kb-hero'),text=el('div');
@@ -184,8 +185,8 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
  }
  function card(entry){
   if(tab==='bonus'){
-   const b=button(entry.itemId?'kb-card':'kb-card kb-name','',()=>go(tab,entry.id));
-   if(entry.itemId)b.append(icon(entry.image,entry.name));
+   const effect=entry.dept==='efekty',b=button(effect?'kb-card':'kb-card kb-name','',()=>go(tab,entry.id));
+   if(effect)b.append(icon(entry.image,entry.name));
    b.append(el('strong','',entry.name));return b;
   }
   if(tab==='race'||tab==='technique')return el('div','kb-card kb-name',entry.name+(tab==='race'&&!entry.creationEnabled?' (wkrótce)':''));

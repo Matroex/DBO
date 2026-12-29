@@ -3,15 +3,14 @@
 export const bonusDepartments=Object.freeze({atak:'Atak',obrona:'Obrona',atrybuty:'Atrybuty',nagrody:'Nagrody i rozwój',pvp:'Tylko PvP',efekty:'Mikstury i ryby'});
 
 const stacks=' W PvP kolejne źródła mnożą się (każde tnie to, co zostało po poprzednich), a poza PvP się sumują.';
-const pair=' Pierwsza liczba działa w PvM, druga w PvP.';
 const races=['earthling','saiyan','namekian','frostDemon','majin'];
 const list=text=>text.trim().split('\n').map(line=>line.split('|'));
 const enemy=(key,what)=>['enemy'+key+'ReductionPct','Redukcja '+what+' wroga','Obniża '+what+' przeciwnika na czas walki.'+stacks];
 const rows={
  atak:list(`
 attack|Atak|Liczbowy dodatek do wartości ataku.
-attackRange|Zakres ataku|Liczbowy dodatek do ataku z osobnymi wartościami.${pair}
-attackPair|Para ataku|Liczbowy dodatek do ataku z dwiema wartościami.${pair}
+attackRange|Zakres ataku|Liczbowy dodatek do ataku z osobną wartością w PvM i w PvP.
+attackPair|Para ataku|Jedna wylosowana liczba: w PvM działa cała, w PvP jej połowa (zaokrąglona w górę), a na esencji tyle samo. Zakres poniżej to zakres losowania.
 pvpAttack|Atak PvP|Liczbowy dodatek do ataku w walkach z graczami.
 attackValuePct|Wartość ataku|Procentowo zwiększa wartość ataku.
 pvmAttackPct|Wartość ataku PvM|Procentowo zwiększa atak przeciwko potworom, bossom i w fabule.
@@ -50,8 +49,8 @@ critChanceReduction|Mniejsza szansa na krytyk wroga|Odejmuje od szansy przeciwni
 techCritChanceReduction|Mniejsza szansa na krytyk technik wroga|Odejmuje od szansy przeciwnika na krytyczne trafienie techniką.
 enemyAttackReductionPct|Redukcja ataku wroga|Obniża wartość ataku przeciwnika.${stacks}
 enemyTechniqueAttackReductionPct|Redukcja ataku technik wroga|Zmniejsza obrażenia technik przeciwnika.${stacks}
-monsterDamageReductionPct|Redukcja obrażeń od potworów|Zmniejsza obrażenia od zwykłych potworów.
-bossDamageReductionPct|Redukcja obrażeń od bossów|Zmniejsza obrażenia od bossów.
+monsterDamageReductionPct|Redukcja obrażeń od potworów|Zmniejsza obrażenia od potworów, także bossów. Przeciw bossom razem z redukcją od bossów zabiera najwyżej 50% obrażeń.
+bossDamageReductionPct|Redukcja obrażeń od bossów|Zmniejsza obrażenia od bossów. Razem z redukcją od potworów zabiera najwyżej 50% ich obrażeń.
 enemyStatsReductionPct|Redukcja statystyk wroga|Obniża wszystkie statystyki przeciwnika na czas walki.${stacks}`),
   enemy('Strength','siły'),enemy('Speed','szybkości'),enemy('Endurance','wytrzymałości'),enemy('Intelligence','inteligencji'),enemy('Ki','KI')
  ],
@@ -161,6 +160,8 @@ const effects=fishIds=>[
  effect('miniaturowy-cofacz-czasu','Cofa dzisiejsze czytanie ksiąg technik, więc można czytać dalej.')
 ];
 export const bonusDefaults=Object.freeze(Object.entries(rows).flatMap(([dept,entries])=>entries.map(([id,name,text])=>Object.freeze({id,dept,name,text}))));
+// Nazwa efektu bez czasu z przedmiotu: ten sam efekt ma warianty 7, 14 i 30 dni.
+export const effectName=name=>name.replace(/\s*\(\d+ dni\)$/,'');
 export const bonusIdOf=key=>bonusAliases[key]??key;
 // Domyślne wpisy z nadpisaniami z kreatora: nazwa, opis, ukrycie i kolejność.
 export function knowledgeEntries(settings={},fishIds=[]){
