@@ -47,7 +47,7 @@ Każdy PR, bez wyjątków, scala niezależny Recenzent (nie autor zmiany), tylko
 node engine-v3/tools/merge-gate.mjs <numer PR>
 ```
 
-Skrypt uruchamia z aktualnego `Enginev3` i scala po jednym PR. Gdy gałąź nie zawiera aktualnego `Enginev3`, worker ją dociąga, czeka na nowe CI i dostaje nową rundę review.
+Skrypt uruchamia z aktualnego `Enginev3` i scala po jednym PR. Gdy gałąź nie zawiera aktualnego `Enginev3`, worker ją dociąga, czeka na nowe CI i dostaje nową rundę review (zakres: [Bez powtórek](#bez-powtórek)).
 
 Skrypt odmawia, gdy baza, aktualność gałęzi, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz Recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. PR jest gotowy do merge, gdy spełnia też warunki, których skrypt nie widzi:
 
@@ -60,6 +60,29 @@ Skrypt odmawia, gdy baza, aktualność gałęzi, `mergeStateStatus`, przebiegi C
 Ocena nie przebija niezaliczonej bramki.
 
 W przeciwnym razie ustalenia wracają do tego samego workera, po poprawkach weryfikuje je ponownie, a Recenzent robi nową rundę. Tak do akceptacji albo prawdziwej blokady.
+
+## Bez powtórek
+
+Dwa skróty ([ADR 0011](../adr/0011-recenzja-bez-powtorek.md)). Nie dotyczą PR-a harnessu: takiego, który zmienia reguły, bramki, lint, CI, skille weryfikacji, cokolwiek w `engine-v3/tools/` albo zmienia, przenosi lub usuwa istniejący plik testu. Same nowe pliki testów i wpis w `dziennik/` nie robią z PR-a harnessu. PR harnessu dostaje zawsze pełną rundę z [własnym uruchomieniem testów](#recenzja-zmian-harnessu).
+
+**Zielone CI zamiast powtórki.** Recenzent nie powtarza lokalnie `npm test` (check `test`) ani `npm run test:db` (check `schema`), gdy przebieg tego checku jest zakończony i zielony na dokładnie ocenianym head. Gdy przebiegu nie ma, nie skończył się, jest czerwony, anulowany, pominięty albo dotyczy innego head, uruchamia ten zestaw sam. Pojedyncze testy, repro i mutacje nadal uruchamia, gdy tego wymaga ocena. Komentarz z oceną podaje head i linki do przebiegów CI, na które się powołuje.
+
+**Sama aktualizacja o `Enginev3`.** Gdy PR ma już ocenę dla head `STARY`, a gałąź tylko dociągnięto, Recenzent nie robi rundy od nowa, tylko sprawdza różnicę i CI nowego head `NOWY`:
+
+```
+git merge-base --is-ancestor STARY NOWY                      # musi się udać: bez rebase i force-push
+git log --no-merges STARY..NOWY --not origin/Enginev3        # własne commity autora
+git log --merges STARY..NOWY --not origin/Enginev3           # każde scalenie z tej listy: git show --remerge-diff <sha>
+git diff STARY...origin/Enginev3                             # co doszło w bazie
+```
+
+Oceny wymaga zakres, w którym:
+
+- doszły własne commity autora (ocenia te commity),
+- scalenie rozwiązywało konflikty albo ma ręczne zmiany (`--remerge-diff` niepusty),
+- nowa baza rusza te same pliki co PR albo to samo zachowanie: kod, który PR woła lub który woła PR, te same tabele, blokady lub reguły gry (ocenia ich działanie razem).
+
+Nieudane pierwsze polecenie albo scalenie z inną gałęzią niż `Enginev3` to pełna runda. Gdy nie da się rozstrzygnąć, czy zachowanie się styka, też. Wszystkie checki muszą być zielone na `NOWY`; dopiero wtedy idzie nowy komentarz z `Niezależna ocena: X/10`, SHA `NOWY`, SHA `STARY`, wynikiem każdego z czterech sprawdzeń i linkami do CI. Ocena bez nowego SHA nie przechodzi `merge-gate.mjs`. Ustalenia z poprzedniej rundy zostają w mocy.
 
 ## Recenzja zmian harnessu
 
