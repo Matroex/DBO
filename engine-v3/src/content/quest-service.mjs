@@ -1,3 +1,4 @@
+import {loadMapNames} from '../battle/world-map-names.mjs';
 import {randomInt} from 'node:crypto';
 import {orbAttributes} from '../inventory/ki-orb.mjs';
 import {dragonReward} from '../character/streak.mjs';
@@ -204,16 +205,16 @@ async function advanceStep(c,p,total){
 // Etap „zdobądź”: odebranie przedmiotu z łupu samo zalicza etap. Wywoływane w transakcji odbioru, pod blokadą postaci.
 export async function advanceLootQuests(c,characterId,itemIds){
  if(!itemIds.length)return;
- const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed FOR UPDATE OF p",[characterId]);
+ const {rows}=await c.query("SELECT p.*,d.data->'steps'->p.step_index AS step,jsonb_array_length(d.data->'steps') AS total_steps FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed FOR UPDATE OF p",[characterId]);
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(s?.requirement!=='loot'||!itemIds.includes(s.target))continue;
   // Etap z wyborem (formy albo techniki) gracz odbiera sam, przyciskiem.
   if(stepRewards(s).some(r=>r.type===ascension))continue;
   if((await choiceRewards(c,p.revision_id,stepRewards(s),characterId)).size)continue;
   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
   for(const reward of stepRewards(s))await grant(c,p,reward);
-  await advanceStep(c,p,p.data.steps.length);
+  await advanceStep(c,p,p.total_steps);
  }
 }
 // Dopisane etapy (kontynuacja fabuły) otwierają ukończony quest od pierwszego nowego etapu.
@@ -341,12 +342,13 @@ export class QuestService{
     for(const q of catalog){for(const r of q.rewards)if(r.type==='item'&&names.has(r.item)){r.itemName=names.get(r.item).name;r.itemImage=names.get(r.item).image;}for(const i of q.additionalItems)if(names.has(i.itemId))i.name=names.get(i.itemId).name;for(const i of q.itemRequirements){i.name=names.get(i.itemId)?.name??deferredItemNames[i.itemId];i.image=names.get(i.itemId)?.image;}}
    }
    // Cel podróży po zatwierdzeniu etapu, z nazwą mapy dla kafelka „Podróż: …”.
-   for(const q of catalog)if(q.travel)q.travel.name=(await this.loadMap(c,q.travel.mapId))?.name??null;
+   const names=await loadMapNames(c,this.loadMap,catalog.filter(q=>q.travel).map(q=>q.travel.mapId));
+   for(const q of catalog)if(q.travel)q.travel.name=names.get(q.travel.mapId)??null;
    return catalog;
   },reopening);
  }
  async list(accountId,characterId){
-  return read(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;},reopening);
+  return read(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;const names=await loadMapNames(c,this.loadMap,rows.filter(r=>r.map_id).map(r=>r.map_id));for(const r of rows)r.map_name=r.map_id?names.get(r.map_id)??null:null;return rows;},reopening);
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{
@@ -452,9 +454,9 @@ export class QuestService{
 }
 // Tylko z zakończenia treningu; licznik rośnie o godziny na etapie, który właśnie trwa.
 export async function recordQuestTraining(c,{characterId,hours}){
- const {rows}=await c.query("SELECT p.quest_id,p.step_index,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ const {rows}=await c.query("SELECT p.quest_id,p.step_index,d.data->'steps'->p.step_index AS step FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(s?.requirement!=='training')continue;
   await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,LEAST($4::bigint,$5::bigint)) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+$4::bigint,$5::bigint)',[characterId,p.quest_id,p.step_index,hours,s.count]);
  }
@@ -462,10 +464,10 @@ export async function recordQuestTraining(c,{characterId,hours}){
 // Trusted battle settlement only, called inside existing character transaction.
 // No client endpoint accepts counters or kill reports.
 export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant,enemyId,battleRevisionId,amount=1}){
- const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ const {rows}=await c.query("SELECT p.*,d.data->'steps'->p.step_index AS step FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  let baseName,baseLoaded=false,changed=0;
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
   if(s.requirement==='kill'&&!bossId&&s.killVariants?.length!==0&&variant>1&&!baseLoaded){
    baseLoaded=true;

@@ -6,6 +6,7 @@ import pg from 'pg';
 import {makeServer} from '../src/server.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {defaultKnowledgeRules} from '../src/content/knowledge-rules.mjs';
+import {buildKnowledge} from '../src/content/knowledge-index.mjs';
 import {groupBossDefaults,groupBossStats} from '../src/content/world-boss-rules.mjs';
 
 test('published knowledge is isolated from drafts, shows drops as words and follows the creator after publication',async()=>{
@@ -49,9 +50,26 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   assert.ok(item.sources.some(s=>s.path.some(p=>p.id===mob.id)));
   const common=await json('/api/v1/knowledge?kind=common');
   assert.ok(common.layers.length>0);
-  const strip=({stats,description,...x})=>x;
+  const strip=({stats,description,upgrades,...x})=>x;
   const noNumbers=value=>assert.doesNotMatch(JSON.stringify(value),/pct|chance|weight|%/i);
   noNumbers(common);noNumbers(mobs);noNumbers(mob);noNumbers(strip(item));
+  // Ulepszenia to nie drop: szansa jest liczbą jak u kowala, materiały są linkami.
+  const steps=item.upgrades.groups[0].steps;
+  assert.equal(steps[0].level,1);assert.equal(typeof steps[0].chance,'number');assert.ok(steps.some(x=>x.materials.some(m=>m.id)));
+  // Każdy bonus z przedmiotów opublikowanej treści ma opis.
+  const {rows:content}=await pool.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1',[published.id]);
+  const full=buildKnowledge(content);
+  assert.deepEqual(full.undescribed,[]);
+  // Sety +10 ras: każdy ma ulepszenia, a zestaw 500 nie ma końca poziomów.
+  const raceSets=[...full.items.keys()].filter(id=>/^(nameczanin|majin|demon-mrozu)-/.test(id));
+  assert.ok(raceSets.length>=81,String(raceSets.length));
+  assert.deepEqual(raceSets.filter(id=>!full.upgrade(id)),[]);
+  assert.equal(full.upgrade('majin-500-zbroja').endless,true);
+  const potions=(await json('/api/v1/knowledge?kind=bonus&dept=efekty')).entries.map(e=>e.id);
+  assert.deepEqual(['red','blue','green','purple'].filter(c=>!potions.includes('effect:zen-bean-'+c)),[]);
+  const bonuses=await json('/api/v1/knowledge?kind=bonus&dept=atak');
+  assert.ok(bonuses.entries.some(e=>e.id==='critChance'));
+  assert.ok((await json('/api/v1/knowledge?kind=bonus&id=critChance')).entry.rows.length>0);
 
   // Okna gry („Możliwy drop”, World Bossowie) też dają słowo zamiast procentu.
   const made=await post('/api/v1/characters',{name:'Kb'+randomBytes(5).toString('hex'),raceId:'saiyan'},token);assert.equal(made.status,201);
@@ -80,7 +98,7 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   };
   const work=await ok(studio+'/draft',{expectedPublishedId:published.id});
   const before=work.definitions.find(d=>d.kind==='combat_rules'&&d.id==='knowledge')?.data??defaultKnowledgeRules();
-  const after={...before,words:before.words.map(w=>({...w,name:'K '+w.name})),hiddenItems:[glove.id],hiddenEnemies:['enemy:forest:mob:1'],texts:{...before.texts,enemies:'Opis z kreatora'}};
+  const after={...before,words:before.words.map(w=>({...w,name:'K '+w.name})),hiddenItems:[glove.id],hiddenEnemies:['enemy:forest:mob:1'],texts:{...before.texts,enemies:'Opis z kreatora'},bonuses:{critChance:{text:'Opis krytyka z kreatora'}}};
   await ok(studio+'/edit',{revisionId:work.revision.id,kind:'combat_rules',id:'knowledge',expectedData:before,data:after});
   assert.equal((await get('/api/v1/knowledge?kind=item&id='+glove.id)).status,200,'szkic niewidoczny');
   for(const id of ['world_bosses','group_bosses']){
@@ -96,6 +114,7 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   assert.equal((await get('/api/v1/knowledge?kind=enemy&id=enemy:forest:mob:1')).status,404);
   assert.equal(JSON.stringify(await json('/api/v1/knowledge?kind=enemy&id=enemy:forest:mob:0')).includes(glove.id),false);
   assert.equal((await json('/api/v1/knowledge?kind=enemy')).text,'Opis z kreatora');
+  assert.equal((await json('/api/v1/knowledge?kind=bonus&id=critChance')).entry.text,'Opis krytyka z kreatora');
   // Stojący boss grupowy trzyma łup z chwili pojawienia się.
   await pool.query('DELETE FROM group_boss_state');
   assert.ok((await windows(3)).every(w=>w.startsWith('K ')),'słowa z kreatora także w oknach gry');

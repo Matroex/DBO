@@ -30,12 +30,15 @@ export function createPublishedWorldCatalog(pool,initial){
   // Planety podboju są wbudowane w kod: nie należą do edytora ani do publikacji świata i zawsze mają zatwierdzoną geometrię.
   const builtIn=new Set();
   for(const entry of builtInMaps()){maps.set(entry.map.id,{map:withLegacyMapArt(entry.map),geometry:entry.geometry});builtIn.add(entry.map.id);}
+  const completeFor=(id,g)=>builtIn.has(id)||(row?(row.approved_map_ids??[]).includes(id):g.complete===true);
   const geometryFor=id=>{
    const g=maps.get(id)?.geometry;
-   return g?{...structuredClone(g),complete:builtIn.has(id)||(row?(row.approved_map_ids??[]).includes(id):g.complete===true)}:null;
+   return g?{...structuredClone(g),complete:completeFor(id,g)}:null;
   };
   const next={
    loadMaps:async()=>structuredClone([...maps.values()].map(v=>v.map)),
+   // [M22] Same id i nazwy, bez kopiowania map; reviewedOnly pomija mapy bez zatwierdzonej geometrii.
+   mapNames:reviewedOnly=>new Map([...maps].filter(([id,{geometry}])=>!reviewedOnly||Boolean(geometry)&&completeFor(id,geometry)).map(([id,{map}])=>[id,map.name??null])),
    loadMap:async(_c,id)=>structuredClone(maps.get(id)?.map??null),
    loadGeometry:async(_c,id)=>geometryFor(id),
    loadMapWithGeometry:async(_c,id)=>maps.has(id)?{...structuredClone(maps.get(id).map),geometry:geometryFor(id)}:null

@@ -1,7 +1,7 @@
 // Kreator → Baza wiedzy: słowa zamiast szans, opisy działów, ukrywanie i ręczne nadpisanie słowa.
 // `items` i `enemies` to pary [id, nazwa], `sources` to źródła przedmiotów z tymi samymi kluczami co serwer.
-const sectionLabels={items:'Opis działu Przedmioty',enemies:'Opis działu Potwory',common:'Opis działu Łup wspólny',races:'Opis działu Rasy',techniques:'Opis działu Techniki'};
-export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],onChange=()=>{}}={}){
+const sectionLabels={items:'Opis działu Przedmioty',enemies:'Opis działu Potwory',common:'Opis działu Łup wspólny',races:'Opis działu Rasy',techniques:'Opis działu Techniki',bonuses:'Opis działu Bonusy'};
+export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=[],depts={},onChange=()=>{}}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const changed=()=>onChange(data);
  const button=(text,onclick)=>{const b=el('button',text);b.type='button';b.onclick=onclick;return b;};
@@ -47,6 +47,35 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],onChange
   field('Źródło',select('Źródło',sources,row.source,v=>row.source=v)),
   field('Słowo',select('Słowo',data.words.map(w=>[w.name,w.name]),row.word,v=>row.word=v))
  ],()=>items.length&&sources.length&&data.words.length?{item:items[0][0],source:sources[0][0],word:data.words[0].name}:undefined);
- host.replaceChildren(words,...texts,idList('Ukryte przedmioty','hiddenItems',items),idList('Ukryte potwory','hiddenEnemies',enemies),hiddenSources,overrides);
+ // Bonusy i efekty: zapisujemy tylko to, co różni się od tekstów z gry. Wartości i zakresy liczy serwer z treści.
+ const change=(id,key,value)=>{
+  const all=data.bonuses??={},entry=all[id]??={};
+  if(value)entry[key]=value;else delete entry[key];
+  if(!Object.keys(entry).length)delete all[id];
+  changed();
+ };
+ const ordered=()=>{const at=new Map((data.order??[]).map((id,i)=>[id,i])),place=e=>at.get(e.id)??at.size;return [...entries].sort((a,b)=>place(a)-place(b));};
+ const bonuses=Object.entries(depts).map(([dept,label])=>{
+  const box=el('details'),body=el('div');
+  const render=()=>{
+   const rows=ordered().filter(e=>e.dept===dept);
+   const move=(i,step)=>{
+    const ids=ordered().map(e=>e.id),a=ids.indexOf(rows[i].id),b=ids.indexOf(rows[i+step].id);
+    [ids[a],ids[b]]=[ids[b],ids[a]];data.order=ids;render();changed();
+   };
+   body.replaceChildren(...rows.map((e,i)=>{
+    const line=el('div');line.className='bar';
+    const own=data.bonuses?.[e.id]??{};
+    const name=el('input');name.value=own.name??'';name.placeholder=e.name;name.maxLength=60;name.oninput=()=>change(e.id,'name',name.value);
+    const text=el('textarea');text.value=own.text??'';text.placeholder=e.text;text.maxLength=600;text.rows=2;text.oninput=()=>change(e.id,'text',text.value);
+    const visible=el('input');visible.type='checkbox';visible.checked=!own.hidden;visible.onchange=()=>change(e.id,'hidden',!visible.checked);
+    const up=button('↑',()=>move(i,-1)),down=button('↓',()=>move(i,1));
+    up.disabled=i===0;down.disabled=i===rows.length-1;up.setAttribute('aria-label','Wyżej: '+e.name);down.setAttribute('aria-label','Niżej: '+e.name);
+    line.append(field('Nazwa: '+e.name,name),field('Opis',text),field('widoczny',visible),up,down);return line;
+   }));
+  };
+  render();box.append(el('summary','Bonusy: '+label+' (puste pole = tekst z gry)'),body);return box;
+ });
+ host.replaceChildren(words,...texts,...bonuses,idList('Ukryte przedmioty','hiddenItems',items),idList('Ukryte potwory','hiddenEnemies',enemies),hiddenSources,overrides);
  return ()=>data;
 }
