@@ -1,5 +1,6 @@
 import {validateTechniqueDefinition,raceAllowed} from './technique-catalog.mjs';
 import {withDivineTechniqueBonus} from './transformations.mjs';
+import {devilFormId,setDevilForm} from './staff-titles.mjs';
 // Przemiana w PvM (expienie, fabuła, bossy, dungeony): włączona na durationMinutes mnoży pięć statystyk. Jedna przemiana naraz.
 // W PvP przemiana działa jako ruch w układzie walki (koszt KI i HP, bonus do obrażeń na tury), a nie przez ten stan.
 export async function activeTransformation(c,characterId,revisionId){
@@ -24,6 +25,12 @@ export async function setTransformation(pool,accountId,characterId,input){
   await c.query('BEGIN');
   const own=await c.query('SELECT race_id FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL FOR UPDATE',[characterId,accountId]);
   if(!own.rowCount)throw Error('not_found');
+  // Devil form to sam wygląd: ma własny stan i nie rusza przemiany rasy.
+  if(input.techniqueId===devilFormId){
+   const on=input.action==='activate';
+   await setDevilForm(c,characterId,on);
+   await c.query('COMMIT');return {activeId:on?devilFormId:null,activeUntil:null};
+  }
   if(input.action==='deactivate'){
    await c.query('DELETE FROM character_transformation_state WHERE character_id=$1',[characterId]);
    await c.query('COMMIT');return {activeId:null,activeUntil:null};

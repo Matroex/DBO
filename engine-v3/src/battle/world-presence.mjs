@@ -1,5 +1,6 @@
 import {sessionHash} from '../auth/credentials.mjs';
 import {bossCooldowns} from './world-boss.mjs';
+import {devilFormSql} from '../character/staff-titles.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
 // Jak stary może być własny wpis, zanim go odświeżymy; musi zostać wyraźnie poniżej TTL (klient pyta najrzadziej co 2,5 s).
@@ -23,7 +24,7 @@ const fresh=sharedReads(0);
 const pair=(a,b)=>a<b?a+'|'+b:b+'|'+a;
 // Patrzący jednym zapytaniem: postać, miejsce, gildia, żywa sesja i świeżość własnego wpisu. null = to nie jego postać.
 export async function presenceViewer(c,{characterId,accountId,tokenHash=''}){
- const {rows:[viewer]}=await c.query(`SELECT h.id,h.instant_fights,m.guild_id,l.map_id,l.position_x,l.position_y,s.token_hash IS NOT NULL AS session,
+ const {rows:[viewer]}=await c.query(`SELECT h.id,h.instant_fights,${devilFormSql('h.id')} AS "devilForm",m.guild_id,l.map_id,l.position_x,l.position_y,s.token_hash IS NOT NULL AS session,
    EXISTS(SELECT 1 FROM character_world_presence p WHERE p.account_id=h.account_id AND p.character_id=h.id AND p.token_hash=s.token_hash
     AND p.seen_at>=clock_timestamp()-($4::int*interval '1 second')) AS fresh
   FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id
@@ -53,7 +54,7 @@ export async function tileRegistry(c,{accountId,self,shared=fresh}){
  return {registry,instantFights:Boolean(self.instant_fights)};
 }
 // Postacie widoczne w grze na mapie (online), bez filtrów zależnych od patrzącego.
-const onlineOnMap=async(c,mapId)=>(await c.query(`SELECT p.account_id,h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm,m.guild_id
+const onlineOnMap=async(c,mapId)=>(await c.query(`SELECT p.account_id,h.id,h.name,h.level,h.race_id AS "raceId",${devilFormSql('h.id')} AS "devilForm",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm,m.guild_id
   FROM character_world_presence p JOIN sessions s ON s.token_hash=p.token_hash AND s.account_id=p.account_id
   JOIN characters h ON h.id=p.character_id AND h.account_id=p.account_id
   JOIN character_world_location l ON l.character_id=h.id
@@ -99,6 +100,6 @@ export function worldPresenceHandler(auth,pool,{cacheMs=0,worldBosses=null,group
   const online=await shared('map:'+self.map_id,()=>onlineOnMap(pool,self.map_id));
   const peers=nearbyPeers(online,{accountId:account.id,self,guildId:self.guild_id});
   const here=bosses.filter(b=>b.mapId===self.map_id),cooldowns=here.length?await bossCooldowns(pool,self.id):null;
-  return reply(200,{mapId:self.map_id,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0})),groupBosses:giants.filter(b=>b.mapId===self.map_id).map(({mapId,...b})=>b)});
+  return reply(200,{mapId:self.map_id,devilForm:self.devilForm,peers,registry,instantFights,now:Date.now(),bosses:here.map(({mapId,...b})=>({...b,cooldownMs:cooldowns.get(b.id)??0})),groupBosses:giants.filter(b=>b.mapId===self.map_id).map(({mapId,...b})=>b)});
  };
 }

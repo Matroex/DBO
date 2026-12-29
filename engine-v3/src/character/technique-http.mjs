@@ -1,6 +1,7 @@
 import {techniqueUpgradeService} from './technique-upgrade.mjs';
 import {characterParticles} from './particles.mjs';
 import {setTransformation} from './transformation-state.mjs';
+import {devilFormSql} from './staff-titles.mjs';
 const transformationsPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/transformations$/i;
 const particlesPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/particles$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/techniques$/i;
@@ -49,7 +50,11 @@ export function techniqueHandler(auth,pool){
     if(!input||Object.keys(input).length!==(pooled?4:3)||(pooled&&!/^[a-zA-Z]{1,40}$/.test(input.bonusId))||typeof input.expectedRevisionId!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input.expectedRevisionId)||typeof input.techniqueId!=='string'||! /^[a-z0-9][a-z0-9_.:-]{0,127}$/.test(input.techniqueId)||!Number.isInteger(input.expectedRank)||input.expectedRank<(pooled?0:1)||input.expectedRank>(pooled?99:4))throw Error();
    }catch{return reply(400,{error:'invalid_request'});}
   }
-  try{return reply(200,await techniqueUpgradeService(pool,account.id,id,input));}
+  try{
+   const result=await techniqueUpgradeService(pool,account.id,id,input);
+   const {rows:[look]}=await pool.query('SELECT '+devilFormSql('$1')+' AS "devilForm"',[id]);
+   return reply(200,{...result,devilForm:look.devilForm});
+  }
   catch(e){
    if(e.message==='not_found')return reply(404,{error:e.message});
    if(['technique_locked','technique_rank_conflict','technique_revision_conflict','technique_upgrade_unavailable','rebirth_required','required_level','required_ki','required_divine_ki','insufficient_gold','insufficient_particles','bonus_unavailable','Insufficient funds'].includes(e.message))return reply(409,{error:e.message==='Insufficient funds'?'insufficient_gold':e.message});

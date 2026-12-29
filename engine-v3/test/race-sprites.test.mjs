@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {PNG} from 'pngjs';
-import {createRaceSprites,createWorldForms} from '../public/world-forms.mjs';
+import {createRaceSprites,createWorldForms,createGmSprites} from '../public/world-forms.mjs';
 import {transformationForms} from '../src/character/transformations.mjs';
 
 const art=path=>readFileSync(new URL('../../assets/'+path,import.meta.url));
@@ -233,4 +233,56 @@ test('Entry of a sheet-aura form waits for both auras; a failed sheet leaves the
  for(const aura of auras){aura.complete=true;aura.naturalWidth=0;}
  assert.equal(forms.draw(ctx,{src:'walk.png'},0,0,5000),true);
  assert.deepEqual(calls,['walk.png']);
+});
+
+// [T-003]
+test('GM sheets; Devil form walks, stands without steps, plays the entry once and loops its last row',t=>{
+ globalThis.Image=class {naturalWidth=384};
+ globalThis.matchMedia=()=>({matches:false});
+ t.after(()=>{delete globalThis.Image;delete globalThis.matchMedia;});
+ for(const [name,size] of [['gm',[320,384]],['devil',[320,384]],['devilintro',[384,448]]]){
+  const png=PNG.sync.read(art('forms/body-'+name+'.png'));
+  assert.deepEqual([png.width,png.height],size,name);
+ }
+ let call;
+ const sprites=createGmSprites(()=>{}),ctx={drawImage(...args){call=args;}};
+ const draw=input=>{assert.equal(sprites.devil(ctx,input),true);return [call[0].src.split('/').pop(),...call.slice(1,3)];};
+ assert.equal(sprites.walk().src,'/engine-art/forms/body-gm.png');
+ assert.deepEqual(draw({moving:true,facing:2,time:3*130}),['body-devil.png',240,192]);
+ assert.deepEqual([0,1,2,3].map(n=>draw({moving:false,facing:3,time:n*130})[1]),[0,160,0,160]);
+ // Klatki 0…15 wierszami, potem tylko 12…15.
+ for(const [step,n] of [[0,0],[5,5],[15,15],[16,12],[19,15],[20,12]])
+  assert.deepEqual(draw({moving:false,facing:0,time:0,introAge:step*130}),['body-devilintro.png',n%4*96,Math.floor(n/4)*112],'step '+step);
+
+ const forms=createWorldForms();
+ // Stan zastany po wejściu do gry nie odtwarza przemiany; włączenie tak, a pierwszy krok ją kończy.
+ forms.setDevil('hero',true);
+ assert.equal(forms.introAge(false,1000),undefined);
+ forms.setDevil('hero',false);forms.setDevil('hero',true);
+ assert.equal(forms.needsFastFrame(5000),true);
+ assert.equal(forms.introAge(false,1000),0);
+ assert.equal(forms.introAge(false,4000),3000);
+ assert.equal(forms.needsFastFrame(4000),false);
+ assert.equal(forms.introAge(true,4100),undefined);
+ assert.equal(forms.introAge(false,4200),undefined);
+ forms.setDevil('other',true);
+ assert.equal(forms.introAge(false,5000),undefined);
+});
+
+test('With Devil form on, the base button is not pressed; reduced motion freezes the Devil stance',t=>{
+ const element=()=>({dataset:{},style:{setProperty(){}},children:[],setAttribute(k,v){this[k]=v},append(){},replaceChildren(...c){this.children=c}});
+ globalThis.Image=class {naturalWidth=384};
+ globalThis.document={createElement:element};
+ globalThis.matchMedia=()=>({matches:true});
+ t.after(()=>{delete globalThis.Image;delete globalThis.document;delete globalThis.matchMedia;});
+ const forms=createWorldForms(),bar=forms.selector('hero');
+ const pressed=()=>bar.children.map(b=>b['aria-pressed']);
+ forms.setDevil('hero',false);
+ assert.deepEqual(pressed(),['true','false']);
+ forms.setDevil('hero',true);
+ assert.deepEqual(pressed(),['false','true']);
+ let x;
+ const sprites=createGmSprites(()=>{}),ctx={drawImage(...args){x=args[1];}};
+ sprites.devil(ctx,{moving:false,facing:0,time:130});assert.equal(x,0);
+ sprites.devil(ctx,{moving:true,facing:0,time:130});assert.equal(x,80);
 });

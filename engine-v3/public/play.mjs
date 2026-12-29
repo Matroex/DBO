@@ -42,7 +42,7 @@ import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
-import {createWorldForms,createRaceSprites} from '/world-forms.mjs';
+import {createWorldForms,createRaceSprites,createGmSprites,devilFormId} from '/world-forms.mjs';
 let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
@@ -137,14 +137,23 @@ async function refreshQuickSlots(force=false){
   quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
   worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t])));
   worldForms.set(running);
+  worldForms.setDevil(character,known.devilForm??null);
   renderQuickSlots();
  }catch{}
 }
 // '' albo włączona forma wyłącza przemianę, inna ją włącza; wygląd i przyciski biorą stan z serwera.
+// '' to „Forma podstawowa”: wyłącza i przemianę rasy, i Devil form.
 function chooseForm(formId){
- const running=quickState.running,techniqueId=quickState.techByForm?.[formId||running];
- if(!techniqueId||busy)return;
- void run(async()=>{await api.setTransformation(id(),techniqueId,!formId||formId===running?'deactivate':'activate');await refresh();await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
+ if(busy)return;
+ const running=quickState.running,devil=worldForms.devil()===true,changes=[];
+ if(formId===devilFormId)changes.push([devilFormId,devil?'deactivate':'activate']);
+ else{
+  if(!formId&&devil)changes.push([devilFormId,'deactivate']);
+  const techniqueId=quickState.techByForm?.[formId||running];
+  if(techniqueId)changes.push([techniqueId,!formId||formId===running?'deactivate':'activate']);
+ }
+ if(!changes.length)return;
+ void run(async()=>{for(const [techniqueId,action] of changes)await api.setTransformation(id(),techniqueId,action);await refresh();await refreshQuickSlots(true);if(currentPage==='techniques')await loadCombatAndTechniques();if(currentPage==='world')renderWorldOverview();},true);
 }
 function renderQuickSlots(){
  const host=$('quickSlots'),owned=new Set(quickState.forms),topSsj=[...ssjOrder].reverse().find(f=>owned.has(f));
@@ -1786,6 +1795,7 @@ const raceSprite=createRaceSprites(()=>{
  if(world?.map&&currentPage==='world')renderWorldOverview();
 });
 const heroSprite=()=>raceSprite(view?.profile?.race_id);
+const gmSprites=createGmSprites(()=>{if(world?.map&&currentPage==='world')renderWorldOverview();});
 const dashDirections=[[0,'Przód'],[3,'Prawo'],[1,'Tył'],[2,'Lewo']];let dashDirection=0,lastDashRace;
 function drawDash(){const dashSprite=heroSprite(),canvas=$('dbiDashSprite'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,240,280);ctx.imageSmoothingEnabled=false;if(dashSprite.naturalWidth)ctx.drawImage(dashSprite,0,dashDirections[dashDirection][0]*96,80,96,30,12,180,252);else{ctx.fillStyle='#d2a95c';ctx.textAlign='center';ctx.fillText('Model niedostępny',120,140);}$('dbiDashDirection').textContent=dashDirections[dashDirection][1];}
 function rotateDash(delta){dashDirection=(dashDirection+delta+4)%4;drawDash();}
@@ -3337,6 +3347,8 @@ async function refreshPresence(){
  if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
  presencePending=true;
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
+  // Nadany albo odebrany tytuł GM: sam stan (i przyciski) dociąga zwykły odczyt przemian.
+  if(worldForms.devil()!==undefined&&(typeof data.devilForm==='boolean')!==(typeof worldForms.devil()==='boolean'))void refreshQuickSlots(true);
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
   presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],groupBosses:data.groupBosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
   for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
@@ -3410,19 +3422,22 @@ function renderWorldOverview(){
  const characters=[...visiblePeers().map(p=>({...p,...(peerTracks.has(p.id)?peerPosition(peerTracks.get(p.id),time):{}),kind:'peer'})),...points.filter(point=>point.kind==='player')];
  for(const point of characters){
   const player=point.kind==='player';
-  const dashSprite=player?heroSprite():raceSprite(point.raceId);
+  const devil=player?worldForms.devil():point.devilForm,gm=typeof devil==='boolean';
+  const dashSprite=gm?gmSprites.walk():player?heroSprite():raceSprite(point.raceId);
   if(dashSprite.complete&&dashSprite.naturalWidth){
-   const frame=(player?time<worldWalkUntil:point.moving)?Math.floor(time/145)%4:0;
+   const moving=player?time<worldWalkUntil:point.moving;
+   const frame=moving?Math.floor(time/(gm?130:145))%4:0;
    ctx.fillStyle='#14241c88';ctx.beginPath();ctx.ellipse(point.x,point.y+13,11,4,0,0,Math.PI*2);ctx.fill();
    ctx.save();ctx.translate(Math.round(point.x),Math.round(point.y));
    const facing=player?worldFacing:point.facing??0;
-   if(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
+   // Devil form przykrywa przemianę rasy, ale jej nie wyłącza.
+   if(!(devil===true&&gmSprites.devil(ctx,{moving,facing,time,introAge:player?worldForms.introAge(moving,time):undefined}))&&(!player||!worldForms.draw(ctx,dashSprite,frame,facing,time)))ctx.drawImage(dashSprite,frame*80,facing*96,80,96,-20,-34,40,50);
    ctx.restore();
   }
   // Własna postać ma ten sam podpis co inni: nick (u administracji z fioletowym „GM”), a nad nim aktywny tytuł.
   const who=player?view?.profile:point;
   if(who?.name){
-   const form=player?worldForms.activeId():'';
+   const form=player&&devil!==true?worldForms.activeId():'';
    const labelY=point.y-(form==='beast'||form==='namek-giant'?60:form==='mystic'||form==='namek-pakt-smoka'?48:40);
    mapBadge(ctx,who.name,point.x,labelY,{gm:Boolean(who.gm),time});
    const title=who.title;if(title)titleBadge(ctx,title,player?who.title_color:who.titleColor,point.x,labelY-16);
@@ -3458,7 +3473,7 @@ function portalInView(map){
 setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
- const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
+ const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||worldForms.devil()===true||visiblePeers().some(p=>p.devilForm)||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
  if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
  lastWorldAnimation=now;
  renderWorldOverview();
