@@ -47,5 +47,18 @@ export default [
       '@typescript-eslint/ban-ts-comment': ['error', {'ts-expect-error': true}],
     },
   },
+  // loadMap asks the database about the publication and copies the map with its geometry on every call,
+  // so one call per row is an N+1 (M22, M24). For names or existence use loadMapNames, which is exempt.
+  {
+    files: ['src/**/*.mjs'],
+    ignores: ['src/battle/world-map-names.mjs'],
+    rules: {'no-restricted-syntax': ['error', ...[
+      ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement) > .body',
+      'CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|find|some|every|reduce)$/] > :function',
+    ].map(repeated => ({
+      selector: `${repeated} CallExpression:matches([callee.name="loadMap"], [callee.property.name="loadMap"])`,
+      message: 'loadMap once per row is an N+1. Use loadMapNames (src/battle/world-map-names.mjs) for names or existence. loadMaps is not a drop-in: it also returns unapproved maps, without geometry, so keep only ids that loadMapNames knows.',
+    }))]},
+  },
   {files: ['**/*.ts'], rules: {'no-undef': 'off', 'no-unused-vars': 'off'}},
 ];
