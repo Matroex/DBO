@@ -58,7 +58,7 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
   // Kula Energii KI: walki turniejowe z graczami; remis rozstrzygnięty losem nie jest wygranym pojedynkiem.
   for(const [round,match] of result.rounds.flat().entries())for(const [me,other,side] of [[match.a,match.b,'player'],[match.b,match.a,'enemy']])
    if(!me.npc&&!other.npc)await recordOrbDuel(c,me.id,{opponentId:other.id,won:!match.draw&&match.winnerId===me.id,damage:{fight:t.id+':'+round,total:duelDamage(match.log,side)}});
-  await c.query('UPDATE tournaments SET result=$2::jsonb,finished_at=now() WHERE id=$1',[t.id,JSON.stringify(result)]);
+  await c.query('UPDATE tournaments SET result=$2::jsonb,winner=$3::jsonb,finished_at=now() WHERE id=$1',[t.id,JSON.stringify(result),JSON.stringify(result.winner)]);
   await c.query('COMMIT');return {tournamentId:t.id,result,replayed:false};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
