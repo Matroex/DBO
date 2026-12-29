@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import {knowledgeHandler} from '../src/content/knowledge-http.mjs';
 import {buildKnowledge} from '../src/content/knowledge-index.mjs';
 import {chanceWord,defaultKnowledgeRules,validateKnowledgeRules} from '../src/content/knowledge-rules.mjs';
+import {bonusDefaults,bonusIdOf} from '../src/content/knowledge-bonuses.mjs';
+import {creatorBonuses} from '../src/client/bonus-labels.mjs';
+import {markTypes} from '../src/client/marks.mjs';
+import {planBonusCatalog} from '../src/battle/stored-plans.mjs';
+import {pvpPools,lostPool} from '../src/battle/plan-pools.mjs';
+import {kiBonuses} from '../src/inventory/ki-energy.mjs';
 
 const item=(id,extra={})=>({kind:'item',id,data:{name:'N-'+id,slot:'materiał',stackable:true,qualityIds:['common'],...extra}});
 const rule=(id,data)=>({kind:'combat_rules',id,data});
@@ -135,4 +141,33 @@ test('identical twins are one entry with every source; other namesakes get a dis
  assert.deepEqual((await call('dept=materialy')).body.entries.map(e=>e.id),['dust']);
  assert.equal((await call('id=quest-band')).body.entry.id,'band');
  assert.equal((await call('dept=inny')).status,400);
+});
+
+test('every bonus the game can put on an item has a Polish description',()=>{
+ const keys=[...Object.keys(creatorBonuses()),
+  ...Object.keys(planBonusCatalog()),...Object.values(pvpPools).flat().map(b=>b[0]),...lostPool.map(b=>b.key),
+  ...Object.entries(kiBonuses).flatMap(([k,b])=>b.keys??[k]),...Object.values(markTypes).flatMap(t=>t.stats)];
+ const described=new Set(bonusDefaults.filter(e=>e.name&&e.text).map(e=>e.id));
+ assert.deepEqual([...new Set(keys.filter(k=>!described.has(bonusIdOf(k))))],[]);
+});
+
+test('bonus entries show where and how much, follow creator settings; upgrades list smith levels',()=>{
+ const definitions=[{kind:'race',id:'saiyan',data:{name:'Saiyan'}},item('band',{slot:'opaska',stackable:false,base:{critChance:5}}),item('band2',{slot:'bron',stackable:false,base:{critChance:9}}),item('zen-bean-red'),
+  enemy('forest:mob:0',{drops:rows(['band',5])})];
+ const make=settings=>buildKnowledge([...definitions,rule('knowledge',{...defaultKnowledgeRules(),...settings})]);
+ const index=make({});
+ assert.deepEqual(index.undescribed,[]);
+ const crit=index.bonuses.get('critChance');
+ assert.ok(crit.rows.some(r=>r.value==='5–9%'||r.value==='5%'),JSON.stringify(crit.rows));
+ assert.equal(index.bonuses.get('effect:zen-bean-red').name,'N-zen-bean-red');
+ const {groups:[{steps}]}=index.upgrade('band');
+ assert.equal(steps[0].level,1);assert.equal(typeof steps[0].chance,'number');
+ assert.equal(index.upgrade('zen-bean-red'),null);
+ const changed=make({bonuses:{critChance:{name:'Kryt',text:'Własny opis.'},'effect:zen-bean-red':{hidden:true}},order:['critDamage','critChance']});
+ assert.deepEqual([changed.bonuses.get('critChance').name,changed.bonuses.get('critChance').text],['Kryt','Własny opis.']);
+ assert.equal(changed.bonuses.has('effect:zen-bean-red'),false);
+ const ok={...defaultKnowledgeRules(),bonuses:{critChance:{name:'Kryt'}},order:['critChance']};
+ assert.deepEqual(validateKnowledgeRules(ok),ok);
+ for(const change of [{bonuses:{x:{inne:1}}},{bonuses:{x:{hidden:'tak'}}},{order:'x'}])
+  assert.throws(()=>validateKnowledgeRules({...ok,...change}),/invalid_content_definition/,JSON.stringify(change));
 });

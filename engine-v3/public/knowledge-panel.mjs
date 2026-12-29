@@ -5,10 +5,11 @@ import {displayNumber} from './display-number.mjs';
 import {raceLabels} from './race-labels.mjs';
 import {allowedItemRaces} from './item-categories.mjs';
 
-const tabs=[['item','Przedmioty'],['enemy','Potwory'],['common','Łup wspólny'],['race','Rasy'],['technique','Techniki']];
+const tabs=[['item','Przedmioty'],['enemy','Potwory'],['common','Łup wspólny'],['bonus','Bonusy'],['race','Rasy'],['technique','Techniki']];
 const modes={mob:'Potwór',boss:'Boss',worldboss:'World Boss',groupboss:'Światowy World Boss'};
 // Działy przedmiotów z grafiką z gry na przycisku.
 const departments=[['bronie','Bronie','assets/items/blogoslawiony-miecz.png'],['zbroje','Zbroje','assets/items/biale-kimono.png'],['bizuteria','Biżuteria','assets/items/bialy-pierscien.png'],['materialy','Materiały','assets/items/absorber-energii-androida.png'],['inne','Inne','assets/items/kapsula-przenosna.png']];
+const currencyNames={gold:'Złoto',dragon_coin:'Smocze Monety',zeni:'Zeni'};
 const setLabels={pvm:'Zwykłe',pvp:'PvP'};
 const modeLabels={mob:'Potwory',boss:'Bossowie',worldboss:'World Bossy',groupboss:'Światowe'};
 const numbers={hp:'Życie',attack:'Atak',defense:'Obrona',exp:'Doświadczenie',gold:'Złoto'};
@@ -27,7 +28,7 @@ const portrait=(e,big)=>icon(e.image??'assets/ui/moby/'+e.name.toLowerCase().rep
 const races=item=>allowedItemRaces(item).map(r=>raceLabels[r]??r).join(', ');
 
 export function initKnowledgePanel({api,characterId,page,isVisible}){
- const filters={q:'',race:'',from:'',to:''},picked={dept:'bronie',set:'pvm',slot:'',mode:'mob',layer:''};
+ const filters={q:'',race:'',from:'',to:''},picked={dept:'bronie',set:'pvm',slot:'',mode:'mob',layer:'',bonus:'',step:0,group:0};
  let tab='item',view=null,pageNumber=1,request=0,filtersOpen=false;
  const history=[];
  const head=el('header','kb-head'),nav=el('nav','kb-tabs'),picker=el('div','kb-picker'),form=el('form','kb-filters'),status=el('p','kb-status'),body=el('div','kb-body');
@@ -46,7 +47,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   return x;
  };
  function drawFilters(){
-  form.hidden=view!==null||!['item','enemy'].includes(tab);
+  form.hidden=view!==null||!['item','enemy','bonus'].includes(tab);
   if(form.hidden){form.replaceChildren();return;}
   const more=el('details','kb-more'),summary=el('summary','','Filtry');
   more.open=filtersOpen;more.ontoggle=()=>{filtersOpen=more.open;};more.append(summary,row('kb-range','Poziom',[el('span','kb-label','Poziom'),input('number','from','od'),input('number','to','do')]));
@@ -55,7 +56,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
    const draw=()=>races.replaceChildren(el('span','kb-label','Rasa'),...[['','Każda'],...Object.entries(raceLabels)].map(([v,name])=>chip(name,filters.race===v,()=>{filters.race=v;draw();apply();})));
    draw();more.append(races);
   }
-  form.replaceChildren(input('search','q',tab==='item'?'Szukaj przedmiotu':'Szukaj potwora'),more);
+  form.replaceChildren(input('search','q',{item:'Szukaj przedmiotu',enemy:'Szukaj potwora',bonus:'Szukaj bonusu'}[tab]),...(tab==='bonus'?[]:[more]));
  }
  form.onsubmit=e=>{e.preventDefault();apply();};
  function drawPicker(result){
@@ -67,6 +68,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
     if(result?.sets?.length>1)rows.push(row('kb-sets','Zestaw',result.sets.map(x=>chip(setLabels[x],result.set===x,select('set',x)))));
     if(result?.slots?.length>1)rows.push(row('kb-slots','Miejsce',result.slots.map(x=>chip(x.label,result.slot===x.id,select('slot',x.id)))));
    }
+   if(tab==='bonus'&&result?.depts)rows.push(row('kb-slots','Dział bonusów',result.depts.map(d=>chip(d.label,result.dept===d.id,select('bonus',d.id)))));
    if(tab==='enemy'&&result?.modes)rows.push(row('kb-slots','Rodzaj',result.modes.map(m=>chip(modeLabels[m],picked.mode===m,select('mode',m)))));
    if(tab==='common'&&result?.layers?.length>1)rows.push(row('kb-slots','Warstwa',result.layers.map(l=>chip(l.name,picked.layer===l.id,()=>{picked.layer=l.id;void load();}))));
   }
@@ -79,7 +81,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   }));
  }
  function open(){drawTabs();drawFilters();picker.replaceChildren();void load();}
- function go(kind,id){history.push({tab,view,pageNumber,scroll:scrollY});tab=kind;view=kind==='common'?null:id;open();page.scrollIntoView({block:'start'});}
+ function go(kind,id){picked.step=0;picked.group=0;history.push({tab,view,pageNumber,scroll:scrollY});tab=kind;view=kind==='common'?null:id;open();page.scrollIntoView({block:'start'});}
  function back(){
   const last=history.pop();if(!last)return;
   ({tab,view,pageNumber}=last);drawTabs();drawFilters();void load().then(()=>scrollTo(0,last.scroll));
@@ -125,7 +127,48 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   top.append(icon(item.image,item.name,true),text);
   const effects=baseBonusLines(item.stats,displayNumber),list=el('ul','kb-effects');list.append(...effects.map(t=>el('li','',t)));
   const about=[...(effects.length?[list]:[]),...(item.description?[el('p','kb-text',item.description)]:[])];
-  return [top,...(about.length?[section('Efekty',...about)]:[]),section('Skąd zdobyć',sourceList(item)),...(item.contents.length?[section('Co można z tego dostać',dropList(item.contents,''))]:[])];
+  return [top,...(about.length?[section('Efekty',...about)]:[]),section('Skąd zdobyć',sourceList(item)),...(item.upgrades?[upgradeSection(item.upgrades)]:[]),...(item.contents.length?[section('Co można z tego dostać',dropList(item.contents,''))]:[])];
+ }
+ // Jeden poziom naraz: tabela wszystkich poziomów nie mieści się na telefonie.
+ function upgradeSection({groups,endless,burns}){
+  const box=el('div','kb-upgrade');
+  const draw=()=>{
+   const group=groups[picked.group]??groups[0],step=group.steps[picked.step]??group.steps[0];
+   const pick=(key,value)=>()=>{picked[key]=value;if(key==='group')picked.step=0;draw();};
+   const facts=el('dl','kb-stats');
+   for(const [label,value] of [['Szansa powodzenia',displayNumber(step.chance)+'%'],[currencyNames[step.currency]??step.currency,BigInt(step.gold)>0n?displayNumber(BigInt(step.gold)):'Nie jest wymagane']]){
+    const cell=el('div');cell.append(el('dt','',label),el('dd','',value));facts.append(cell);
+   }
+   const materials=el('div','kb-needs');
+   materials.append(el('small','',step.materials.length?'Materiały:':'Bez materiałów.'),...step.materials.map(m=>{
+    const name=displayNumber(m.count)+'× '+m.name;
+    return m.id?link('item',m.id,name,m.image):el('span','kb-chip',name);
+   }));
+   box.replaceChildren(
+    ...(groups.length>1?[row('kb-chips','Rasa',groups.map((g,i)=>chip(g.races.join(', '),g===group,pick('group',i))))]:[]),
+    row('kb-slots','Poziom ulepszenia',group.steps.map((x,i)=>chip('+'+x.level,x===step,pick('step',i)))),
+    facts,materials);
+   if(step.target){const after=el('div','kb-needs');after.append(el('small','','Przekucie w:'),step.target.id?link('item',step.target.id,step.target.name,step.target.image):el('span','',step.target.name));box.append(after);}
+   box.append(el('p','kb-note','Ulepsza Kowal (wymaga Podstawowego Kowalstwa). Szansa bez premii Twojej postaci.'
+    +(burns?' Przedmiot PvP płonie po nieudanej próbie, chyba że chroni go Smocze Życzenie.':'')+(endless?' Poziomy nie mają końca.':'')));
+  };
+  draw();return section('Ulepszenia',box);
+ }
+ function bonusView(e){
+  const top=el('div','kb-hero'),text=el('div');
+  text.append(el('h3','',e.name));
+  if(e.itemId)top.append(icon(e.image,e.name,true));
+  top.append(text);
+  const list=el('ul','kb-list');
+  // Jedna karta na źródło bonusu, w środku miejsca i ich wartości.
+  const sources=new Map();for(const r of e.rows)sources.set(r.label,[...(sources.get(r.label)??[]),r]);
+  list.append(...[...sources].map(([label,rows])=>{
+   const li=el('li');
+   if(rows[0].places)li.append(el('strong','',label));
+   li.append(...rows.map(r=>{const line=el('div','kb-row');line.append(el('span','',r.places?r.places.join(', '):label),el('span','kb-word',r.value));return line;}));
+   return li;
+  }));
+  return [top,el('p','kb-text',e.text),...(e.rows.length?[section(e.itemId?'W liczbach':'Na czym może być',list)]:[]),...(e.itemId?[link('item',e.itemId,'Skąd zdobyć',e.image)]:[])];
  }
  function enemyView(e){
   const top=el('div','kb-hero'),text=el('div');
@@ -140,6 +183,11 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   return [top,section('Statystyki',stats),section('Lokacje',chips(e.maps)),section('Co wypada',dropList(e.drops,e.layers.length?'Tylko łup wspólny.':'Nic nie wypada.'),common)];
  }
  function card(entry){
+  if(tab==='bonus'){
+   const b=button(entry.itemId?'kb-card':'kb-card kb-name','',()=>go(tab,entry.id));
+   if(entry.itemId)b.append(icon(entry.image,entry.name));
+   b.append(el('strong','',entry.name));return b;
+  }
   if(tab==='race'||tab==='technique')return el('div','kb-card kb-name',entry.name+(tab==='race'&&!entry.creationEnabled?' (wkrótce)':''));
   const b=button('kb-card'+(entry.quality?' q-'+entry.quality:''),'',()=>go(tab,entry.id));
   const note=tab==='item'
@@ -152,7 +200,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
   const search=filters.q.trim()!=='';
   return {kind:tab,page:String(pageNumber),...Object.fromEntries(Object.entries(filters).filter(([,v])=>v!=='')),
    ...(tab==='item'&&!search?{dept:picked.dept,set:picked.set,...(picked.slot?{slot:picked.slot}:{})}:{}),
-   ...(tab==='enemy'&&!search?{mode:picked.mode}:{})};
+   ...(tab==='enemy'&&!search?{mode:picked.mode}:{}),...(tab==='bonus'&&!search&&picked.bonus?{dept:picked.bonus}:{})};
  }
  async function load(){
   if(!isVisible()||!characterId())return;
@@ -166,7 +214,7 @@ export function initKnowledgePanel({api,characterId,page,isVisible}){
    if(result.layers&&!result.layers.some(l=>l.id===picked.layer))picked.layer=result.layers[0]?.id??'';
    drawPicker(result);
    const nodes=history.length?[button('kb-back','← Wstecz',back)]:[];
-   if(view!==null)nodes.push(...(tab==='item'?itemView:enemyView)(result.entry));
+   if(view!==null)nodes.push(...{item:itemView,enemy:enemyView,bonus:bonusView}[tab](result.entry));
    else{
     if(result.text)nodes.push(el('p','kb-text',result.text));
     if(tab==='common')nodes.push(...result.layers.filter(l=>l.id===picked.layer).map(l=>section(l.name,...(l.conditions.length?[el('p','kb-text',l.conditions.join(' · '))]:[]),dropList(l.drops,''))));

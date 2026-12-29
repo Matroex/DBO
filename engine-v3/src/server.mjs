@@ -254,6 +254,7 @@ const worldEditorAssets=new Map([
  ['/knowledge-panel.mjs',['../public/knowledge-panel.mjs','text/javascript; charset=utf-8']],
  ['/knowledge-form.mjs',['../public/knowledge-form.mjs','text/javascript; charset=utf-8']],
  ['/knowledge-rules.mjs',['../src/content/knowledge-rules.mjs','text/javascript; charset=utf-8']],
+ ['/knowledge-bonuses.mjs',['../src/content/knowledge-bonuses.mjs','text/javascript; charset=utf-8']],
  ['/knowledge.css',['../public/knowledge.css','text/css; charset=utf-8']],
  ['/shop-rules.mjs',['../src/content/shop-rules.mjs','text/javascript; charset=utf-8']],
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
