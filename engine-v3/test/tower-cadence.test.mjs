@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manualTowerBatch,createTowerAnimator,heroX} from '../public/manual-tower-view.mjs';
+import {manualTowerBatch,createManualTowerClock,createTowerAnimator,heroX} from '../public/manual-tower-view.mjs';
 import {TowerSession} from '../src/client/tower-session.mjs';
 
 test('[M13] wieża ręczna: bez zmiany klawiszy paczka idzie co 250 ms, po zmianie już po 125 ms',()=>{
@@ -15,6 +15,37 @@ test('[M13] wieża ręczna: bez zmiany klawiszy paczka idzie co 250 ms, po zmian
 test('[M13] nowe klawisze nie cofają się dalej niż o 125 ms, a przerwa w sieci nie jest doganiana',()=>{
  assert.deepEqual(manualTowerBatch(225,5,1),[1,1,1,1,5,5,5,5,5]);
  assert.equal(manualTowerBatch(5000,1,1).length,16);
+});
+
+// Pętla jak w play.mjs: puls co 25 ms, a własne żądanie w drodze też blokuje stronę.
+function fight(rtt){
+ const clock=createManualTowerClock();let flight=null,ticks=0,requests=0;
+ clock.reset(0);
+ for(let now=25;now<=10000;now+=25){
+  if(flight&&now>=flight.back){clock.accept(flight.ticks);ticks+=flight.ticks;clock.done();flight=null;}
+  const inputs=clock.take(now,1,flight!==null);
+  if(inputs){flight={ticks:inputs.length,back:now+rtt};requests++;}
+ }
+ return {speed:ticks*25/10000,requests};
+}
+
+test('[M13] własne żądanie w drodze nie spowalnia walki',()=>{
+ for(const rtt of [25,150,250]){
+  const {speed}=fight(rtt);
+  assert.ok(speed>=0.9&&speed<=1,'RTT '+rtt+': tempo '+speed);
+ }
+});
+
+test('[M13] wysłane klawisze są zapamiętane: bez ich zmiany idzie najwyżej 4 żądania na sekundę',()=>{
+ assert.ok(fight(25).requests<=40,'żądań w 10 s: '+fight(25).requests);
+});
+
+test('[M13] inne zajęcie strony wstrzymuje walkę i nie jest potem doganiane',()=>{
+ const clock=createManualTowerClock();
+ clock.reset(0);
+ assert.equal(clock.take(1000,1,true),null);
+ assert.equal(clock.take(1100,1,false),null);
+ assert.deepEqual(clock.take(1125,1,false),Array(5).fill(1));
 });
 
 test('[M13] krok przy stanach co 250 ms jest równy i nie gubi animacji chodu',()=>{

@@ -47,7 +47,7 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
-import {createTowerScene,createTowerHud,manualTowerBatch,TOWER_BATCH_MS} from '/manual-tower-view.mjs';
+import {createTowerScene,createTowerHud,createManualTowerClock} from '/manual-tower-view.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -4545,7 +4545,7 @@ for(const select of document.querySelectorAll('[data-tower-slot]'))select.onchan
 $('manualTowerStart').onclick=()=>{
  manualLoadout={techniques:[...document.querySelectorAll('[data-tower-slot]')].map(select=>select.value||null),form:$('manualTowerForm').value||null};
  try{localStorage.setItem('dbi.tower.'+id(),JSON.stringify(manualLoadout));}catch{/* brak pamięci przeglądarki: wybór domyślny */}
- $('manualTowerSetup').hidden=true;manualTickAt=performance.now();
+ $('manualTowerSetup').hidden=true;manualClock.reset(performance.now());
 };
 const towerScene=createTowerScene($('manualTowerScene'),{walkSprite:()=>heroSprite(),format:v=>displayNumber(v)});
 const towerHud=createTowerHud($('manualTower'),{format:v=>displayNumber(v),techniqueImage});
@@ -4567,7 +4567,8 @@ function renderManualTower(battle,running){
  towerHud.update({tower,hero:battle.hero,name:view?.profile?.name??'Postać',running,known:manualKnown});
 }
 
-let manualTickAt=0,manualBattleId=null,manualSent=null,manualStepping=false;
+const manualClock=createManualTowerClock();
+let manualBattleId=null;
 function manualBattleVisible(){return currentPage==='world'&&world?.battle?.manualTower&&world.battle.status==='running'&&hiddenBattleId!==world.battle.id&&$('engineBattlePanel').open&&!document.hidden;}
 // Naciśnięcie czeka do 0,7 s na gotowość postaci, a przytrzymanie powtarza akcję.
 const manualPress=action=>manualPending.set(action,performance.now()+700);
@@ -4592,21 +4593,17 @@ for(const button of document.querySelectorAll('[data-tower]')){
 setInterval(async()=>{
  if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
  const battle=world.battle;
- if(manualBattleId!==battle.id){manualBattleId=battle.id;manualTickAt=performance.now();manualSent=null;return;}
- // Własny krok w drodze nie zatrzymuje zegara walki.
- if(manualStepping)return;
- if(busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout){manualTickAt=performance.now();manualSent=null;return;}
+ if(manualBattleId!==battle.id){manualBattleId=battle.id;manualClock.reset(performance.now());return;}
  for(const [action,until] of manualPending)if(until<performance.now())manualPending.delete(action);
  const bits=[...manualHeld.values(),...manualPending.keys()].reduce((mask,action)=>mask|manualBits[action],0);
- const elapsed=performance.now()-manualTickAt,inputs=manualTowerBatch(elapsed,bits,manualSent);
+ const inputs=manualClock.take(performance.now(),bits,busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout);
  if(!inputs)return;
- manualTickAt+=Math.max(0,elapsed-TOWER_BATCH_MS);manualSent=bits;manualStepping=true;
  const ticks=inputs.length,character=id(),loadout=battle.manualTower.slots?null:manualLoadout;
  const step=async()=>{
   try{
    const data=await api.stepManualTower(character,battle.id,battle.manualTower.tick,inputs,loadout);
    if(id()!==character||world?.battle?.id!==battle.id)return;
-   manualTickAt+=ticks*25;world={...world,battle:data.battle};
+   manualClock.accept(ticks);world={...world,battle:data.battle};
    // Przyjęty odskok albo technika nie czekają już na wykonanie.
    const view=data.battle.manualTower;
    if(view?.dodgeMs>0)manualPending.delete('dodge');
@@ -4617,11 +4614,11 @@ setInterval(async()=>{
    if(id()!==character||world?.battle?.id!==battle.id)return;
    try{await refresh();}catch{}
    if(error.message!=='dungeon_tick_conflict')$('gameStatus').textContent='Wysoka Wieża: '+error.message;
-   manualTickAt=performance.now();manualSent=null;
+   manualClock.reset(performance.now());
    if(!busy)render();
   }
  };
- battlePollTask=step().finally(()=>{battlePollTask=null;manualStepping=false;});
+ battlePollTask=step().finally(()=>{battlePollTask=null;manualClock.done();});
 },25);
 
 const rail=$('nav'),railFlyout=$('dbiNavFlyout');

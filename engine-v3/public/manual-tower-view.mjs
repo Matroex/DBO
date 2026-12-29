@@ -25,6 +25,25 @@ export function manualTowerBatch(elapsedMs,bits,sentBits){
  if(ticks<(changed?5:10))return null;
  return Array.from({length:ticks},(_,i)=>changed&&sentBits!==null&&i<ticks-5?sentBits:bits);
 }
+// Zegar walki: kiedy i jaką paczkę wysłać. blocked to inne zajęcie strony, które wstrzymuje walkę.
+export function createManualTowerClock(){
+ let at=0,sent=null,stepping=false;
+ const reset=now=>{at=now;sent=null;};
+ return {
+  reset,
+  take(now,bits,blocked){
+   // Własny krok w drodze nie zatrzymuje zegara walki, choć sam też blokuje stronę.
+   if(stepping)return null;
+   if(blocked){reset(now);return null;}
+   const elapsed=now-at,inputs=manualTowerBatch(elapsed,bits,sent);
+   if(!inputs)return null;
+   at+=Math.max(0,elapsed-TOWER_BATCH_MS);sent=bits;stepping=true;
+   return inputs;
+  },
+  accept(ticks){at+=ticks*25;},
+  done(){stepping=false;}
+ };
+}
 export function createTowerAnimator(){
  let prev=null,hero=null,foes=[],shots=[],numbers=[];
  function update(tower,hp,now){
