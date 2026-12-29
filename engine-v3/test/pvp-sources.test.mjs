@@ -19,7 +19,15 @@ const weapons=new Map([
 test('exact mob, location, level, base rates, separate recipes and no implicit loot',()=>{
  const found=new Map(),sets=new Map();
  for(const [id,{mapId,level,items}] of Object.entries(sources)){
-  assert.deepEqual(pvpDrops(mapId,id,level+100),[]);
+  // Po zmianie poziomu moba zostają tylko części rasowe; stare dropy znikają jak dotąd.
+  const kept=items.filter(x=>/^pvp-(nameczanin|majin|demon-mrozu)-/.test(x));
+  assert.deepEqual(pvpDrops(mapId,id,level+100).map(x=>x.itemId),kept);
+  assert.deepEqual(rollPvpDrops(mapId,id,level+100,()=>0).map(x=>x.definitionId),kept);
+  // Części rasowe: poziom 1 z mobów 3–95, poziom 100 z mobów 100–110.
+  for(const item of kept){
+   const tier=item.split('-').at(-2);
+   assert.ok(tier==='1'?level>=3&&level<=95:tier==='100'&&level>=100&&level<=110,item+' '+id);
+  }
   assert.deepEqual(pvpDrops('kwatera',id,level),[]);
   assert.deepEqual(rollPvpDrops(mapId,id,level,()=>0).map(x=>x.definitionId),items);
   assert.deepEqual(rollPvpDrops(mapId,id,level,()=>.001),[]);
@@ -39,7 +47,7 @@ test('exact mob, location, level, base rates, separate recipes and no implicit l
   const maps=new Set(ingredients.map(x=>found.get(x)));
   assert.ok(!maps.has(undefined)&&maps.size>=3);
  }
- assert.equal([...found.keys()].filter(x=>gearMaterials[x]).length,11);
+ assert.equal([...found.keys()].filter(x=>gearMaterials[x]).length,35);
  assert.equal([...found.keys()].filter(x=>jewelryMaterials[x]).length,6);
  assert.deepEqual(pvpDrops('future','future:mob:0',500),[]);
 });
