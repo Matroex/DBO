@@ -1168,7 +1168,7 @@ function renderTournamentBracket(){
  $('tournamentCategory').parentElement.hidden=Boolean(past);
  if(past){
   const back=document.createElement('button'),title=document.createElement('p');
-  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentWatchRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
+  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
   title.textContent='Turniej z '+past.day+' · '+past.category+' LVL';host.append(back,title);
  }
  if(!source){if(listed?.finished)host.append('Wczytywanie drabinki…');return;}
@@ -1213,13 +1213,16 @@ async function watchTournamentMatch(tournamentId,round,index,match,avatars,butto
  }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
  finally{button.disabled=false;}
 }
-async function loadTournamentBracket(){
+async function loadTournamentBracket(reloadList=true){
  const character=id(),category=$('tournamentCategory').value,request=++tournamentDetailRequest;
  const current=()=>request===tournamentDetailRequest&&id()===character&&currentPage==='tournament';
  const listed=tournamentData?.categories.find(c=>c.category===category);
  if(!listed?.finished)return;
  try{
   const data=await api.tournamentBracket(character,category);if(!current())return;
+  // Po północy lista jest jeszcze z wczoraj, a serwer szuka drabinki już w nowym dniu.
+  if(data.id!==listed.id&&reloadList)return refreshTournament(false);
+  $('tournamentStatus').textContent='';
   tournamentDetail=data;renderTournamentBracket();
  }catch(e){
   if(!current())return;
@@ -1267,14 +1270,14 @@ function renderTournament(){
  if(history.length)$('tournamentHistory').replaceChildren(...history);else lines('tournamentHistory',['Brak zakończonych turniejów.']);
  renderTournamentBracket();
 }
-async function refreshTournament(){
+async function refreshTournament(reloadList=true){
  if(currentPage!=='tournament'||!id()||!api.authenticated())return;
  const character=id(),request=++tournamentRequest;
  const current=()=>request===tournamentRequest&&currentPage==='tournament'&&id()===character&&api.authenticated();
  try{
   const data=await api.tournament(character);if(!current())return;
   tournamentData=data;tournamentLoadedAt=Date.now();$('tournamentStatus').textContent='';renderTournament();
-  await loadTournamentBracket();
+  await loadTournamentBracket(reloadList);
  }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
 }
 async function submitTournament(category,expectedRevisionId){
