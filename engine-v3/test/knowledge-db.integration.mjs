@@ -6,6 +6,7 @@ import pg from 'pg';
 import {makeServer} from '../src/server.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {defaultKnowledgeRules} from '../src/content/knowledge-rules.mjs';
+import {groupBossDefaults,groupBossStats} from '../src/content/world-boss-rules.mjs';
 
 test('published knowledge is isolated from drafts, shows drops as words and follows the creator after publication',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -52,6 +53,25 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   const noNumbers=value=>assert.doesNotMatch(JSON.stringify(value),/pct|chance|weight|%/i);
   noNumbers(common);noNumbers(mobs);noNumbers(mob);noNumbers(strip(item));
 
+  // Okna gry („Możliwy drop”, World Bossowie) też dają słowo zamiast procentu.
+  const made=await post('/api/v1/characters',{name:'Kb'+randomBytes(5).toString('hex'),raceId:'saiyan'},token);assert.equal(made.status,201);
+  const characterId=(await made.json()).id;
+  await pool.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'forest',100,100,now()) ON CONFLICT(character_id) DO UPDATE SET map_id='forest',position_x=100,position_y=100",[characterId]);
+  // Zmigrowani bossowie nie mają jeszcze łupu; dostają go w kreatorze niżej.
+  const windows=async(required=1)=>{
+   const of=path=>json('/api/v1/characters/'+characterId+'/'+path);
+   const {map}=await of('world-map');
+   const lists=[map.encounters.flatMap(e=>e.drops??[]),(await of('world-bosses')).bosses.flatMap(b=>b.loot),(await of('group-bosses')).bosses.flatMap(b=>b.loot)];
+   for(const [i,list] of lists.entries()){
+    if(i<required)assert.ok(list.length>0,'lista '+i);
+    noNumbers(list);
+    for(const drop of list)assert.deepEqual(Object.keys(drop).filter(k=>!['id','itemId','name','image','quantity'].includes(k)),['word']);
+   }
+   return lists.flat().map(d=>d.word);
+  };
+  const names=defaultKnowledgeRules().words.map(w=>w.name);
+  assert.ok((await windows()).every(w=>names.includes(w)));
+
   // Zmiana w kreatorze: widoczna dopiero po publikacji.
   const studio='/api/v1/gm/content-studio';
   const ok=async(path,body)=>{
@@ -60,15 +80,25 @@ test('published knowledge is isolated from drafts, shows drops as words and foll
   };
   const work=await ok(studio+'/draft',{expectedPublishedId:published.id});
   const before=work.definitions.find(d=>d.kind==='combat_rules'&&d.id==='knowledge')?.data??defaultKnowledgeRules();
-  const after={...before,hiddenItems:[glove.id],hiddenEnemies:['enemy:forest:mob:1'],texts:{...before.texts,enemies:'Opis z kreatora'}};
+  const after={...before,words:before.words.map(w=>({...w,name:'K '+w.name})),hiddenItems:[glove.id],hiddenEnemies:['enemy:forest:mob:1'],texts:{...before.texts,enemies:'Opis z kreatora'}};
   await ok(studio+'/edit',{revisionId:work.revision.id,kind:'combat_rules',id:'knowledge',expectedData:before,data:after});
   assert.equal((await get('/api/v1/knowledge?kind=item&id='+glove.id)).status,200,'szkic niewidoczny');
+  for(const id of ['world_bosses','group_bosses']){
+   const rules=work.definitions.find(d=>d.kind==='combat_rules'&&d.id===id).data;
+   // Treść z migracji nie ma bossów grupowych, więc dodajemy jednego.
+   const added={id:'kb-group',name:'Boss Grupowy',image:'assets/ui/moby/przeciwnik-domyslny.webp',...groupBossDefaults,stats:{...Object.fromEntries(groupBossStats.map(k=>[k,0])),hp:1000,attack:1},maps:[]};
+   const bosses=(rules.bosses.length?rules.bosses:[added]).map(b=>({...b,loot:[{itemId:'dragon-ball-dust',weight:1,quantity:1}]}));
+   await ok(studio+'/edit',{revisionId:work.revision.id,kind:'combat_rules',id,expectedData:rules,data:{...rules,bosses}});
+  }
   const report=await ok(studio+'/release-review',{revisionId:work.revision.id,includeMaps:false});
   await ok(studio+'/publish',{revisionId:work.revision.id,expectedPublishedId:published.id,expectedFingerprint:report.fingerprint});
   assert.equal((await get('/api/v1/knowledge?kind=item&id='+glove.id)).status,404);
   assert.equal((await get('/api/v1/knowledge?kind=enemy&id=enemy:forest:mob:1')).status,404);
   assert.equal(JSON.stringify(await json('/api/v1/knowledge?kind=enemy&id=enemy:forest:mob:0')).includes(glove.id),false);
   assert.equal((await json('/api/v1/knowledge?kind=enemy')).text,'Opis z kreatora');
+  // Stojący boss grupowy trzyma łup z chwili pojawienia się.
+  await pool.query('DELETE FROM group_boss_state');
+  assert.ok((await windows(3)).every(w=>w.startsWith('K ')),'słowa z kreatora także w oknach gry');
 
   assert.equal((await post('/api/v1/auth/logout',{},token)).status,200);
   assert.equal((await get('/api/v1/knowledge')).status,401);

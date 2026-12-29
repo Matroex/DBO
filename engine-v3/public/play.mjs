@@ -2603,7 +2603,6 @@ function renderBossPanel(side,encounter){
  update();clearInterval(bossClock);bossClock=setInterval(update,1000);
 }
 // Okno „Możliwy drop” jak showDropInfo w main.
-const dropPercent=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:8});
 async function showEncounterDrops(encounter){
  const shade=document.createElement('div');shade.className='world-drop-backdrop';
  const dialog=document.createElement('section');dialog.className='world-drop-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Możliwy drop');
@@ -2626,7 +2625,7 @@ async function showEncounterDrops(encounter){
  for(const drop of encounter.drops){
   const row=document.createElement('div');row.className='world-drop-item';
   const src=artSource(drop.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.style.cssText='width:42px;height:42px;object-fit:contain';row.append(img);}
-  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+dropPercent.format(drop.chancePct)+'%';row.append(label);
+  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+drop.word;row.append(label);
   list.append(row);
  }
  if(!encounter.drops.length)list.textContent='Brak przedmiotów';

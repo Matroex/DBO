@@ -6,3 +6,4 @@ Zrobione: włączony przycisk „Baza wiedzy”, przedmioty i potwory z linkami 
 Sprawdzone: `npm test`, testy bazy `knowledge-db` i `cards-db`, przeglądarka na komputerze i telefonie, zapis i publikacja z kreatora.
 Zostało: etap 2 (osobne zadanie). Dungeony, wieże i turnieje świadomie pominięte.
 Poprawka po obejrzeniu przez właściciela: nowy wygląd w oprawie gry, działy (Bronie, Zbroje, Biżuteria, Materiały, Inne) z podziałem na miejsce i PvP, kafle ikon, portrety potworów, scalone bliźniacze przedmioty i dopiski u imienników. Sprawdzone ponownie: komputer i telefon.
+Potem (decyzja właściciela): okno „Możliwy drop” i World Bossowie też pokazują słowa zamiast procentów; test w knowledge-db.
