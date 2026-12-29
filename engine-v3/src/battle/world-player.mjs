@@ -22,8 +22,8 @@ export function waveDefinitionFor(wave,p){
   cost:wave.costKiPct?Math.round(p.maxKi*wave.costKiPct/100):wave.cost,baseDamage:wave.baseDamage*(1+sumEquipment(p.equipment,['techniqueBasePct'])/100)*(wave.divine?1+(p.divinePct??0)/100:1),...(wave.divine?{divine:true}:{}),cooldownMs:wave.cooldownMs,...(wave.effects?{effects:wave.effects,durationRounds:wave.durationRounds}:{})};
 }
 // Apply authoritative character state without resetting damage, cooldowns or consumed KI.
-export async function refreshWorldPlayer(c,state,row){
- const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id,{pve:true});
+export async function refreshWorldPlayer(c,state,row,{pve=true}={}){
+ const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id,{pve});
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));

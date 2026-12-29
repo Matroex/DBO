@@ -51,11 +51,14 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   ...(dungeon?{dungeonStage:0}:{}),
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
+ const calm={hero:{...state.hero}};
  const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  if(worldBoss){
   const {boss,rules}=worldBoss;
   // Siła liczona raz, przy starcie, i zapisana w walce: stara walka nie zmienia się po publikacji.
-  const stats=worldBossStats(snapshot,state.hero,rules.strengthPct,raceKey(snapshot.character.race_id));
+  // [T-008] Boss rośnie z postacią, więc liczony jest bez Boskiej presji: inaczej słabłby razem z graczem.
+  const full=await refreshWorldPlayer(c,calm,{character_id:characterId,revision_id:revisionId},{pve:false});
+  const stats=worldBossStats(full.snapshot,calm.hero,rules.strengthPct,raceKey(snapshot.character.race_id));
   state.worldBoss={id:boss.id,name:boss.name,image:boss.image,essence:boss.essence,essenceChances:rules.essenceChances,loot:boss.loot,lootRolls:rules.lootRolls,respawnMinutes:boss.respawnMinutes,lossCooldownSeconds:rules.lossCooldownSeconds,stats};
   state.enemies=[{...worldEnemyState({...e,stats},now,0),slot:0}];
  }

@@ -42,14 +42,14 @@ BEGIN
  PERFORM add_rebirth_counter(CASE WHEN NEW.outcome='win' THEN NEW.attacker_id ELSE NEW.defender_id END,'frags',1);
  RETURN NULL;
 END $$;
-CREATE TRIGGER rebirth_frag AFTER INSERT ON pvp_map_fights FOR EACH ROW WHEN (NEW.outcome IN ('win','loss')) EXECUTE FUNCTION count_rebirth_frag();
+CREATE TRIGGER rebirth_frag AFTER INSERT ON pvp_map_fights FOR EACH ROW WHEN (NEW.war_id IS NOT NULL AND NEW.outcome IN ('win','loss')) EXECUTE FUNCTION count_rebirth_frag();
 CREATE FUNCTION count_rebirth_plus9() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  INSERT INTO character_rebirth_plus9(character_id,item_id) VALUES(NEW.character_id,NEW.id) ON CONFLICT DO NOTHING;
  IF FOUND THEN PERFORM add_rebirth_counter(NEW.character_id,'plus9',1); END IF;
  RETURN NULL;
 END $$;
-CREATE TRIGGER rebirth_plus9 AFTER UPDATE OF upgrade_level ON inventory_items FOR EACH ROW WHEN (OLD.upgrade_level<9 AND NEW.upgrade_level>=9) EXECUTE FUNCTION count_rebirth_plus9();
+CREATE TRIGGER rebirth_plus9 AFTER UPDATE OF upgrade_level ON inventory_items FOR EACH ROW WHEN (OLD.upgrade_level<9 AND NEW.upgrade_level>=9 AND NEW.definition_id<>'wedka' AND NEW.definition_id NOT LIKE 'energia-ki-%') EXECUTE FUNCTION count_rebirth_plus9();
 CREATE FUNCTION count_rebirth_craft() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  PERFORM add_rebirth_counter(NEW.character_id,'crafted',1);
@@ -65,10 +65,10 @@ CREATE TRIGGER rebirth_floor AFTER UPDATE OF floor ON character_power_tower FOR 
 
 -- Dorobek sprzed wdrożenia, który gra pamięta.
 INSERT INTO character_rebirth_counters(character_id,metric,value)
- SELECT CASE WHEN outcome='win' THEN attacker_id ELSE defender_id END,'frags',count(*) FROM pvp_map_fights WHERE outcome IN ('win','loss') GROUP BY 1
+ SELECT CASE WHEN outcome='win' THEN attacker_id ELSE defender_id END,'frags',count(*) FROM pvp_map_fights WHERE war_id IS NOT NULL AND outcome IN ('win','loss') GROUP BY 1
  UNION ALL SELECT character_id,'crafted',count(*) FROM craft_attempts WHERE status='claimed' GROUP BY 1
  UNION ALL SELECT character_id,'towerFloors',best_floor FROM character_power_tower WHERE best_floor>0;
-INSERT INTO character_rebirth_plus9(character_id,item_id) SELECT character_id,id FROM inventory_items WHERE upgrade_level>=9;
+INSERT INTO character_rebirth_plus9(character_id,item_id) SELECT character_id,id FROM inventory_items WHERE upgrade_level>=9 AND definition_id<>'wedka' AND definition_id NOT LIKE 'energia-ki-%';
 INSERT INTO character_rebirth_counters(character_id,metric,value) SELECT character_id,'plus9',count(*) FROM character_rebirth_plus9 GROUP BY 1;
 
 DO $$

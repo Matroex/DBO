@@ -21,7 +21,8 @@ async function totals(c,characterId,revisionId,level,wall){
   (SELECT level FROM character_spirit_progress WHERE character_id=$1) AS spirit`,[characterId]);
  const {rows:orbItems}=await c.query('SELECT attributes FROM inventory_items WHERE character_id=$1 AND definition_id=ANY($2::text[])',[characterId,Object.keys(orbAttributes)]);
  const orbs=orbItems.map(i=>readOrb(i.attributes));
- const snapshot=await loadPlayerSnapshot(c,characterId,revisionId);
+ // squad: bez włączonej przemiany, żeby nie podbić „Mocy postaci” tuż przed kliknięciem.
+ const snapshot=await loadPlayerSnapshot(c,characterId,revisionId,{squad:true});
  const medal=key=>Number(x.medals?.[key]??0),own=key=>Number(x.own?.[key]??0);
  return {
   trainings:Math.floor(medal('train_hours')/60),mobs:medal('kills'),pvmPoints:Number(x.dashboard?.battlePoints??0),
@@ -66,7 +67,13 @@ export class RebirthService{
    await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
- read(accountId,characterId){
+ async read(accountId,characterId){
+  // Wyłączony system: bez blokady wiersza postaci przy każdym pytaniu klienta.
+  if(!(await published(this.pool)).rules){
+   const own=await this.pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL',[characterId,accountId]);
+   if(!own.rowCount)throw Error('not_found');
+   return {enabled:false};
+  }
   return this.run(accountId,characterId,async c=>(await state(c,characterId))?.view??{enabled:false});
  }
  // expectedCount: podwójne kliknięcie czeka na blokadę postaci i widzi już nowy licznik, więc nie odradza drugi raz.

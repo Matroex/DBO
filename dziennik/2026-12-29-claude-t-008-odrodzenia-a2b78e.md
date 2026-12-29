@@ -4,3 +4,5 @@ Nauka: nowa definicja `combat_rules` musi trafić na listę w `content/studio-re
 Zrobione: ściana i kara EXP, presja, odrodzenie z 18 kategoriami i licznikami (migracja 232), strona Wzmocnienia → Odrodzenie, wiersz w profilu, pozycja presji w menu, progi technik 600/800, kreator, „Odnowienie” World Bossa. Sprawdzone: npm test, testy bazy (w tym dwa kliknięcia naraz; test pada po usunięciu blokady), przeglądarka komputer i telefon na lokalnej kopii.
 Po decyzjach właściciela doszło Drzewko Odrodzenia (16 węzłów na ścieżkę z domyślnymi nazwami, bez efektów, kreator) i zaakceptowane grafiki w `assets/ui/rebirth/`, wygląd strony wg zaakceptowanego panelu.
 Zostało: umiejętności węzłów, siła i koszt węzła 1 oraz cena resetu (właściciel), potwierdzenie liczb przed włączeniem.
+
+Po review (7/10): World Boss liczony z postaci bez Boskiej presji; fragi tylko z wojny gildii (słownik), „+9” bez wędek i Energii KI, „Moc postaci” bez przemiany; przy wyłączonym systemie bez blokady i bez pytania po każdym poziomie. Nauka: przeciwnik budowany ze statystyk gracza potrzebuje migawki bez kar tylko dla gracza, a test licznika nie może zależeć od losowego wyniku walki.

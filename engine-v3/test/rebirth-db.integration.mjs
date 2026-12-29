@@ -58,6 +58,25 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  assert.equal(on.pressurePct,20);assert.equal(pvp.pressurePct,undefined);
  assert.ok(on.attributes.strength<pvp.attributes.strength);
 
+ // „Moc postaci” nie liczy włączonej przemiany.
+ const power=async()=>(await service.read(player.id,hero.id)).categories.find(x=>x.id==='power');
+ const plain=await power();
+ await pool.query("INSERT INTO character_techniques(character_id,technique_id,level) VALUES($1,'kaioken',5) ON CONFLICT DO NOTHING",[hero.id]);
+ await pool.query("INSERT INTO character_transformation_state(character_id,technique_id,active_until) VALUES($1,'kaioken',now()+interval '1 hour')",[hero.id]);
+ assert.ok((await loadPlayerState(pool,hero.id,revision,{mode:'pvm'})).snapshot.attributes.strength>pvp.attributes.strength);
+ assert.deepEqual(await power(),plain);
+ await pool.query('DELETE FROM character_transformation_state WHERE character_id=$1',[hero.id]);
+
+ // „Przedmioty na +9”: miecz się liczy, wędka i Energia KI nie.
+ for(const definitionId of ['miecz-testowy','wedka','energia-ki-test']){
+  const {id}=await one("INSERT INTO inventory_items(character_id,definition_id,quality_id,upgrade_level,quantity) VALUES($1,$2,'common',8,1) RETURNING id",[hero.id,definitionId]);
+  await pool.query('UPDATE inventory_items SET upgrade_level=9 WHERE id=$1',[id]);
+ }
+ assert.equal((await one("SELECT value::int AS n FROM character_rebirth_counters WHERE character_id=$1 AND metric='plus9'",[hero.id])).n,1);
+ await pool.query('DELETE FROM inventory_items WHERE character_id=$1',[hero.id]);
+ await pool.query('DELETE FROM character_rebirth_plus9 WHERE character_id=$1',[hero.id]);
+ await pool.query("DELETE FROM character_rebirth_counters WHERE character_id=$1 AND metric='plus9'",[hero.id]);
+
  // Liczniki z wyzwalaczy.
  await pool.query('INSERT INTO character_power_tower(character_id) VALUES($1)',[hero.id]);
  for(const floor of [7,0,5])await pool.query('UPDATE character_power_tower SET floor=$2 WHERE character_id=$1',[hero.id,floor]);

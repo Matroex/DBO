@@ -1777,7 +1777,8 @@ function render(){
  renderLayout();
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
- const rebirthKey=id()+':'+view.profile.level;
+ // Wyłączony system: pytamy raz na postać, nie po każdym poziomie.
+ const rebirthKey=id()+':'+(rebirthPanel.off()?'':view.profile.level);
  if(rebirthKey!==rebirthSeen&&api.authenticated()){rebirthSeen=rebirthKey;queueMicrotask(()=>{void rebirthPanel.refresh();});}
  renderCharacterPanels();
  renderInventory();

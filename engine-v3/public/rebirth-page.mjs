@@ -121,5 +121,5 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
   menu(data.enabled?data:null);paint();
  }
  // Wejście na stronę: paski napełniają się od zera.
- return {refresh,show(){view=null;root.replaceChildren();paint();void refresh();}};
+ return {refresh,off:()=>data?.enabled===false,show(){view=null;root.replaceChildren();paint();void refresh();}};
 }
