@@ -24,6 +24,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | Formularz kreatora z własnym „Zapisz” jest na wspólnej liście `public/creator-sections.mjs` („Zapisz wszystko”, Ctrl+S, „Opublikuj”, ostrzeżenie przy zamknięciu) | `engine-v3/test/creator-sections.test.mjs` (w `npm test`) |
 | Test woła kod, a nie dopasowuje tekstu modułu z `src/` lub `public/` | `npm run lint` (`no-restricted-syntax`); stare w `eslint-suppressions.json` |
 | Test w przeglądarce otwiera kartę przez `isolatedPage()`: inaczej żądanie wisi po zniknięciu ostatniej trasy (`{times:1}`, `unroute`) | `npm run lint` (`no-restricted-syntax`), `engine-v3/test/browser-page.test.mjs` |
+| Wymagany check `schema` czeka na każdą część workflow bazy i pada, gdy któraś nie przejdzie | `tools/harness.test.mjs` |
 | Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
 | Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
 | Folder lub luźny moduł w `engine-v3/src` ma dział w `engine-v3/tools/owners.json` | `engine-v3/tools/owners.test.mjs` (w `npm test`) |

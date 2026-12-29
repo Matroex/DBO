@@ -12,7 +12,77 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  schema:
+  # Three parts run side by side; `schema` at the bottom is the one check merge-gate waits for.
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: engine-v3
+    env:
+      POSTGRES_PASSWORD: ci-disposable-only
+      DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      # Every database test except the ones below, each file on its own database (tools/db-tests.mjs).
+      - run: npm run test:db
+
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: engine-v3
+    env:
+      POSTGRES_PASSWORD: ci-disposable-only
+      DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: docker compose up -d --wait
+      - run: node tools/migrate.mjs
+      - run: sh tools/migrate.sh
+      - name: Reject incompatible future schema
+        run: |
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "INSERT INTO schema_migrations(version) VALUES('999_future')"
+          if node tools/migrate.mjs; then
+            echo "Unexpected migration success"
+            exit 1
+          fi
+          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "DELETE FROM schema_migrations WHERE version='999_future'"
+          node tools/migrate.mjs
+      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/schema.sql
+      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/character-compat.sql
+      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/content-schema.sql
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_import_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_import_lab
+      - run: node --test test/legacy-import-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_import_lab
+      - run: docker compose --profile staging up -d --build --wait engine
+      - run: node test/staging-smoke.mjs
+      - run: docker compose exec -T postgres createdb -U dboidle dboidle_journey_lab
+      - run: node tools/migrate.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
+      - run: node --test test/starter-journey-db.integration.mjs
+        env:
+          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
+      - if: always()
+        run: docker compose --profile staging down -v
+
+  online:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
@@ -29,33 +99,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm test
+      - run: npm run build
       - run: docker compose up -d --wait
-      - run: node tools/migrate.mjs
-      - run: sh tools/migrate.sh
-      - name: Reject incompatible future schema
-        run: |
-          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "INSERT INTO schema_migrations(version) VALUES('999_future')"
-          if node tools/migrate.mjs; then
-            echo "Unexpected migration success"
-            exit 1
-          fi
-          docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle -c "DELETE FROM schema_migrations WHERE version='999_future'"
-          node tools/migrate.mjs
-      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/schema.sql
-      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/character-compat.sql
-      - run: docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dboidle -d dboidle < test/content-schema.sql
-      # Every database test except the ones below, each file on its own database (tools/db-tests.mjs).
-      - run: npm run test:db
-      - run: docker compose exec -T postgres createdb -U dboidle dboidle_import_lab
-      - run: node tools/migrate.mjs
-        env:
-          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_import_lab
-      - run: node --test test/legacy-import-db.integration.mjs
-        env:
-          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_import_lab
-      - run: docker compose --profile staging up -d --build --wait engine
-      - run: node test/staging-smoke.mjs
       - run: docker compose exec -T postgres createdb -U dboidle dboidle_online_lab
       - run: node tools/migrate.mjs
         env:
@@ -99,13 +144,6 @@ jobs:
         env:
           DBO_PUBLIC_HOST: localhost
         run: docker compose -p dboidle-online-ci -f compose.online.yaml exec -T backup sh -c 'createdb restore_check && pg_restore -d restore_check --exit-on-error --single-transaction /backups/dboidle-*.dump'
-      - run: docker compose exec -T postgres createdb -U dboidle dboidle_journey_lab
-      - run: node tools/migrate.mjs
-        env:
-          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
-      - run: node --test test/starter-journey-db.integration.mjs
-        env:
-          DATABASE_URL: postgresql://dboidle:ci-disposable-only@127.0.0.1:5432/dboidle_journey_lab
       - if: always()
         env:
           DBO_PUBLIC_HOST: localhost
@@ -114,3 +152,14 @@ jobs:
         run: rm -f "$RUNNER_TEMP/dboidle-online.dump" "$RUNNER_TEMP/dboidle-ca.crt"
       - if: always()
         run: docker compose --profile staging down -v
+
+  # A failed, cancelled or skipped part turns this red. always(): a skipped job counts as green.
+  schema:
+    needs: [suite, stack, online]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success")'

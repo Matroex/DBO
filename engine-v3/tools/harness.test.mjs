@@ -29,6 +29,19 @@ test('the database workflow runs every database test',()=>{
  }
 });
 
+// merge-gate waits for the check named `schema`: a part it does not need could fail after the merge.
+test('the schema check needs every other job of the database workflow and cannot be skipped',()=>{
+ const workflow=readFileSync(new URL('../../.github/workflows/engine-v3-db.yml',import.meta.url),'utf8').replaceAll('\r','');
+ const jobs=workflow.split(/^jobs:\n/m)[1];
+ const names=[...jobs.matchAll(/^ {2}([\w-]+):$/gm)].map(match=>match[1]);
+ const schema=jobs.split(/^ {2}schema:\n/m)[1].split(/^ {2}[\w-]+:$/m)[0];
+ const needs=(schema.match(/^ {4}needs: \[(.*)\]$/m)?.[1]??'').split(',').map(name=>name.trim());
+ assert.deepEqual(needs.toSorted(),names.filter(name=>name!=='schema').toSorted());
+ assert.match(schema,/^ {4}if: always\(\)$/m);
+ assert.match(schema,/all\(\.\[\]; \.result == "success"\)/);
+ assert.doesNotMatch(jobs,/continue-on-error/);
+});
+
 // .sql tests are piped to psql by hand, so a missing one would never run.
 test('every SQL test is run by the database workflow',()=>{
  const workflow=readFileSync(new URL('../../.github/workflows/engine-v3-db.yml',import.meta.url),'utf8');
