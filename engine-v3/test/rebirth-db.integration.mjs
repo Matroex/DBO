@@ -30,6 +30,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
 
  // Wyłączone (stan po migracji): brak strony, brak kary EXP i presji.
  assert.deepEqual(await service.read(player.id,hero.id),{enabled:false});
+ await assert.rejects(service.read(randomUUID(),hero.id),/not_found/);
  await assert.rejects(service.rebirth(player.id,hero.id,0),/rebirth_disabled/);
  await grant(1000);
  assert.deepEqual(await level(),{level:200,experience:'1000'});
@@ -87,6 +88,26 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  const before=await service.read(player.id,hero.id),value=id=>before.categories.find(c=>c.id===id).value;
  assert.equal(value('towerFloors'),12);assert.equal(value('plus9'),1);assert.equal(value('overLevel'),30);
  assert.equal(before.canRebirth,true);
+
+ // Cudze konto: nie odczyta, nie odrodzi i nie ruszy drzewka.
+ const other=await auth.register('rbo_'+suffix,'test-password');
+ await assert.rejects(service.read(other.id,hero.id),/not_found/);
+ await assert.rejects(service.rebirth(other.id,hero.id,0),/not_found/);
+ await assert.rejects(service.tree(other.id,hero.id,{action:'unlock',path:'strength',nodes:0}),/not_found/);
+
+ // Zajęta postać się nie odradza; każda zajętość osobno.
+ const blocked=async(error,insert,args,table)=>{
+  await pool.query(insert,[hero.id,...args]);
+  await assert.rejects(service.rebirth(player.id,hero.id,0),error,insert);
+  await pool.query('DELETE FROM '+table+' WHERE character_id=$1',[hero.id]);
+ };
+ await blocked(/activity_busy/,"INSERT INTO training_queue(character_id,attribute,hours) VALUES($1,'strength',1)",[],'training_queue');
+ await blocked(/activity_busy/,"INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','finished','{\"pendingLoot\":[{}]}')",[revision],'active_world_battles');
+ await pool.query("INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,'x',$2)",[hero.id,revision]);
+ await blocked(/activity_busy/,"INSERT INTO character_tower_sessions(character_id,quest_id,step_index,session_id,state) VALUES($1,'x',0,$2,'{}')",[randomUUID()],'character_tower_sessions');
+ await pool.query('DELETE FROM character_quest_progress WHERE character_id=$1',[hero.id]);
+ await blocked(/activity_busy/,"INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status) VALUES($1,'x',now(),now()+interval '1 hour','active')",[],'training_jobs');
+ await blocked(/world_battle_busy/,"INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','running','{}')",[revision],'active_world_battles');
 
  // Dwa kliknięcia naraz: oba czekają na blokadę postaci, przechodzi jedno.
  const holder=await pool.connect();
