@@ -3,6 +3,7 @@ import {ownedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerState} from './player-snapshot.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
+import {kiSelf} from '../../dist/domain/ki-tree.js';
 import {startEffects} from '../../dist/domain/turn.js';
 import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 // [40c] Efekty włączonej przemiany w PvM działają przez całą walkę. Tarcza dostaje pulę tylko raz na walkę.
@@ -22,13 +23,26 @@ export function waveDefinitionFor(wave,p){
   cost:wave.costKiPct?Math.round(p.maxKi*wave.costKiPct/100):wave.cost,baseDamage:wave.baseDamage*(1+sumEquipment(p.equipment,['techniqueBasePct'])/100)*(wave.divine?1+(p.divinePct??0)/100:1),...(wave.divine?{divine:true}:{}),cooldownMs:wave.cooldownMs,...(wave.effects?{effects:wave.effects,durationRounds:wave.durationRounds}:{})};
 }
 // Apply authoritative character state without resetting damage, cooldowns or consumed KI.
-export async function refreshWorldPlayer(c,state,row,{pve=true}={}){
+// [T-009] Bierne Energii KI: wszystkie od KI z początku walki; rzut na podwojenie jest jeden na walkę.
+export function applyKiTree(h,p,random){
+ h.kiTree=p.kiTree;
+ if(!p.kiTree){delete h.kiTree;return;}
+ const awaken=p.kiTree.kiAwaken;
+ if(awaken)h.kiAwake??=random()*100<awaken.value;
+ const a=p.attributes,start={...a,ki:a.ki*(h.kiAwake?2:1)},add=kiSelf(p.kiTree,start);
+ p.kiFight=start.ki;
+ for(const key of ['strength','speed','endurance','intelligence','ki'])a[key]=Math.max(0,start[key]+add[key]);
+ p.attack={...p.attack,min:p.attack.min+add.attack,max:p.attack.max+add.attack};
+ p.armor+=add.armor;
+}
+export async function refreshWorldPlayer(c,state,row,{pve=true,random=Math.random}={}){
  const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id,{pve});
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
  const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})),{raceId:p.character.race_id});
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
+ applyKiTree(h,p,random);
  h.waveDefinition=wave?waveDefinitionFor(wave,p):null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,strength:p.attributes.strength,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:characterBonus([p.stats],p.equipment,['attackSpeedPct','attackSpeed'])+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,techniqueIntelligence:p.attributes.intelligence,

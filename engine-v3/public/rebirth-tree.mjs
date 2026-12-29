@@ -11,6 +11,26 @@ const paths=[
  ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.6],[72.6,28.4],[35.8,27.2],[54.9,38.4],[39.6,41.0],[70.7,42.0],[53.7,55.4],[52.8,62.1],[38.1,61.1],[66.1,62.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]]]
 ];
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
+const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
+const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
+// [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
+const effects={
+ zenkaiPvm:v=>v+'% szansy na Zenkai Power po walce PvM',overLevel:v=>'+'+v+'% zdobywanego doświadczenia',trainings:v=>'+'+v+'% bazowej wartości treningu',
+ kiZap:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na obrażenia równe '+p+'% Twojej KI. Koszt '+k+'% maks. KI, odnowienie '+t+' tur',
+ kiAttack:v=>'ataki silniejsze o '+v+'% Twojej KI',kiShare:v=>v+'% KI przechodzi po równo na siłę, szybkość, wytrzymałość i inteligencję',
+ kiIgnore:v=>v+'% obrażeń technik pomija redukcję obrażeń technik',kiEndurance:v=>'wytrzymałość +'+v+'% Twojej KI',kiMind:v=>'inteligencja przeciwnika −'+v+'% Twojej KI',
+ kiDrain:(v,k,p,t)=>v+'% szansy na wyssanie '+p+'% KI przeciwnika. Koszt '+k+' KI, odnowienie '+t+' tur',
+ kiTraining:v=>'+'+v+'% wyniku treningu KI',
+ kiAura:(v,k,p,t,n)=>'gdy masz więcej KI, przeciwnik traci tę różnicę (najwyżej '+p+'% statystyki): '+stats.slice(0,n).join(', '),
+ kiDisintegrate:(v,k,p)=>p+'% szansy co turę, po trafieniu przeciwnik traci '+v+'% maks. HP co turę do końca walki',
+ kiAwaken:v=>v+'% szansy na podwojoną KI w walce',
+ kiDominance:(v,k,p)=>'+'+v+' do bazowych obrażeń technik za każdy 1% przewagi KI (liczone do '+p+'%)',
+ kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur'
+};
+function effectText(node,level){
+ const value=Math.round((node.value+node.step*level)*1000)/1000,cost=node.kiCost+node.kiCostStep*level;
+ return Object.hasOwn(effects,node.effect)?effects[node.effect](pl(value),pl(cost),pl(node.extra),node.cooldown,value):'+'+pl(value)+'% (bonus kategorii)';
+}
 const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_locked:'Drzewko otwiera się po pierwszym odrodzeniu.',rebirth_conflict:'Stan się zmienił. Spróbuj jeszcze raz.',tree_path_locked:'Masz już wybraną inną ścieżkę.',tree_node_closed:'Tego węzła nie da się teraz kupić.',tree_points:'Masz za mało punktów odrodzenia.',insufficient_funds:'Masz za mało Zeni.'};
 
 export function initRebirthTree({root,api,characterId,changed}){
@@ -25,10 +45,10 @@ export function initRebirthTree({root,api,characterId,changed}){
   root.querySelector('header').after(tabs);root.append(box);
   return {tabs,box};
  }
- async function send(action,nodes){
+ async function send(action,node,level){
   if(busy)return;
   const id=characterId(),path=shown;busy=true;message='';paint();
-  try{await api.rebirthTree(id,action,path,nodes);}
+  try{await api.rebirthTree(id,action,path,node,level);}
   catch(e){message=errors[e.message]??'Nie udało się zapisać drzewka.';}
   finally{busy=false;}
   if(id===characterId())await changed();
@@ -37,29 +57,35 @@ export function initRebirthTree({root,api,characterId,changed}){
   if(!data)return;
   parts??=build();
   const tree=data.tree,[,label,background,places]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
-  const bought=tree.path===shown?tree.nodes:0,locked=!!tree.path&&tree.path!==shown;
-  const open=i=>!locked&&i===bought&&!!nodes[i].effect&&nodes[i].value>0&&nodes[i].cost>0;
+  const locked=!!tree.path&&tree.path!==shown,levels=tree.path===shown?tree.levels:nodes.map(()=>0),total=levels.reduce((a,b)=>a+b,0);
+  // Najwyżej 2 poziomy węzła na odrodzenie; kolejny węzeł otwiera 1. poziom poprzedniego.
+  const ready=i=>!!nodes[i].effect&&nodes[i].value+nodes[i].step>0&&nodes[i].cost>0,cap=i=>Math.min(nodes[i].levels,2*data.count);
+  const open=i=>!locked&&ready(i)&&(!i||levels[i-1]>0)&&levels[i]<cap(i);
   const stage=h('div',{class:'dbi-tree-stage'},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
-   const state=i<bought?'kupiony':open(i)?'dostepny':'zablokowany';
-   const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(i<bought?'kupiony':open(i)?'dostępny':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
-    i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}));
+   const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
+   const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(levels[i]?'poziom '+levels[i]+', ':'')+(open(i)?'dostępny':levels[i]?'kupiony':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
+    shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},String(levels[i])):'');
    button.style.left=x+'%';button.style.top=y+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
    return button;
   }));
-  const node=nodes[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
+  const node=nodes[selected],level=levels[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
   if(node.description)info.push(h('p',{},node.description));
   if(!node.effect)info.push(h('p',{},'Ten węzeł jest jeszcze pusty.'));
-  else if(!node.value||!node.cost)info.push(h('p',{},'Ten węzeł nie ma jeszcze ustawionej siły i kosztu.'));
-  else info.push(h('p',{},'Efekt: +'+node.value.toLocaleString('pl-PL')+'% · koszt: '+node.cost+' pkt'));
-  if(selected<bought)info.push(h('p',{},'Kupiony.'));
+  else if(!ready(selected))info.push(h('p',{},'Ten węzeł nie ma jeszcze ustawionej siły i kosztu.'));
+  else{
+   info.push(h('p',{},'Poziom '+level+' / '+node.levels+' · koszt poziomu: '+node.cost+' pkt'));
+   if(level)info.push(h('p',{},'Teraz: '+effectText(node,level)));
+   if(level<node.levels)info.push(h('p',{},'Następny poziom: '+effectText(node,level+1)));
+   if(level&&level<node.levels&&level>=cap(selected))info.push(h('p',{},'Kolejny poziom po następnym odrodzeniu (2 poziomy na odrodzenie).'));
+  }
   if(open(selected)){
    const button=h('button',{type:'button',class:'dbi-rb-button',onclick:()=>{
-    if(confirmClick(tree.path?'Kupić węzeł za '+node.cost+' pkt?':'Ścieżkę wybierasz na zawsze. Kupić węzeł 1 ścieżki '+label+' za '+node.cost+' pkt?'))void send('unlock',bought);
-   }},'Odblokuj');
+    if(confirmClick(tree.path?'Kupić poziom za '+node.cost+' pkt?':'Ścieżkę wybierasz na zawsze. Kupić węzeł 1 ścieżki '+label+' za '+node.cost+' pkt?'))void send('unlock',selected,level);
+   }},level?'Ulepsz':'Odblokuj');
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
-  if(bought&&tree.resetZeni){
-   const reset=h('button',{type:'button',class:'dbi-tree-reset',onclick:()=>{if(confirmClick('Zresetować węzły za '+tree.resetZeni+' Zeni? Punkty wrócą, ścieżka zostaje.'))void send('reset',bought);}},'Zresetuj punkty ('+tree.resetZeni+' Zeni)');
+  if(total&&tree.resetZeni){
+   const reset=h('button',{type:'button',class:'dbi-tree-reset',onclick:()=>{if(confirmClick('Zresetować węzły za '+tree.resetZeni+' Zeni? Punkty wrócą, ścieżka zostaje.'))void send('reset',0,total);}},'Zresetuj punkty ('+tree.resetZeni+' Zeni)');
    reset.disabled=busy;info.push(reset);
   }
   parts.box.replaceChildren(

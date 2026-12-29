@@ -160,7 +160,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   dragonBalls:id=>request(character(id,'/dragon-balls')),
   rebirth:id=>request(character(id,'/rebirth')),
   rebirthNow:(id,expectedCount)=>post(character(id,'/rebirth'),{expectedCount}),
-  rebirthTree:(id,action,path,nodes)=>post(character(id,'/rebirth/tree'),{action,path,nodes}),
+  rebirthTree:(id,action,path,node,level)=>post(character(id,'/rebirth/tree'),{action,path,node,level}),
   dragonBallsAction:(id,input)=>post(character(id,'/dragon-balls'),input),
   changeGuildEconomy:(id,input)=>post(character(id,'/guild/economy'),input),
   guildPlanet:id=>request(character(id,'/guild/planet')),

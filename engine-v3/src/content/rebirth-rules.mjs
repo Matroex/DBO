@@ -30,7 +30,9 @@ export const rebirthCategory=id=>rebirthCategories.find(c=>c.id===id);
 // reszta czeka na umiejętności od właściciela. Węzeł bez efektu, wartości albo kosztu nie jest do kupienia.
 export const treePaths=Object.freeze([['intelligence','Inteligencja'],['ki','Energia KI'],['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość']]);
 export const treeNodeCount=16;
-export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)'])]);
+// [T-009] Efekty ścieżki Energii KI (węzły 4–16; 11 działa w treningu).
+export const kiEffects=Object.freeze([['kiZap','Porażenie KI (szansa %, obrażenia = siła dodatkowa % KI)'],['kiAttack','Ataki + % KI'],['kiShare','% KI rozdzielony na pozostałe statystyki'],['kiIgnore','% obrażeń technik pomija redukcję technik'],['kiEndurance','Wytrzymałość + % KI'],['kiMind','Inteligencja przeciwnika − % KI'],['kiDrain','Wyssanie KI (szansa %, siła dodatkowa % KI przeciwnika)'],['kiTraining','Trening KI + %'],['kiAura','Przewaga KI odbiera statystyki (siła = ile statystyk)'],['kiDisintegrate','Dezintegracja (% maks. HP na turę, szansa = siła dodatkowa)'],['kiAwaken','Szansa na podwojone KI (%)'],['kiDominance','Baza technik za 1% przewagi KI'],['kiOverload','Przeładowanie KI (szansa %, techniki + siła dodatkowa %)']]);
+export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)']),...kiEffects]);
 // Domyślne nazwy węzłów 2–16 (właściciel, task 6jGxM8rRHJvfQ9hH); edytowalne w kreatorze.
 const nodeNames={
  strength:'Twarde Pięści,Mocny Zamach,Miażdżący Cios,Łamacz Pancerzy,Żelazne Mięśnie,Pogromca Bossów,Furia Wojownika,Cios w Punkt,Rozbicie Gardy,Siła Olbrzyma,Duch Areny,Dziki Gniew,Łowca Tytanów,Niszczycielski Szał,Tytan',
@@ -39,13 +41,52 @@ const nodeNames={
  intelligence:'Bystry Umysł,Szybka Nauka,Nos Łowcy,Smykałka Kupca,Skupienie,Oświecenie,Oszczędny Kowal,Pewna Ręka,Mądrość Walki,Geniusz,Kryształowy Wzrok,Skarbnik,Mistrz Rzemiosła,Wielka Wiedza,Mędrzec',
  ki:'Pamięć KI,Dyscyplina KI,Porażenie KI,Naładowany Cios,Obieg Energii,Przebijający Promień,Pancerz Aury,Mącenie Umysłu,Wyssanie KI,Głęboka Medytacja,Przytłaczająca Aura,Dezintegracja,Przebudzenie Mocy,Dominacja KI,Przeładowanie KI'
 };
-const defaultNode=path=>(_,i)=>i?{name:nodeNames[path].split(',')[i-1],description:'',effect:'',value:0,cost:0}:{name:'Iskra Zenkai',description:'Szansa na Zenkai Power po walce PvM.',effect:'zenkaiPvm',value:0,cost:0};
-export const treeNodeOpen=node=>!!node?.effect&&node.value>0&&node.cost>0;
-// Bonusy z odrodzeń plus efekty kupionych węzłów (pierwsze `nodes` w wybranej ścieżce).
-export function withTree(bonuses,tree,path,nodes){
+// Siła węzła na poziomie L = value + L × step (maksimum = baza + 10 × przyrost).
+const node=(name,description,effect='',value=0,step=0,levels=1,cost=0,extra=0,kiCost=0,kiCostStep=0,cooldown=0)=>({name,description,effect,value,step,levels,cost,extra,kiCost,kiCostStep,cooldown});
+// Opis właściciela (task 6jGxfjPfmQRxJchq z komentarzami): węzły 2–16 ścieżki Energii KI.
+/** @type {[string,string,number,number,number?,number?,number?,number?,number?][]} */
+const kiNodes=[
+ ['Szansa na Zenkai Power po walce PvM.','zenkaiPvm',.1,.4],
+ ['Więcej zdobywanego doświadczenia.','overLevel',0,50],
+ ['Większa bazowa wartość treningu.','trainings',0,10],
+ ['Umiejętność: szansa porazić przeciwnika obrażeniami równymi części Twojej KI.','kiZap',10,10,10,20,15,0,21],
+ ['Twoje ataki są silniejsze o część Twojej KI.','kiAttack',10,1],
+ ['Część KI rozkłada się po równo na siłę, szybkość, wytrzymałość i inteligencję.','kiShare',10,2],
+ ['Część obrażeń Twoich technik pomija redukcję obrażeń technik.','kiIgnore',10,4],
+ ['Twoja wytrzymałość rośnie o część Twojej KI.','kiEndurance',10,1],
+ ['Inteligencja przeciwnika spada o część Twojej KI.','kiMind',10,1],
+ ['Umiejętność: szansa wyssać połowę KI przeciwnika.','kiDrain',1,1,10,50,4000,500,8],
+ ['Mocniejszy trening KI.','kiTraining',1,.5],
+ ['Gdy masz więcej KI, przeciwnik traci tę różnicę. Kolejne poziomy: siła, szybkość, wytrzymałość, inteligencja, KI.','kiAura',0,1,5,50],
+ ['Szansa zacząć dezintegrację: do końca walki przeciwnik traci co turę część maks. HP.','kiDisintegrate',1,.1,10,10],
+ ['Szansa zacząć walkę z podwojoną KI.','kiAwaken',1,.4],
+ ['Każdy 1% przewagi KI nad przeciwnikiem zwiększa bazowe obrażenia technik.','kiDominance',1500,4500,10,100],
+ ['Umiejętność: szansa na przeładowanie, po którym techniki są silniejsze do końca walki.','kiOverload',1,.5,10,100,50,0,21]
+];
+const kiNode=(name,i)=>{const [description,effect,value,step,levels=10,extra=0,kiCost=0,kiCostStep=0,cooldown=0]=kiNodes[i];return node(name,description,effect,value,step,levels,1,extra,kiCost,kiCostStep,cooldown);};
+const defaultNode=path=>(_,i)=>{
+ const name=i?nodeNames[path].split(',')[i-1]:'Iskra Zenkai';
+ if(path==='ki')return kiNode(name,i);
+ return i?node(name,''):node(name,'Szansa na Zenkai Power po walce PvM.','zenkaiPvm');
+};
+export const treeNodeOpen=n=>!!n?.effect&&n.value+n.step>0&&n.cost>0;
+// Kupione poziomy węzłów. Zakup sprzed poziomów (pusta lista) to po jednym na węzeł.
+export const treeLevels=(nodes,levels)=>Array.from({length:treeNodeCount},(_,i)=>levels?.[i]||(i<(nodes??0)?1:0));
+// Najwyżej 2 poziomy węzła na każde odrodzenie.
+export const treeLevelCap=(n,count)=>Math.min(n.levels,2*count);
+export const treeValue=(n,level)=>Math.round((n.value+n.step*level)*1000)/1000;
+const bought=(tree,path,nodes,levels)=>{const at=treeLevels(nodes,levels);return (tree?.paths?.[path]??[]).flatMap((n,i)=>n.effect&&at[i]?[{node:n,level:at[i]}]:[]);};
+// Bonusy z odrodzeń plus efekty kupionych węzłów wybranej ścieżki.
+export function withTree(bonuses,tree,path,nodes,levels){
  const out={...bonuses};
- for(const node of tree?.paths?.[path]?.slice(0,nodes??0)??[])if(node.effect)out[node.effect]=Number(out[node.effect]??0)+node.value;
+ for(const {node:n,level} of bought(tree,path,nodes,levels))out[n.effect]=Number(out[n.effect]??0)+treeValue(n,level);
  return out;
+}
+// Parametry walki ścieżki Energii KI; null, gdy żaden kupiony węzeł nie działa w walce.
+export function kiTreeOf(tree,path,nodes,levels){
+ const out=Object.fromEntries(bought(tree,path,nodes,levels).filter(x=>x.node.effect.startsWith('ki')&&x.node.effect!=='kiTraining')
+  .map(({node:n,level})=>[n.effect,{value:treeValue(n,level),extra:n.extra,cost:n.kiCost+n.kiCostStep*level,cooldown:n.cooldown}]));
+ return Object.keys(out).length?out:null;
 }
 
 export const defaultRebirthRules=Object.freeze({
@@ -73,7 +114,7 @@ export function validateRebirthRules(data){
  for(const c of Object.values(data.categories))if(!record(c,['goal','weight','maxBonusPct'])||!number(c.goal,1,1e15)||!number(c.weight,0,1000)||!number(c.maxBonusPct,data.categoryBaseBonusPct,1000))fail();
  const tree=data.tree,text=(v,max)=>typeof v==='string'&&v.length<=max;
  if(!record(tree,['resetZeni','paths'])||!number(tree.resetZeni,0,1000000000,true)||!record(tree.paths,treePaths.map(([id])=>id)))fail();
- for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>record(n,['name','description','effect','value','cost'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000)&&number(n.cost,0,1000000,true)))fail();
+ for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>record(n,['name','description','effect','value','step','levels','cost','extra','kiCost','kiCostStep','cooldown'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000000)&&number(n.step,0,1000000)&&number(n.levels,1,100,true)&&number(n.cost,0,1000000,true)&&number(n.extra,0,1000000)&&number(n.kiCost,0,1000000000,true)&&number(n.kiCostStep,0,1000000000,true)&&number(n.cooldown,0,10000,true)))fail();
  return structuredClone(data);
 }
 // Zasady z definicji treści; null = system wyłączony.
