@@ -73,7 +73,8 @@ test('zeni payments: only a signed, matching webhook grants Zeni, exactly once',
   const sent=calls.at(-1);
   assert.equal(sent.form.get('line_items[0][price_data][unit_amount]'),'1000');
   assert.equal(sent.form.get('line_items[0][price_data][currency]'),'pln');
-  assert.deepEqual(sent.form.getAll('allowed_payment_method_types[]'),['card','blik','p24']);
+  // Metody płatności z ustawień konta Stripe, nie z gry.
+  assert.ok(![...sent.form.keys()].some(k=>k.includes('payment_method')));
   assert.equal(sent.form.get('success_url'),'https://gra.example/play?platnosc=ok');
   const order=(await orders()).at(-1);
   assert.equal(sent.options.headers['Idempotency-Key'],order.id);

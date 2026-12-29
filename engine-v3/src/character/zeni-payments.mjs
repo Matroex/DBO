@@ -75,7 +75,7 @@ export class ZeniPaymentService{
    'line_items[0][price_data][unit_amount]':String(pack.price),
    'line_items[0][price_data][product_data][name]':pack.zeni+' Zeni — DBOidle',
    'metadata[order_id]':id,'payment_intent_data[metadata][order_id]':id});
-  for(const method of ['card','blik','p24'])form.append('allowed_payment_method_types[]',method);
+  // Metod płatności celowo nie wybieramy: wynikają z ustawień konta Stripe.
   let session;
   try{
    const response=await this.fetch(stripeApi,{method:'POST',signal:AbortSignal.timeout(10000),body:form.toString(),

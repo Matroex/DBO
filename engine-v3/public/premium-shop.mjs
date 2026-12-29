@@ -50,7 +50,7 @@ export function initPremiumShop({api,characterId,onChange,go=url=>location.assig
  function packs(){
   const box=el('input');box.type='checkbox';box.checked=consent;box.onchange=()=>{consent=box.checked;message='';render();};
   const link=el('a','','regulamin');link.href='/regulamin';link.target='_blank';link.rel='noopener';
-  return el('div','prem-panel',el('h3','','Zakup Zeni'),el('p','prem-text','Zeni trafią na postać: ',el('b','',payments.character),'. Płatność obsługuje Stripe (BLIK, Przelewy24, karta); gra nie widzi danych karty.'),
+  return el('div','prem-panel',el('h3','','Zakup Zeni'),el('p','prem-text','Zeni trafią na postać: ',el('b','',payments.character),'. Płatność obsługuje Stripe (m.in. BLIK i karta); gra nie widzi danych karty.'),
    el('label','prem-consent',box,el('span','','Akceptuję ',link,' i chcę dostać Zeni natychmiast po opłaceniu. Wiem, że po ich dostarczeniu tracę prawo odstąpienia od umowy.')),
    el('div','prem-grid',...payments.packs.map(pack=>el('article','prem-card',el('header','',el('h4','',num(pack.zeni)+' Zeni')),
     el('footer','',el('b','',zl(pack.price)),button('Zapłać',()=>void pay(pack),pending||!consent))))));
