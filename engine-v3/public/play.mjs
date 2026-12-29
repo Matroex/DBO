@@ -1198,6 +1198,8 @@ function renderTournamentBracket(){
  const scope=source.id+':';
  result.rounds.forEach((matches,i)=>{
   const stage=tournamentFold(scope+i,stages[i],'dbi-tournament-round');
+  // Serwer kasuje logi walk po 7 dniach; drabinka z historii przychodzi wtedy bez nich.
+  if(past&&matches.some(m=>!m.log))stage.append('Zapisy walk starszych niż 7 dni są usunięte.');
   for(const [j,m] of matches.entries()){
    const row=document.createElement('div'),text=document.createElement('span'),watch=document.createElement('button');
    row.className='dbi-tournament-match';
@@ -1205,7 +1207,7 @@ function renderTournamentBracket(){
    text.textContent=m.a.name+' — '+m.b.name+' · wygrywa '+won.name+(m.draw?' (losowanie po remisie)':'');
    watch.type='button';watch.textContent='Zobacz walkę';
    watch.onclick=()=>void watchTournamentMatch(source.id,i,j,m,avatars,watch);
-   row.append(text,watch);stage.append(row);
+   row.append(text);if(!past||m.log)row.append(watch);stage.append(row);
   }
   host.append(stage);
  });
