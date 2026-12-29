@@ -70,7 +70,9 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battleId,JSON.stringify(state)]);
   const won=await second.command('settle',{battleId});
   assert.equal(won.body.battle.outcome,'win',JSON.stringify(won.body));
-  assert.deepEqual(won.body.battle.pendingLoot.map(i=>i.definitionId),['esencja-boss-buu']);
+  // Każda wygrana może dodatkowo rzucić szkatułkę (0,18%) lub klucz (0,115%) z 204_chests_and_keys.
+  const treasure=['szkatulka-skarbu','klucz-skarbu'];
+  assert.deepEqual(won.body.battle.pendingLoot.map(i=>i.definitionId).filter(id=>!treasure.includes(id)),['esencja-boss-buu']);
   const claimed=await second.command('claim',{battleId});
   assert.equal(claimed.status,200,JSON.stringify(claimed.body));
   assert.ok(!(await second.presence()).bosses.some(b=>b.id==='buu'));
