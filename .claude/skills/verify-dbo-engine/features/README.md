@@ -12,7 +12,7 @@ The maintained source for verifying what a player sees in Engine v3. Read this i
 - Re-run `find` after every click that changes the view; refs go stale.
 - Set inputs with `form_input`.
 - `$S` is `.claude/skills/verify-dbo-engine/scripts`. `psql -c "..."` in a recipe means the read-only DB view from `../SKILL.md` (Drive): `(. $S/env.sh && docker exec "$PG_CONTAINER" psql -U dboidle -d dboidle -c "...")`.
-- Journeys build on each other: [auth](auth.md) → [create-character](create-character.md) → [enter-game](enter-game.md) → [inventory-equip](inventory-equip.md) / [gm-panel](gm-panel.md) → [world-movement](world-movement.md) → [boss](boss.md). Start a later journey by running the earlier ones with a fresh `verify_<topic>` login.
+- Journeys build on each other: [auth](auth.md) → [create-character](create-character.md) → [enter-game](enter-game.md) → [inventory-equip](inventory-equip.md) / [gm-panel](gm-panel.md) / [world-movement](world-movement.md), then [world-movement](world-movement.md) → [boss](boss.md). Start a later journey by running the earlier ones with a fresh `verify_<topic>` login.
 
 ## Proof and skip reporting
 

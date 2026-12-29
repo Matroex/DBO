@@ -16,7 +16,7 @@ A player walks up to a map boss, presses E, sees the boss panel with the wins le
 
 Preconditions:
 
-- A character is in game ([enter-game](enter-game.md)) on an account with the admin role (`node tools/grant-admin.mjs verify_<topic>`, run as in [world-movement](world-movement.md), before that account logs in); it gives both the GM menu and the map editor.
+- A character is in game ([enter-game](enter-game.md)) on an account with the admin role (`node tools/grant-admin.mjs verify_<topic>`, run as in [world-movement](world-movement.md), before that account logs in, or log in again after it); it gives both the GM menu and the map editor.
 - The world geometry is approved (editor steps in [world-movement](world-movement.md)); without it the character cannot walk.
 
 - **Pick the character.** `GM` → `#gmMailCharacterQuery` = character name → `#gmMailCharacterSearch` → select the character in `#gmMailRecipient`. The same choice drives the character tools.
