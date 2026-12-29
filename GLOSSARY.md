@@ -202,3 +202,6 @@ Gra z zaproszenia, bez punktów.
 
 **Talia startowa**:
 Darmowa talia w kolorze rasy, raz na postać. Jej kart nie można sprzedać ani zniszczyć.
+
+**Pakiet Zeni**:
+Liczba Zeni sprzedawana za cenę w złotych przez Stripe. Co innego niż Pakiet Startowy, który kupuje się za Zeni.

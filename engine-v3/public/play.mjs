@@ -4740,6 +4740,12 @@ if(api.authenticated()){
    await roster();
    if(saved&&[...$('character').options].some(option=>option.value===saved)){$('character').value=saved;await refresh();void showTrainingPreview();}
    $('status').textContent='';
+   // Powrót ze Stripe: pokazujemy sklep. Zeni dopisuje webhook, nie ten adres.
+   const back=new URLSearchParams(location.search).get('platnosc');
+   if(back&&id()){
+    window.history.replaceState(null,'',location.pathname);
+    void premiumShop.open(back==='ok'?'Dziękujemy. Zeni pojawią się, gdy Stripe potwierdzi płatność (zwykle w kilka sekund). Status zobaczysz w Historii.':'Płatność anulowana. Nic nie zostało pobrane.');
+   }
   }finally{restoring=false;}
  });
 }

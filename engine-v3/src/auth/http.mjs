@@ -20,7 +20,7 @@ export function windowCounter(ms){
  };
 }
 // Zmień po każdej istotnej zmianie public/regulamin.html albo prywatnosc.html.
-const termsVersion='2026-12-08';
+export const termsVersion='2026-12-29';
 export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=/** @type {(error:any)=>void} */(()=>{}),registrationOpen=true}={}){
  // Żądania na adres: 10 na minutę. Błędne logowania na login: 10 na 15 minut, z dowolnych adresów.
  // Nowe konta na adres: 10 na godzinę.
