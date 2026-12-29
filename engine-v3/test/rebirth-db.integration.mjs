@@ -109,6 +109,13 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  await blocked(/activity_busy/,"INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status) VALUES($1,'x',now(),now()+interval '1 hour','active')",[],'training_jobs');
  await blocked(/world_battle_busy/,"INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','running','{}')",[revision],'active_world_battles');
 
+ // „Chwała” liczy się od zera: startowe 500 i spadek poniżej nie dają postępu.
+ const fame=async value=>{
+  if(value!==undefined)await pool.query("INSERT INTO character_dashboard_metrics(character_id,metric,value) VALUES($1,'fame',$2) ON CONFLICT(character_id,metric) DO UPDATE SET value=$2",[hero.id,value]);
+  return (await service.read(player.id,hero.id)).categories.find(x=>x.id==='fame').value;
+ };
+ assert.equal(await fame(),0);assert.equal(await fame(400),0);assert.equal(await fame(730),230);assert.equal(await fame(500),0);
+
  // Dwa kliknięcia naraz: oba czekają na blokadę postaci, przechodzi jedno.
  const holder=await pool.connect();
  let results;

@@ -2,6 +2,7 @@
 import {randomUUID} from 'node:crypto';
 import {changeWallet} from '../economy/wallet.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
+import {dashboardDefaults} from './dashboard-metrics.mjs';
 import {assertFreeToFight} from '../battle/world-repository.mjs';
 import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {orbAttributes,readOrb,orbPower} from '../inventory/ki-orb.mjs';
@@ -27,7 +28,7 @@ async function totals(c,characterId,revisionId,level,wall){
  return {
   trainings:Math.floor(medal('train_hours')/60),mobs:medal('kills'),pvmPoints:Number(x.dashboard?.battlePoints??0),
   overLevel:Math.max(0,level-wall),power:Math.round(trainedStats.reduce((sum,k)=>sum+Number(snapshot.attributes[k]??0),0)),
-  pvpWins:medal('pvp_wins'),fame:Number(x.dashboard?.fame??500),crafted:own('crafted'),worldBosses:own('worldBosses'),plus9:own('plus9'),
+  pvpWins:medal('pvp_wins'),fame:Math.max(0,Number(x.dashboard?.fame??dashboardDefaults.fame)-Number(dashboardDefaults.fame)),crafted:own('crafted'),worldBosses:own('worldBosses'),plus9:own('plus9'),
   loot:medal('loot_items'),miniBalls:own('miniBalls'),
   orbLevel:Math.max(0,...orbs.map(o=>o.level)),orbPower:Math.max(0,...orbs.map(orbPower)),
   spirit:Number(x.spirit??0),frags:own('frags'),fish:own('fish'),towerFloors:own('towerFloors')
