@@ -205,16 +205,16 @@ async function advanceStep(c,p,total){
 // Etap „zdobądź”: odebranie przedmiotu z łupu samo zalicza etap. Wywoływane w transakcji odbioru, pod blokadą postaci.
 export async function advanceLootQuests(c,characterId,itemIds){
  if(!itemIds.length)return;
- const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed FOR UPDATE OF p",[characterId]);
+ const {rows}=await c.query("SELECT p.*,d.data->'steps'->p.step_index AS step,jsonb_array_length(d.data->'steps') AS total_steps FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed FOR UPDATE OF p",[characterId]);
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(s?.requirement!=='loot'||!itemIds.includes(s.target))continue;
   // Etap z wyborem (formy albo techniki) gracz odbiera sam, przyciskiem.
   if(stepRewards(s).some(r=>r.type===ascension))continue;
   if((await choiceRewards(c,p.revision_id,stepRewards(s),characterId)).size)continue;
   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
   for(const reward of stepRewards(s))await grant(c,p,reward);
-  await advanceStep(c,p,p.data.steps.length);
+  await advanceStep(c,p,p.total_steps);
  }
 }
 // Dopisane etapy (kontynuacja fabuły) otwierają ukończony quest od pierwszego nowego etapu.
@@ -454,9 +454,9 @@ export class QuestService{
 }
 // Tylko z zakończenia treningu; licznik rośnie o godziny na etapie, który właśnie trwa.
 export async function recordQuestTraining(c,{characterId,hours}){
- const {rows}=await c.query("SELECT p.quest_id,p.step_index,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ const {rows}=await c.query("SELECT p.quest_id,p.step_index,d.data->'steps'->p.step_index AS step FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(s?.requirement!=='training')continue;
   await c.query('INSERT INTO character_quest_step_counters(character_id,quest_id,step_index,counter) VALUES($1,$2,$3,LEAST($4::bigint,$5::bigint)) ON CONFLICT(character_id,quest_id,step_index) DO UPDATE SET counter=LEAST(character_quest_step_counters.counter+$4::bigint,$5::bigint)',[characterId,p.quest_id,p.step_index,hours,s.count]);
  }
@@ -464,10 +464,10 @@ export async function recordQuestTraining(c,{characterId,hours}){
 // Trusted battle settlement only, called inside existing character transaction.
 // No client endpoint accepts counters or kill reports.
 export async function recordQuestKill(c,{characterId,mapId,enemyName,bossId=null,variant,enemyId,battleRevisionId,amount=1}){
- const {rows}=await c.query("SELECT p.*,d.data FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
+ const {rows}=await c.query("SELECT p.*,d.data->'steps'->p.step_index AS step FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId]);
  let baseName,baseLoaded=false,changed=0;
  for(const p of rows){
-  const s=p.data.steps[p.step_index];
+  const s=p.step;
   if(!s||s.mapId!==mapId||(s.killVariants?.length&&!s.killVariants.includes(variant-1)))continue;
   if(s.requirement==='kill'&&!bossId&&s.killVariants?.length!==0&&variant>1&&!baseLoaded){
    baseLoaded=true;
