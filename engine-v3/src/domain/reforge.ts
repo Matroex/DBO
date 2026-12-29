@@ -4,7 +4,7 @@ import type {BonusMap} from './equipment-bonuses.js';
 export interface ReforgeDefinition {id:string;slot:string;quality:number;requiredRace?:string;requiredRaces?:readonly string[];base:BonusMap;growth?:ItemGrowth}
 export interface ReforgeInstance {id:string;definitionId:string;quality:number;level:number;bagSlot:number;inheritance:BonusMap;attributes:Readonly<Record<string,unknown>>}
 // Od zestawów 250 i 500 dziedziczą się tylko procenty (patrz reforgeInheritance).
-export const percentOnlyTarget=(id:string)=>/^(sayan-250|royal-500|earth-250|earth-500)-/.test(id);
+export const percentOnlyTarget=(id:string)=>/^(royal-500|sayan-250|(earth|nameczanin|majin|demon-mrozu)-(250|500))-/.test(id);
 export function reforge(r:ItemScalingRules,instance:ReforgeInstance,source:ReforgeDefinition,target:ReforgeDefinition,race:string,recipeTarget:string,factor=0.5):ReforgeInstance{
  if(instance.definitionId!==source.id||instance.level!==9||!standardUpgradeAllowed(source.slot)||!standardUpgradeAllowed(target.slot)||source.slot!==target.slot||target.id===source.id||target.id!==recipeTarget||(target.requiredRaces?!target.requiredRaces.includes(race):target.requiredRace&&target.requiredRace!==race))throw Error('Invalid reforge');
  if(!Number.isInteger(target.quality)||target.quality<0||target.quality>=r.qualityMultipliers.length)throw Error('Invalid target quality');
