@@ -12,3 +12,9 @@ Gracz widzi, skąd zdobyć przedmiot, także warstwy ukryte w grze, ale nie zna 
 - Przedmioty o identycznych danych (nazwa, obrazek, statystyki, miejsce, poziom, rasy, rzadkość) są jednym wpisem z sumą źródeł; ukrycie jednego ukrywa oba. Pozostali imiennicy dostają dopisek (poziom, rzadkość, kolor albo „PvP”). Danych gry to nie zmienia.
 - Lista przedmiotów idzie działami i miejscami ekwipunku (`departments` w `knowledge-index.mjs`), nie jedną długą listą (właściciel odrzucił pierwszy wygląd).
 - Te same słowa (`content/chance-words.mjs`) dają okno „Możliwy drop” i strona World Bossów; ich API nie zwraca procentów (decyzja właściciela). Panel Twórcy nadal pokazuje liczby.
+
+## Etap 2: bonusy i ulepszenia (T-006)
+
+- Dział „Bonusy”: nazwy i opisy domyślne są w `knowledge-bonuses.mjs`, kreator zapisuje tylko różnice (`bonuses`, `order`). Zakresy i miejsca liczy `knowledge-bonus-index.mjs` z treści i z pul z kodu. **Nowe źródło bonusów dopisuje się tam**, a nowy klucz bonusu dostaje opis (pilnuje tego `test/knowledge.test.mjs` i `test/knowledge-db.integration.mjs`).
+- Ulepszenia na stronie przedmiotu to wycena kowala (`quoteUpgrade`) bez premii postaci. Szansa jest liczbą, jak u kowala: zakaz procentów dotyczy dropu, nie ulepszania.
+- Świadomie pominięte: podnoszenie jakości oraz bonusy, które nie siedzą na przedmiotach (medale, Rozwój Duchowy, pula form).

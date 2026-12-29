@@ -14,6 +14,11 @@ import {kiKinds} from '../inventory/ki-energy.mjs';
 import {orbAttributes} from '../inventory/ki-orb.mjs';
 import {markBagId,markRemnantsId,markCleanerId,markSiphonId,markItemId} from '../client/marks.mjs';
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers,chanceWord} from './knowledge-rules.mjs';
+import {buildBonuses} from './knowledge-bonus-index.mjs';
+import {upgradesOf} from './knowledge-upgrades.mjs';
+
+export const slotLabels={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',opaska:'Opaska',buty:'Buty',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',pierscien:'Pierścień','materiał':'Materiały',particle:'Cząsteczki',
+ energia:'Kula Energii KI','energia-ki':'Energia KI',chi:'Chi',symbol:'Symbol',stroj:'Strój',esencja:'Esencja',scouter:'Scouter',tytul:'Tytuły',wedka:'Wędka',uzytkowy:'Użytkowe',quest:'Fabularne','pozostałe':'Pozostałe'};
 
 const departments={bron:'bronie',zbroja:'zbroje',rekawice:'zbroje',pas:'zbroje',opaska:'zbroje',buty:'zbroje',kolczyki:'bizuteria',naszyjnik:'bizuteria',pierscien:'bizuteria','materiał':'materialy',particle:'materialy'};
 const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
@@ -278,5 +283,14 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const outEnemies=[...enemies.values()].filter(e=>!hiddenEnemies.has(e.id)).map(e=>({...e,drops:rows(e.drops),layers:e.layers.filter(l=>shown.has(l))}))
   .sort((a,b)=>(a.level??0)-(b.level??0)||a.name.localeCompare(b.name,'pl'));
  const named=kind=>of(kind).filter(d=>typeof d.data.name==='string').map(d=>({id:d.id,name:d.data.name,...(kind==='race'?{creationEnabled:d.data.creationEnabled===true}:{})})).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
- return {aliases:twins,texts:settings.texts,items:new Map(outItems.map(i=>[i.id,i])),enemies:new Map(outEnemies.map(e=>[e.id,e])),layers:outLayers,race:named('race'),technique:named('technique')};
+ const bonuses=buildBonuses({items,listed,rule,settings,nameOf:name,slotLabel:slot=>slotLabels[slot]??slot,
+  planRules:of('plan_rules').find(d=>d.id==='equipment-plans')?.data});
+ const view=id=>{
+  const key=canon(id);
+  // Rzecz ukryta w kreatorze nie zdradza nazwy nawet jako materiał.
+  return hiddenItems.has(key)||!items.has(key)?{name:'Nieznany przedmiot'}:{name:name(key),image:items.get(key).image??null,...(listed.has(key)?{id:key}:{})};
+ };
+ const upgrade=id=>upgradesOf({id,items,view,races:of('race').map(d=>({id:d.id,name:d.data.name??d.id})),
+  rules:rule.get('upgrade_rules'),overrides:of('recipe').find(d=>d.id==='equipment-upgrades')?.data});
+ return {bonuses:bonuses.entries,undescribed:bonuses.undescribed,upgrade,aliases:twins,texts:settings.texts,items:new Map(outItems.map(i=>[i.id,i])),enemies:new Map(outEnemies.map(e=>[e.id,e])),layers:outLayers,race:named('race'),technique:named('technique')};
 }
