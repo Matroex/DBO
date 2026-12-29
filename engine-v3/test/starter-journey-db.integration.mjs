@@ -203,7 +203,9 @@ test('new player earns starter quest rewards and travels to the island through a
     }
    }
    // Stone is a 1% drop: earn it through settlement, never inject a reward.
-   for(let attempt=0;attempt<12;attempt++){
+   // 12–13 zabójstw na polowanie: 12 polowań to ok. 150 rzutów po 1%, czyli zależnie od ziarna ok. 1/5 szans na brak
+   // kamienia (nowy drop na tym mobie przesunął ciąg). 60 polowań daje poniżej 0,1%; pętla kończy się na pierwszym kamieniu.
+   for(let attempt=0;attempt<60;attempt++){
     if((await inventory()).items.some(i=>i.definition_id==='quest-turtle-stone'))break;
     await hunt('forest:mob:0');
    }

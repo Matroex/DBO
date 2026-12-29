@@ -41,7 +41,7 @@ test('jewelry survives settlement, claim, scaling, use and endless upgrading',as
  const battle=await service.start(accountId,id,'forest:mob:0');
  const end=await service.stop(accountId,id,battle.id);
  const pending=publicWorldStatus(end).pendingLoot.filter(x=>x.definitionId.startsWith('pvp-'));
- assert.equal(pending.length,1);assert.equal(pending[0].definitionId,'pvp-saiyan-1-rekawice');assert.equal(pending[0].qualityId,'legendary');assert.equal(pending[0].upgradeLevel,4);
+ assert.deepEqual(pending.map(x=>x.definitionId),['pvp-saiyan-1-rekawice','pvp-majin-1-zbroja']);assert.equal(pending[0].qualityId,'legendary');assert.equal(pending[0].upgradeLevel,4);
  await service.claim(accountId,id,battle.id);
  const loot=(await query("SELECT * FROM inventory_items WHERE character_id=$1 AND definition_id LIKE 'pvp-%'")).rows;
  assert.ok(loot.length>=1&&loot.every(i=>i.upgrade_level===4&&i.quality_id==='legendary'));
