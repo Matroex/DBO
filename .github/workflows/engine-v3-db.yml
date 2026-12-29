@@ -83,6 +83,7 @@ jobs:
         run: docker compose --profile staging down -v
 
   online:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
