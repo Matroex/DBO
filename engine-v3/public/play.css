@@ -50,5 +50,4 @@
 .dbi-rb-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#d96a0a,#ffc23d);transition:width 1.1s ease-out}
 .dbi-rb-row-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:5px;font-size:13px;color:#aebdc8}
 .dbi-nav-pressure{font-size:11px!important;color:#ff8d7a!important;white-space:normal!important}
-.dbi-nav-pressure[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){.dbi-rb-full,.dbi-rb-bar span{transition:none}}
