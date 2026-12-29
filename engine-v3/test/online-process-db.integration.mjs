@@ -75,6 +75,8 @@ async function checkTournamentLateResponses(page){
  // Udane pobranie zdejmuje błąd po nieudanym.
  await category.selectOption('1-20');
  await bracket.getByText('Mistrz 1-20',{exact:true}).waitFor();
+ // Zapamiętana drabinka pokazuje się od razu, więc na zdjęcie błędu trzeba poczekać do odpowiedzi.
+ await failed.waitFor({state:'hidden'});
  assert.equal(await status.textContent(),'','Stale error stays after a successful fetch');
  // Otwarcie historii porzuca log, na który gracz jeszcze czeka.
  await startWatching();
