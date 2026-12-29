@@ -121,3 +121,17 @@ test('database dumps are ignored by git',()=>{
   assert.equal(spawnSync('git',['check-ignore','-q','--no-index',path],{cwd:fileURLToPath(new URL('../',import.meta.url))}).status,0,path+' is not ignored');
  }
 });
+
+// GitHub's default limit is six hours, and a hung checkout held a run for 64 minutes (harness, 2026-12-29).
+test('every CI job gives up after at most 20 minutes',()=>{
+ const folder=new URL('../../.github/workflows/',import.meta.url);
+ for(const file of readdirSync(folder)){
+  const jobs=readFileSync(new URL(file,folder),'utf8').replaceAll('\r','').split(/^jobs:\n/m)[1];
+  const bodies=jobs.split(/^ {2}[\w-]+:\n/m).slice(1);
+  assert.ok(bodies.length,file+': no jobs found');
+  for(const body of bodies){
+   const limit=Number(body.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1]);
+   assert.ok(limit>0&&limit<=20,file+': give every job timeout-minutes of at most 20');
+  }
+ }
+});
