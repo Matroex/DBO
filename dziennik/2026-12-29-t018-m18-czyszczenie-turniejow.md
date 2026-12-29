@@ -2,6 +2,7 @@
 
 Harness: engine-v3/test/tournament-retention-db.integration.mjs, engine-v3/test/online-process-db.integration.mjs
 Nauka: właściciel postanowił (2026-12-29) kasować po 7 dniach logi walk i zapisy uczestników; skasowanych danych nie da się odzyskać. Zwycięzca i drabinka zostają. Nic więcej nie kasujemy.
+Nauka: w teście przeglądarki czekaj na skutek odpowiedzi, nie na treść, którą strona może mieć zapamiętaną.
 
 - Zrobione: `src/db/tournament-retention.mjs` (partia do 100 turniejów, jedna instrukcja SQL), wywołanie w workerze turniejów po rozliczeniu, migracja 231 (`tournaments.pruned_at` i indeks częściowy), w historii brak przycisku „Zobacz walkę” i krótka informacja.
 - Granica: `day` wcześniejszy niż dzisiejsza data w Polsce minus 7 dni. Turniej z 22.12 znika 30.12, nie 29.12.
