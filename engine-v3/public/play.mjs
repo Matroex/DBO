@@ -1168,7 +1168,7 @@ function renderTournamentBracket(){
  $('tournamentCategory').parentElement.hidden=Boolean(past);
  if(past){
   const back=document.createElement('button'),title=document.createElement('p');
-  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
+  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentWatchRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
   title.textContent='Turniej z '+past.day+' · '+past.category+' LVL';host.append(back,title);
  }
  if(!source){if(listed?.finished)host.append('Wczytywanie drabinki…');return;}
@@ -1221,10 +1221,15 @@ async function loadTournamentBracket(){
  try{
   const data=await api.tournamentBracket(character,category);if(!current())return;
   tournamentDetail=data;renderTournamentBracket();
- }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
+ }catch(e){
+  if(!current())return;
+  if(!tournamentPast&&tournamentDetail?.id!==listed.id)$('tournamentBracket').replaceChildren();
+  $('tournamentStatus').textContent='Błąd: '+e.message;
+ }
 }
 async function openPastTournament(tournamentId){
  const character=id(),request=++tournamentPastRequest;
+ tournamentWatchRequest++;
  const current=()=>request===tournamentPastRequest&&id()===character&&currentPage==='tournament';
  try{
   const data=await api.tournamentResult(character,tournamentId);if(!current())return;
@@ -1280,7 +1285,7 @@ async function submitTournament(category,expectedRevisionId){
  await refreshTournament();if(!enrolled)$('tournamentStatus').textContent=$('gameStatus').textContent;
 }
 $('tournamentReload').onclick=()=>{if(!busy)void refreshTournament();};
-$('tournamentCategory').onchange=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
+$('tournamentCategory').onchange=()=>{tournamentPastRequest++;tournamentWatchRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
 setInterval(()=>{if(currentPage==='tournament'&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000)void refreshTournament();},30000);
 let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
 const arenaPending=new Map(),arenaRefreshPending=new Map();

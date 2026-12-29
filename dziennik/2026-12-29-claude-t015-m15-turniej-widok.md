@@ -1,6 +1,6 @@
 # [M15] Widok turnieju nie wysyła logów wszystkich walk
 
-Harness: engine-v3/test/tournament-db.integration.mjs
+Harness: engine-v3/test/tournament-db.integration.mjs, engine-v3/test/online-process-db.integration.mjs
 
 `GET /tournament` zwraca dla kategorii tylko `finished` i `winner`. Drabinka wybranej kategorii idzie przez `?category=`, bez logów (wycina je PostgreSQL), a log jednej walki przez `?tournament=&round=&match=` po kliknięciu „Zobacz walkę”. Drabinka z historii (`/tournament/results/:id`) bez zmian. Bez migracji i bez zmian zasad.
 
@@ -20,3 +20,5 @@ Sprawdzone: `npm test`, `test:db` dla `tournament-db` (pada na starym kodzie), p
 Zostało: historia turniejów [M16] i częstotliwość odpytywania [M17] bez zmian.
 
 Nauka: Widok listy nie niesie logów walk; pilnuje tego test `tournament-db`.
+
+Po QA: zmiana kategorii, powrót i otwarcie historii porzucają czekające „Zobacz walkę”; po błędzie pobrania drabinki znika „Wczytywanie drabinki…”. Obie pilnuje `checkTournamentLateResponses` w `test/online-process-db.integration.mjs` (Chromium, odpowiedzi turnieju udawane); pada na poprzednim `play.mjs`.

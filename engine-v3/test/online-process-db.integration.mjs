@@ -23,6 +23,38 @@ async function confirmTwice(locator){
  // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
  await element.click({timeout:2000}).catch(()=>locator.click());
 }
+// Rozstrzygnięty turniej udajemy na poziomie odpowiedzi HTTP: liczy się to, co strona robi ze spóźnioną i nieudaną odpowiedzią.
+async function checkTournamentLateResponses(page){
+ const a={id:'00000000-0000-4000-8000-000000000001',name:'Pierwszy',level:1},b={id:'00000000-0000-4000-8000-000000000002',name:'Drugi',level:1};
+ const vitals={player:{hp:100,ki:100},enemy:{hp:0,ki:100}};
+ const match={a,b,winnerId:a.id,draw:false,start:{player:{hp:100,ki:100},enemy:{hp:100,ki:100}},log:[{round:1,side:'player',events:[{kind:'hit',damage:100}],vitals}]};
+ let release;const held=new Promise(resolve=>{release=resolve;});
+ await page.route(/\/tournament(\?|$)/,async route=>{
+  const query=new URL(route.request().url()).searchParams;
+  if(query.has('tournament')){await held;return route.fulfill({json:{match}});}
+  if(query.get('category')==='21-50')return route.fulfill({status:500,json:{error:'internal_error'}});
+  if(query.has('category'))return route.fulfill({json:{category:'1-20',id:'first',day:'2000-01-01',result:{start:[a,b],winner:a,rounds:[[{a,b,winnerId:a.id,draw:false}]]},avatars:{},reward:null}});
+  const response=await route.fetch(),data=await response.json();
+  for(const [category,id] of [['1-20','first'],['21-50','second']])Object.assign(data.categories.find(c=>c.category===category),{id,finished:true,winner:a});
+  return route.fulfill({response,json:data});
+ });
+ const category=page.locator('#tournamentCategory'),bracket=page.locator('#tournamentBracket');
+ await category.selectOption('1-20');
+ await page.locator('#tournamentReload').click();
+ await bracket.getByText('1/16 finału',{exact:true}).click();
+ const requested=page.waitForRequest(request=>request.url().includes('tournament=first'));
+ await bracket.getByRole('button',{name:'Zobacz walkę',exact:true}).click();
+ await requested;
+ await category.selectOption('21-50');
+ await page.locator('#tournamentStatus').getByText('Błąd: internal_error',{exact:true}).waitFor();
+ assert.equal(await bracket.textContent(),'','Loading placeholder stays next to the error');
+ const answered=page.waitForResponse(response=>response.url().includes('tournament=first'));
+ release();await (await answered).finished();await sleep(300);
+ assert.equal(await page.locator('#storyBattleDialog').isVisible(),false,'Late match log opened after category change');
+ await page.unroute(/\/tournament(\?|$)/);
+ await page.locator('#tournamentReload').click();
+ await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
+}
 async function checkBrowser(base,snapshot,pool,playerId){
  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'starter-red-staff','common',1,53)",[playerId]);
  const {chromium}=await import('playwright');
@@ -292,6 +324,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
   assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),12); // kategorie z migracji 141
+  await checkTournamentLateResponses(page);
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Walka',exact:true}).click();
