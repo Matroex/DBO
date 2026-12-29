@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bareMerge,refusals,behindBy,merge} from './merge-gate.mjs';
+import {bareMerge,refusals,behindBy,merge,review} from './merge-gate.mjs';
 
 const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
 const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
@@ -65,4 +65,30 @@ test('the gate merges only when it is the one on Enginev3 and the head is up to 
  // #121 was merged by a gate from a checkout that did not yet have the up-to-date condition.
  assert.deepEqual(run({latest:'gate with one more condition\n'}),{code:1,merged:[]});
  assert.deepEqual(run({behind:2}),{code:1,merged:[]});
+});
+
+test('a review starts only on an up-to-date head with finished green CI, and merges nothing',t=>{
+ t.mock.method(console,'log',()=>{});
+ t.mock.method(console,'error',()=>{});
+ const run=({latest='gate',behind=0,...changes}={})=>{
+  const gh=(...args)=>{
+   if(args[0]==='api')return args.at(-1).includes('/contents/')?latest:JSON.stringify({behind_by:behind});
+   assert.equal(args[1],'view');
+   return JSON.stringify(pr(changes));
+  };
+  return review('5',gh,'gate');
+ };
+ // No score yet: that is what the review is for.
+ assert.equal(run({comments:[]}),0);
+ const green=pr().statusCheckRollup;
+ // #127 and #129 were scored on a head that the next merge made stale, then reviewed again from scratch.
+ for(const changes of [
+  {behind:1},
+  {latest:'a newer gate'},
+  {statusCheckRollup:[...green.slice(0,2),{name:'schema',status:'IN_PROGRESS',conclusion:''}]},
+  {statusCheckRollup:green.slice(0,2)},
+  {mergeStateStatus:'DIRTY'},
+  {isDraft:true},
+  {baseRefName:'main'}
+ ])assert.equal(run(changes),1,JSON.stringify(changes));
 });
