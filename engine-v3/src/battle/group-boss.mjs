@@ -14,6 +14,7 @@ import {validateGroupBosses} from '../content/world-boss-rules.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
 import {dropCardRules,rollCardDrop} from '../content/card-rules.mjs';
+import {chanceWords} from '../content/chance-words.mjs';
 import {loadEffects,effectsAt} from '../character/dragon-shop.mjs';
 import {heroWorldAttack,enemyWorldAttack,enemyWorldTurn} from '../../dist/domain/world-attacks.js';
 import {autoBeans} from '../../dist/domain/world-effects.js';
@@ -196,6 +197,7 @@ export async function groupBossBoard(pool,catalog,characterId,{now=Date.now()}={
  const ids=[...new Set([...rules.bosses.flatMap(b=>b.loot),...[...states.values()].flatMap(s=>s.spec?.loot??[]),...rewards.flatMap(r=>r.items)].map(r=>r.itemId))];
  const items=new Map((await pool.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[revisionId,ids])).rows.map(r=>[r.definition_id,r.data]));
  const item=id=>({name:items.get(id)?.name??id,image:items.get(id)?.image??null});
+ const word=await chanceWords(pool,revisionId);
  return {bosses:rules.bosses.map(boss=>{
   const s=states.get(boss.id),alive=!!s?.map_id&&Number(s.leaves_at)>now;
   // Stojący boss ma to, z czym się pojawił; po zmianie w kreatorze nowe wartości dostanie przy następnym pojawieniu.
@@ -205,7 +207,7 @@ export async function groupBossBoard(pool,catalog,characterId,{now=Date.now()}={
    mapId:alive?s.map_id:null,mapName:alive?names.get(s.map_id)??s.map_id:null,
    hp:alive?s.hp:null,maxHp:alive?s.max_hp:null,leavesMs:alive?Number(s.leaves_at)-now:0,respawnMs:Math.max(0,respawnAt-now),
    damagePct:alive?100*(damage.get(boss.id)??0)/s.max_hp:0,
-   pool:spec.pool,loot:loot.map(r=>({...item(r.itemId),quantity:r.quantity,chancePct:100*r.weight/total}))};
+   pool:spec.pool,loot:loot.map(r=>({...item(r.itemId),quantity:r.quantity,word:word(100*loot.reduce((n,x)=>n+(x.itemId===r.itemId?x.weight:0),0)/total,r.itemId,'groupboss:'+boss.id)}))};
  }),rewards:rewards.map(r=>({bossId:r.boss_id,cycle:Number(r.cycle),name:r.boss_name,damagePct:r.damage_pct,items:r.items.map(i=>({...item(i.itemId),quantity:i.quantity}))}))};
 }
 

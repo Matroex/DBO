@@ -251,6 +251,10 @@ const worldEditorAssets=new Map([
  ['/storage-form.mjs',['../public/storage-form.mjs','text/javascript; charset=utf-8']],
  ['/mark-form.mjs',['../public/mark-form.mjs','text/javascript; charset=utf-8']],
  ['/chest-form.mjs',['../public/chest-form.mjs','text/javascript; charset=utf-8']],
+ ['/knowledge-panel.mjs',['../public/knowledge-panel.mjs','text/javascript; charset=utf-8']],
+ ['/knowledge-form.mjs',['../public/knowledge-form.mjs','text/javascript; charset=utf-8']],
+ ['/knowledge-rules.mjs',['../src/content/knowledge-rules.mjs','text/javascript; charset=utf-8']],
+ ['/knowledge.css',['../public/knowledge.css','text/css; charset=utf-8']],
  ['/shop-rules.mjs',['../src/content/shop-rules.mjs','text/javascript; charset=utf-8']],
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
@@ -292,13 +296,13 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const pvpMap=service?pvpMapHandler(service,pool):null;
  const guildArt=service?guildArtHandler(service,pool):null;
  const gmCharacterTools=service?gmCharacterToolsHandler(service,pool):null;
- const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await worldAdapters?.loadMaps?.()??[]}):null;
+ const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await /** @type {any} */(worldAdapters)?.loadMaps?.()??[]}):null;
  const market=service?marketHandler(service,pool):null;
  const cards=service?cardsHandler(service,pool):null;
  const cardPlay=service?cardPlayHandler(service,pool):null;
  const arena=service?arenaHandler(service,pool):null;
  const tournament=service?tournamentHandler(service,pool):null;
- const knowledge=service?knowledgeHandler(service,pool):null;
+ const knowledge=service?knowledgeHandler(service,pool,{loadMaps:async()=>await /** @type {any} */(worldAdapters)?.loadMaps?.()??[]}):null;
  const skills=service?skillsHandler(service,pool):null;
  const plans=service?planHandler(service,pool):null;
  // Laboratory assets remain isolated; runtime gameplay requires trusted server adapters.

@@ -208,3 +208,15 @@ Darmowa talia w kolorze rasy, raz na postać. Jej kart nie można sprzedać ani 
 
 **Pakiet Zeni**:
 Liczba Zeni sprzedawana za cenę w złotych przez Stripe. Co innego niż Pakiet Startowy, który kupuje się za Zeni.
+
+## Baza wiedzy
+
+**Słowo szansy**:
+Jedyne, co gracz wie o częstości zdobycia: „często”, „rzadko”, „bardzo rzadko” albo „mega rzadko”. Progi i nazwy ustawia się w kreatorze.
+_Unikać_: procent, szansa dropu w interfejsie lub API bazy
+
+**Łup wspólny**:
+Warstwy dropu wspólne dla wielu potworów, z własnym działem; przy potworze jest tylko odnośnik.
+
+**Droga przez pojemniki**:
+Źródło przedmiotu, który leży w czymś innym, np. Łowienie → Małż → Perła.

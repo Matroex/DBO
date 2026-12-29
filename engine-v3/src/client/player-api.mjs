@@ -91,7 +91,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   characterSlots:()=>request('/characters/slots'),
   buyCharacterSlot:(payerId,expectedLimit)=>post('/characters/slots',{payerId,expectedLimit}),
   races:()=>request('/characters/races'),
-  knowledge:(kind,q='',page=1)=>request('/knowledge?'+new URLSearchParams({kind,q,page:String(page)})),
+  knowledge:params=>request('/knowledge?'+new URLSearchParams(params)),
   create:(name,raceId,childCode='')=>post('/characters',{name,raceId,childCode}),
   profile:id=>request(character(id)),
   setAvatar:(id,base64)=>request(character(id,'/avatar'),{method:'PUT',body:{base64}}),
