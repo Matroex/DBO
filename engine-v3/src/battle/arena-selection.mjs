@@ -1,4 +1,5 @@
 import {loadCompetitiveRules,arenaFameCost} from '../content/competitive-rules.mjs';
+import {arenaRanks} from './arena-ranking.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function arenaSelection(pool,accountId,id,{refresh=false,operationId}={}){
  if(typeof id!=='string'||!uuid.test(id)||typeof refresh!=='boolean'||(operationId!==undefined&&(!refresh||typeof operationId!=='string'||!uuid.test(operationId))))throw Error('invalid_request');
@@ -26,8 +27,10 @@ export async function arenaSelection(pool,accountId,id,{refresh=false,operationI
    if(refresh&&operationId)await c.query('INSERT INTO arena_refresh_receipts(character_id,operation_id,day) VALUES($1,$2,$3)',[id,operationId,clock.day]);
    selection={refreshes,opponents};
   }
-  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,COALESCE(m.value,500) AS fame,row_number() OVER(ORDER BY COALESCE(m.value,500) DESC,c.level DESC,lower(c.name),c.id) AS rank FROM characters c LEFT JOIN character_dashboard_metrics m ON m.character_id=c.id AND m.metric='fame' WHERE c.deleted_at IS NULL) SELECT r.id,r.name,r.level,r.fame::text,r.rank::text,COALESCE(GREATEST(0,ceil(extract(epoch FROM (GREATEST(last.started_at,to_timestamp((imported.cooldowns->>linkage.legacy_id)::bigint/1000.0))+($3::int * interval '1 minute')-clock_timestamp())))),0)::int AS cooldown_seconds FROM ranked r LEFT JOIN LATERAL (SELECT max(started_at) AS started_at FROM arena_matches WHERE character_id=$1 AND opponent_id=r.id) last ON true LEFT JOIN legacy_test_imports linkage ON linkage.character_id=r.id LEFT JOIN legacy_arena_state imported ON imported.character_id=$1 WHERE r.id=$1 OR r.id=ANY($2::uuid[])`,[id,selection.opponents,rules.cooldownMinutes]);
+  const {rows}=await c.query(`SELECT c.id,c.name,c.level,COALESCE(m.value,500)::text AS fame,COALESCE(GREATEST(0,ceil(extract(epoch FROM (GREATEST(last.started_at,to_timestamp((imported.cooldowns->>linkage.legacy_id)::bigint/1000.0))+($3::int * interval '1 minute')-clock_timestamp())))),0)::int AS cooldown_seconds FROM characters c LEFT JOIN character_dashboard_metrics m ON m.character_id=c.id AND m.metric='fame' LEFT JOIN LATERAL (SELECT max(started_at) AS started_at FROM arena_matches WHERE character_id=$1 AND opponent_id=c.id) last ON true LEFT JOIN legacy_test_imports linkage ON linkage.character_id=c.id LEFT JOIN legacy_arena_state imported ON imported.character_id=$1 WHERE c.deleted_at IS NULL AND c.id=ANY($2::uuid[]||$1::uuid)`,[id,selection.opponents,rules.cooldownMinutes]);
   const {rows:[count]}=await c.query("SELECT count(*)::int AS used FROM arena_matches WHERE character_id=$1 AND (started_at AT TIME ZONE 'Europe/Warsaw')::date=$2",[id,clock.day]);
+  const ranks=await arenaRanks(pool,c,rows);
+  for(const r of rows)r.rank=ranks.get(r.id);
   const self=rows.find(r=>r.id===id.toLowerCase());
   const opponents=selection.opponents.map(x=>rows.find(r=>r.id===x)).filter(Boolean).map(r=>{return {...r,cost:arenaFameCost(BigInt(self.fame),BigInt(r.fame),rules).toString()};});
   await c.query('COMMIT');return {self,opponents,day:clock.day,refreshes:selection.refreshes,refreshLimit:rules.refreshLimit,fights:count.used+(legacy?.fights??0),fightLimit:rules.fightLimit};
