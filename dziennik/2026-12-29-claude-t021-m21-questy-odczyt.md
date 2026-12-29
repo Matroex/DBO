@@ -28,3 +28,11 @@ Otwarcie przedłużonego questa nie jest przypięte do publikacji, tylko do waru
 ## Zostało
 
 Gdy żadna mapa nie ma zatwierdzonej geometrii (świeża baza), kul nie da się ułożyć i `pickups` za każdym razem idzie pod blokadę, jak przed zmianą.
+
+## Po recenzji (7/10)
+
+- Katalog misji wyprzedzał rozliczenie ducha, bo nie czeka już na blokadę postaci. To samo dotyczyło treningu z kolejką (`GET /training`). `api.load()` czyta teraz świat po obu rozliczeniach; używa go `refresh()` i odpytywanie po walce.
+- Lekcja: zdjęcie blokady z odczytu zdejmuje też ukrytą kolejność między równoległymi żądaniami klienta. Pilnuje tego test „a screen load shows the rewards that pending settlements have just made ready” w `quest-reads-db`.
+- Dodane testy na `READ ONLY` i na blokadę w `locked()` (oba padają po usunięciu zabezpieczenia).
+- Koszt: odświeżenie ekranu jest dłuższe o mniej więcej jeden obieg do serwera (mediana: 0 ms sieci 70 → 70 ms, 40 ms 156 → 190 ms, 100 ms 270 → 368 ms).
+- Przeglądarka: po zakończonej nauce ducha stary klient pokazywał „0/1”, nowy „1/1” i „Wróć do Genialnego Żółwia”. Trening z kolejką sprawdzony tylko testem.
