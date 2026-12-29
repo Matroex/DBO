@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bareMerge,refusals,behindBy,merge,review} from './merge-gate.mjs';
+import {bareMerge,refusals,behindBy,merge,review,parseArguments} from './merge-gate.mjs';
 
 const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
 const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
@@ -50,12 +50,12 @@ test('the hook refuses a bare merge, not text that mentions it',()=>{
 test('the gate merges only when it is the one on Enginev3 and the head is up to date',t=>{
  t.mock.method(console,'log',()=>{});
  t.mock.method(console,'error',()=>{});
- const run=({latest='gate\r\n',behind=0}={})=>{
+ const run=({latest='gate\r\n',behind=0,...changes}={})=>{
   const merged=[];
   const gh=(...args)=>{
    const path=args.at(-1);
    if(args[0]==='api')return path.includes('/contents/')?latest:JSON.stringify({behind_by:behind});
-   if(args[1]==='view')return JSON.stringify(pr());
+   if(args[1]==='view')return JSON.stringify(pr(changes));
    merged.push(args);
    return '';
   };
@@ -65,6 +65,15 @@ test('the gate merges only when it is the one on Enginev3 and the head is up to 
  // #121 was merged by a gate from a checkout that did not yet have the up-to-date condition.
  assert.deepEqual(run({latest:'gate with one more condition\n'}),{code:1,merged:[]});
  assert.deepEqual(run({behind:2}),{code:1,merged:[]});
+ // merge() must ask for the score too, not only what a review needs.
+ for(const comments of [[],[note('Niezależna ocena: 7/10 `1b1bcacf`')]])assert.deepEqual(run({comments}),{code:1,merged:[]});
+});
+
+test('only an exact command line reaches the merge or the review check',()=>{
+ assert.deepEqual(parseArguments(['5']),{run:merge,number:'5'});
+ assert.deepEqual(parseArguments(['--review','5']),{run:review,number:'5'});
+ for(const args of [[],['5','--review'],['5','6'],['--review'],['--review','5','6'],['--dry-run','5'],['x']])
+  assert.equal(parseArguments(args),undefined,args.join(' '));
 });
 
 test('a review starts only on an up-to-date head with finished green CI, and merges nothing',t=>{
