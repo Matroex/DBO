@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bareMerge,refusals} from './merge-gate.mjs';
+import {bareMerge,refusals,behindBy} from './merge-gate.mjs';
 
 const head='1b1bcacfa1a2c62ec5618e351f37e6002ff3a4b8';
 const note=(body,createdAt='2026-01-01T00:00:00Z',authorAssociation='OWNER')=>({body,createdAt,authorAssociation});
@@ -31,6 +31,15 @@ test('each unmet condition refuses the merge',()=>{
   [{comments:[note('Niezależna ocena: 9/10 `3aefbc00`')]},/nowe review/],
   [{comments:[note('Niezależna ocena: 9/10 `1b1bcacf`'),note('Niezależna ocena: 6/10 `1b1bcacf`','2026-01-02T00:00:00Z')]},/6\/10/]
  ])assert.match(refusals(pr(changes)).join('\n'),expected);
+});
+
+test('the gate counts what the head lacks, not what it adds',()=>{
+ // GitHub compares base...head: behind_by is what the head lacks, ahead_by what it adds.
+ const gh=(command,path)=>{
+  assert.equal(command,'api');
+  return JSON.stringify(path.endsWith('/compare/Enginev3...abc')?{behind_by:2,ahead_by:5}:{behind_by:5,ahead_by:2});
+ };
+ assert.equal(behindBy(gh,'abc'),2);
 });
 
 test('the hook refuses a bare merge, not text that mentions it',()=>{

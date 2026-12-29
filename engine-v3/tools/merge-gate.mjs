@@ -41,6 +41,9 @@ export function refusals(pr){
  return problems;
 }
 
+// How many commits of Enginev3 the head lacks.
+export const behindBy=(gh,head)=>JSON.parse(gh('api','repos/{owner}/{repo}/compare/Enginev3...'+head)).behind_by;
+
 async function main(argument){
  if(argument==='--hook'){
   let input='';
@@ -54,7 +57,7 @@ async function main(argument){
  const pr=JSON.parse(gh('pr','view',argument,'--json',
   'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
  // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
- pr.behindBy=JSON.parse(gh('api','repos/{owner}/{repo}/compare/Enginev3...'+pr.headRefOid)).behind_by;
+ pr.behindBy=behindBy(gh,pr.headRefOid);
  const problems=refusals(pr);
  if(problems.length){console.error('Nie scalam PR '+argument+':\n'+problems.join('\n'));return 1;}
  gh('pr','merge',argument,'--merge','--match-head-commit',pr.headRefOid);
