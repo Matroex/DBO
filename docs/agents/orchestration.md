@@ -23,7 +23,7 @@ Wszyscy pracują według [AGENTS.md](../../AGENTS.md) i pstack (skill `dbo-pstac
 - Czerwone CI na `Enginev3` (`gh run list --branch Enginev3`) wstrzymuje nowe przydziały, aż naprawa albo cofnięcie da zielony przebieg. Samą naprawę można przydzielić.
 - Komputer jest wspólny: każde zadanie uruchamia `verify-dbo-engine` z własnym `DBO_VERIFY_PROJECT` i własnymi portami ([skill](../../.claude/skills/verify-dbo-engine/SKILL.md#isolation-read-first)). Nie łączy się z kontenerem gry ani ze wspólną bazą.
 - Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Poprawki wracają do tego samego wątku.
-- Playbook pstack według rodzaju zadania: `bug-fix` (najpierw test albo repro, które pada), `feature`, `perf-issue` (pomiar przed i po), `refactoring`.
+- Playbook pstack według rodzaju zadania: `bug-fix` (najpierw test albo repro, które pada), `feature`, `perf-issue` (pomiar przed i po, na danych, które mierzona odpowiedź naprawdę niesie, np. z zapisanymi graczami), `refactoring`.
 - Worker nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do Orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
 
 Orkiestrator zapisuje dla każdego tasku w komentarzu zadania w Todoist: Task ID (`T-001`, `T-002`… — unikalne, nie wraca do puli), agenta, gałąź i status. W gałęzi, commicie i tytule PR jest numer użytkownika (`[15a]`), a Task ID tylko wtedy, gdy zadanie numeru nie ma.
