@@ -70,12 +70,12 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
 
   const race = raceId(context.race);
   const key = race + ':' + itemId;
-  const recipeBook = race === 'saiyan' || race === 'ziemianin' ? rules.recipes[race] : undefined;
+  const recipeBook: Readonly<Record<string, string>> | undefined = Object.hasOwn(rules.recipes, race) ? rules.recipes[race as keyof typeof rules.recipes] : undefined;
   const defaultTarget = recipeBook && Object.hasOwn(recipeBook, itemId) ? recipeBook[itemId] : undefined;
   const evolution = level === reforgeLevel ? overrides?.evolutions?.[key] : undefined;
   const custom = overrides?.upgradeRecipes?.[key + ':' + (level + 1)];
   const targetId = custom && Object.hasOwn(custom, 'target') ? custom.target : evolution && Object.hasOwn(evolution, 'target') ? evolution.target : defaultTarget;
-  const target = !pvp && level === reforgeLevel && !itemId.startsWith('earth-500-') && targetId ? catalog.get(targetId) : undefined;
+  const target = !pvp && level === reforgeLevel && !/^(earth|nameczanin|majin|demon-mrozu)-500-/.test(itemId) && targetId ? catalog.get(targetId) : undefined;
   const destination = target && target.id !== itemId && target.slot === item.slot &&
     standardUpgradeAllowed(target.slot) &&
     (target.requiredRaces ? target.requiredRaces.some(r=>raceId(r)===race) : !target.requiredRace || raceId(target.requiredRace) === race) ? target.id : null;
@@ -99,7 +99,7 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
     Math.max(endless ? tuning.endlessChanceFloor : 0, baseline * (tier?.chanceFactor ?? 1) + bonus - penalty));
 
   const whiteSet = Object.hasOwn(rules.recipes.saiyan, itemId) && rules.recipes.saiyan[itemId]?.startsWith('sayan-50-') ||
-    defaultTarget?.startsWith('earth-100-');
+    defaultTarget?.includes('-100-');
   const customGold=custom?.gold;
   const gold = typeof customGold==='number'&&Number.isSafeInteger(customGold)&&customGold>=0 ? customGold : evolutionMaterials ? evolutionGold! :
     tier || whiteSet ? tuning.goldPerStep * ((tier?.stepOffset ?? 0) + level + 1) : 0;
