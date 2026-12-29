@@ -1,6 +1,6 @@
 # [M21] Odczyty questów bez blokady postaci
 
-Harness: engine-v3/test/quest-reads-db.integration.mjs, engine-v3/test/dragon-balls-db.integration.mjs
+Harness: engine-v3/test/quest-reads-db.integration.mjs, engine-v3/test/dragon-balls-db.integration.mjs, engine-v3/test/final-forms-db.integration.mjs
 
 Nauka: `list`, `catalog`, `pickups` i `techniques` czytają w transakcji `REPEATABLE READ READ ONLY`, bez `FOR UPDATE`. Odczyt, który musi coś zapisać (otwarcie przedłużonego questa, ułożenie Smoczej Kuli), najpierw to sprawdza i dopiero wtedy idzie pod blokadą postaci. Nowy zapis w którymś z nich potrzebuje takiego samego sprawdzenia, inaczej baza go odrzuci.
 
@@ -19,8 +19,9 @@ Otwarcie przedłużonego questa nie jest przypięte do publikacji, tylko do waru
 
 ## Zrobione i sprawdzone
 
-- `npm test`, testy bazy questów, kul i studia, wyścigi `verify-dbo-races` 16/16 (nie obejmują nagród z questów; te sprawdza `quest-reads-db`, 12 rund).
+- `npm test`, całe `npm run test:db` (169/169), wyścigi `verify-dbo-races` 16/16 (nie obejmują nagród z questów; te sprawdza `quest-reads-db`, 12 rund).
 - Po usunięciu kolejno: `REPEATABLE READ`, sprawdzenia przedłużenia, odczytu bez blokady i układania kul, pada co najmniej jeden test.
+- W `final-forms-db` zmieniona tylko atrapa transakcji w teście: każde `BEGIN` (także z trybem odczytu) zamienia na punkt zapisu. Asercje bez zmian.
 - Przeglądarka: rejestracja, postać, oferta questa na mapie, przyjęcie, dziennik misji, Techniki; po zatwierdzeniu map pierwszy odczyt ułożył 7 kul.
 - Nie sprawdzone w przeglądarce: ponowne otwarcie przedłużonego questa (tylko test bazy).
 
