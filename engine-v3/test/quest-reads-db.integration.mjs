@@ -158,3 +158,37 @@ test('a screen load shows the rewards that pending settlements have just made re
   await sql("INSERT INTO training_queue(character_id,attribute,hours) VALUES($1,'strength',1)",[hero]);
  }),true,'trening z kolejką');
 });
+
+test('a quest mutation waits for the transaction that holds the character row',async t=>{
+ const {pool,sql,revision,publish,player}=await world(t),current=await revision(short);await publish(current);
+ const [account,hero]=await player(current),quests=new QuestService(pool);
+ await sql("DELETE FROM character_quest_progress WHERE character_id=$1 AND quest_id='hunt'",[hero]);
+ const rows=async()=>(await sql("SELECT count(*)::int AS n FROM character_quest_progress WHERE character_id=$1 AND quest_id='hunt'",[hero]))[0].n;
+ const holder=await pool.connect();
+ let started,settled=false;
+ try{
+  // NO KEY UPDATE: klucz obcy nowego wiersza postępu przechodzi, więc zatrzymuje tylko blokada postaci w serwisie.
+  // Przyjęcie misji, a nie odbiór: odbiór nagrody blokuje postać jeszcze w kilku innych miejscach.
+  await holder.query('BEGIN');await holder.query('SELECT id FROM characters WHERE id=$1 FOR NO KEY UPDATE',[hero]);
+  started=quests.start(account,hero,'hunt').finally(()=>{settled=true;});
+  await sleep(700);
+  assert.equal(settled,false);
+  assert.equal(await rows(),0);
+ }finally{await holder.query('ROLLBACK');holder.release();}
+ await started;
+ assert.equal(await rows(),1);
+});
+
+test('a quest read cannot write',async t=>{
+ const {pool,revision,publish,player}=await world(t),current=await revision(short);await publish(current);
+ const ids=await player(current);
+ // Zapis wstrzyknięty w środek odczytu: baza ma go odrzucić, bo odczyt nie trzyma blokady postaci.
+ const reader=new QuestService({connect:async()=>{
+  const c=await pool.connect();
+  return {release:()=>c.release(),query:async(text,params)=>{
+   if(String(text).includes('FROM inventory_items'))await c.query('UPDATE characters SET level=level WHERE id=$1',[ids[1]]);
+   return c.query(text,params);
+  }};
+ }});
+ await assert.rejects(reader.catalog(...ids),{code:'25006'});
+});
