@@ -128,11 +128,6 @@
       "count": 1
     }
   },
-  "src/character/hunter.mjs": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "src/character/mail.mjs": {
     "no-control-regex": {
       "count": 1

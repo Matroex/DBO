@@ -6,6 +6,7 @@ import {grantReward,consumeQuestItem} from '../content/quest-service.mjs';
 import {baseMobId} from '../content/quest-enemy-name.mjs';
 import {recordDailyActivity} from './daily-activities.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
+import {loadMapsById} from '../battle/world-map-names.mjs';
 
 const pick=(list,random)=>list.length?list[Math.floor(random()*list.length)]:null;
 // Potwory/bossy, które naprawdę stoją na mapach odwiedzonych przez postać. Warianty (Silny/Super) to jeden cel.
@@ -39,17 +40,20 @@ export class HunterService extends ShopService{
   return new Map(rows.map(r=>[r.definition_id,r.data]));
  }
  async items(c){return revisionItems(c,await publishedRevisionId(c));}
- async targets(c,characterId,mode){
-  const {rows}=await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1 ORDER BY map_id',[characterId]);
-  const maps=(await Promise.all(rows.map(r=>this.loadMap(c,r.map_id)))).filter(Boolean);
-  const enemies=[...await this.definitions(c,'enemy')].map(([id,data])=>({id,...data}));
-  return hunterTargets(mode,maps,enemies);
+ // [M24] Cele na czas jednego żądania: mapy i wrogów czytamy raz, dopiero gdy ktoś o nie zapyta.
+ targetsFor(c,characterId){
+  let world;const lists={};
+  const read=async()=>{
+   const {rows}=await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1 ORDER BY map_id',[characterId]);
+   const maps=await loadMapsById(c,this.loadMap,rows.map(r=>r.map_id));
+   return {maps,enemies:[...await this.definitions(c,'enemy')].map(([id,data])=>({id,...data}))};
+  };
+  return async mode=>{const {maps,enemies}=await(world??=read());return lists[mode]??=hunterTargets(mode,maps,enemies);};
  }
  // Dzisiejsze wiersze postaci; brakujące (lub nieaktualne, nieprzyjęte) zadania są losowane na nowo.
- async rows(c,characterId,quests,day){
+ async rows(c,characterId,quests,day,targets){
   const {rows}=await c.query('SELECT quest_id,data,progress::text,accepted,claimed FROM character_hunter_quests WHERE character_id=$1 AND day=$2',[characterId,day]);
-  const have=new Map(rows.map(r=>[r.quest_id,r])),items=await this.items(c),cache={};
-  const targets=async mode=>cache[mode]??=await this.targets(c,characterId,mode);
+  const have=new Map(rows.map(r=>[r.quest_id,r])),items=await this.items(c);
   for(const q of quests){
    const row=have.get(q.id);
    if(row?.accepted)continue;
@@ -74,8 +78,8 @@ export class HunterService extends ShopService{
   const count=q.type==='deliver'?q.pool.find(p=>p.itemId===row.data.target).quantity:q.count;
   return {...row.data,count,button:q.button,story:q.story,rewards:q.rewards,...(q.type==='deliver'?{targetName:items.get(row.data.target)?.name??row.data.target}:{})};
  }
- async view(c,characterId,{rules,hunter}){
-  const day=await this.today(c),{have,items}=await this.rows(c,characterId,rules.quests,day);
+ async view(c,characterId,{rules,hunter},targets=this.targetsFor(c,characterId)){
+  const day=await this.today(c),{have,items}=await this.rows(c,characterId,rules.quests,day,targets);
   const bag=new Map((await c.query('SELECT definition_id,sum(quantity)::text AS total FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL AND upgrade_level=0 GROUP BY definition_id',[characterId])).rows.map(r=>[r.definition_id,r.total]));
   const quests=rules.quests.map(q=>{
    const row=have.get(q.id);
@@ -91,10 +95,10 @@ export class HunterService extends ShopService{
   if(day!==await this.today(c))throw Error('hunter_day_conflict');
   const q=shop.rules.quests.find(x=>x.id===questId);
   if(!q)throw Error('hunter_quest_unavailable');
-  const {have,items}=await this.rows(c,characterId,[q],day),row=have.get(q.id);
+  const targets=this.targetsFor(c,characterId),{have,items}=await this.rows(c,characterId,[q],day,targets),row=have.get(q.id);
   if(!row)throw Error('hunter_quest_unavailable');
   await apply(row,this.frozen(q,row,items),day);
-  return this.view(c,characterId,shop);
+  return this.view(c,characterId,shop,targets);
  }
  // Wykrzyknik przy portrecie: czy zostało dziś coś do zrobienia. Tylko odczyt, niczego nie losuje.
  async pending(accountId,characterId){
@@ -111,9 +115,9 @@ export class HunterService extends ShopService{
    // Jeszcze nielosowane: liczą się tylko te, dla których jest dziś jakiś cel.
    const fresh=quests.filter(q=>!claimed.has(q.id));
    if(fresh.some(q=>q.type==='training'||q.type==='pvp'))return true;
-   const items=fresh.some(q=>q.type==='deliver')?await this.items(c):null;
+   const items=fresh.some(q=>q.type==='deliver')?await this.items(c):null,targets=this.targetsFor(c,characterId);
    for(const q of fresh){
-    if(q.type==='deliver'?q.pool.some(p=>items.has(p.itemId)):(await this.targets(c,characterId,q.type==='boss'?'boss':'mob')).length)return true;
+    if(q.type==='deliver'?q.pool.some(p=>items.has(p.itemId)):(await targets(q.type==='boss'?'boss':'mob')).length)return true;
    }
    return false;
   }finally{c.release();}
