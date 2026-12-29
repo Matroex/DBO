@@ -1,4 +1,5 @@
 // Smocze kule: 7 kul wspólnych dla całej gry, walki o nie, życzenia i miniaturowe kule.
+import {loadMapNames} from '../battle/world-map-names.mjs';
 import {randomInt} from 'node:crypto';
 import {travelOrder,legacyTravelRules,validateTravelRules} from '../content/travel-rules.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
@@ -69,9 +70,8 @@ export class DragonBallService{
   const {rows:[state]}=await c.query('SELECT dormant_until>clock_timestamp() AS dormant FROM dragon_ball_state');
   if(state?.dormant)return [];
   const {rows}=await c.query('SELECT b.star,b.map_id,b.holder_id,h.deleted_at IS NOT NULL AS gone FROM dragon_balls b LEFT JOIN characters h ON h.id=b.holder_id ORDER BY b.star');
-  const lost=[];
-  for(const ball of rows)if(ball.gone||!ball.holder_id&&(!ball.map_id||!await this.loadMap(c,ball.map_id)))lost.push(ball.star);
-  return lost;
+  const known=await loadMapNames(c,this.loadMap,rows.filter(b=>!b.gone&&!b.holder_id&&b.map_id).map(b=>b.map_id));
+  return rows.filter(b=>b.gone||!b.holder_id&&(!b.map_id||!known.has(b.map_id))).map(b=>b.star);
  }
 
  async needsPlacing(c){
