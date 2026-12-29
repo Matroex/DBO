@@ -5,8 +5,12 @@ import {characterMedals} from './medals.mjs';
 import {itemTooltipView,loadItemViewRules,itemDefinitionView} from '../inventory/item-view.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 const metrics={exp:'c.experience',level:'c.level',bosses:"COALESCE(b.wins,0)",pvpWins:"COALESCE(b.wins,0)",spirit:"COALESCE(s.level,1)",battlePoints:"COALESCE(bp.value,0)",fame:"COALESCE(fm.value,500)",tournaments:"COALESCE(tw.value,0)",dragonBalls:"COALESCE(db.value,0)",medals:"COALESCE(md.value,0)",achievements:"COALESCE(ac.value,0)"};
-export async function characterRanking(pool,{category='exp',query='',page=1}={}){
+function rankingInput({category='exp',query='',page=1}={}){
  if(!Object.hasOwn(metrics,category)||typeof query!=='string'||query.length>64||!Number.isSafeInteger(page)||page<1||page>1000000)throw Error('invalid_request');
+ return {category,query,page};
+}
+export async function characterRanking(pool,input){
+ const {category,query,page}=rankingInput(input);
  const metric=metrics[category];
  // Doświadczenie to punkty w bieżącym poziomie (po awansie liczą się od nowa), więc najpierw decyduje poziom.
  const order=category==='exp'?'c.level DESC,c.experience DESC':metric+' DESC,c.level DESC';
@@ -58,7 +62,27 @@ export async function publicGuild(pool,id){
  if(!guild)throw Error('not_found');
  return {guild};
 }
+// Każdy odczyt rankingu przechodzi całą tabelę, a odpowiedź nie zależy od pytającego. Dlatego proces trzyma jedną na
+// (kategoria, szukany tekst, strona). Cudze zmiany, także nazwy i usunięcie postaci, widać najpóźniej po rankingTtlMs.
+export const rankingTtlMs=30_000;
+export const rankingCacheLimit=200;
+function cachedRanking(pool){
+ /** @type {Map<string,{startedAt:number,result:ReturnType<typeof characterRanking>}>} */
+ const cache=new Map();
+ return input=>{
+  const {category,query,page}=rankingInput(input),key=JSON.stringify([category,query,page]);
+  const held=cache.get(key);
+  if(held&&performance.now()-held.startedAt<rankingTtlMs)return held.result;
+  const next={startedAt:performance.now(),result:characterRanking(pool,{category,query,page})};
+  // Kolejność w Map to kolejność odczytów: po przekroczeniu limitu wypada najstarszy.
+  cache.delete(key);cache.set(key,next);
+  if(cache.size>rankingCacheLimit)cache.delete(cache.keys().next().value);
+  next.result.catch(()=>{if(cache.get(key)===next)cache.delete(key);});
+  return next.result;
+ };
+}
 export function rankingHandler(auth,pool,{loadMaps}={}){
+ const ranking=cachedRanking(pool);
  return async(req,path)=>{
   const profileMatch=/^\/api\/v1\/community\/profile\/([0-9a-f-]{36})$/i.exec(path);
   const guildMatch=/^\/api\/v1\/community\/guild\/([0-9a-f-]{36})$/i.exec(path);
@@ -75,6 +99,6 @@ export function rankingHandler(auth,pool,{loadMaps}={}){
    input=JSON.parse(Buffer.concat(chunks).toString('utf8'));
    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['category','query','page'].includes(k)))throw Error();
   }catch{return {status:400,body:{error:'invalid_request'}};}
-  try{return {status:200,body:await characterRanking(pool,input)};}catch(e){if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}
+  try{return {status:200,body:await ranking(input)};}catch(e){if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}
  };
 }
