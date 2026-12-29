@@ -22,7 +22,9 @@ test('chest opens with its own key exactly once, and only the radar raises the h
    const materials=chest.pool.filter(r=>r.weight===100);
    assert.equal(materials.length,100);assert.ok(materials.every(r=>r.itemId.endsWith('-plus')===plus));
    assert.deepEqual(chest.pool.filter(r=>r.qualityId==='mythic').map(r=>r.itemId),dragon?['zaczarowany-czarny-kij']:[]);
-   assert.equal(chest.pool.length,dragon?126:125);
+   // [T-004] Przy każdej z 4 części Saiyan poziomu 200 stoją trzy rasowe.
+   assert.equal(chest.pool.filter(r=>/^pvp-(nameczanin|majin|demon-mrozu)-200-/.test(r.itemId)).length,12);
+   assert.equal(chest.pool.length,dragon?138:137);
   }
 
   const account=await new AuthService(pool).register('chest_'+randomUUID().slice(0,8),'test-password');

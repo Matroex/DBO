@@ -3,8 +3,9 @@ import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {rollPvpDrops} from '../../dist/domain/pvp-sources.js';
 // A battle may still be pinned to a revision predating PvP jewelry.
-async function appendPvpGear(c,row,items,{id,mapId},random,bonuses){
- const rolls=rollPvpDrops(mapId,id,random,bonuses);
+async function appendPvpGear(c,row,items,{id,mapId,level},random,bonuses){
+ if(!Number.isSafeInteger(level)||level<1)return;
+ const rolls=rollPvpDrops(mapId,id,level,random,bonuses);
  if(!rolls.length)return;
  const known=await revisionDefinitions(c,row.revision_id,'item',rolls.map(x=>x.definitionId));
  for(const drop of rolls)if(known.has(drop.definitionId))items.push(drop);

@@ -34,7 +34,7 @@ async function encounterPreview(c,mapId,enemies,player){
   let stats=null;
   try{if(rules)stats=enemyStats(rules,e.mode,e.mode==='mob'&&mapId==='kwatera'&&player?player.level:d.level,e.mode==='mob'?d.combat:d.stats,mapId);}catch{stats=null;}
   const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
-  if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
+  if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,d.level,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
   lootRows.set(e.id,drops);
   // Poziom z bonusem gildii (mapMobLevel w main); statystyki liczone z poziomu bazowego.
   result.set(e.id,{...(e.mode==='mob'&&player&&d.level?{level:mapId==='kwatera'?player.level:d.level+player.mobLevel}:{}),...(stats?{stats:Object.fromEntries(['strength','speed','endurance','intelligence','ki','attack','defense','hp'].map(k=>[k,Math.round(Number(stats[k])||0)]))}:{})});

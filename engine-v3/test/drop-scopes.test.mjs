@@ -9,15 +9,15 @@ const base={equipment:[],spirit:{drop:0},stats:{},guild:{}};
 test('Laguna items now have four distinct locations',()=>{
  const ids=['pvp-1-pierscien','pletwa-latajacej-ryby','kwiat-smoczego-oddechu','kropla-plynnego-metalu-baby'];
  assert.equal(new Set(ids.map(id=>Object.values(sources).find(s=>s.items.includes(id)).mapId)).size,4);
- assert.deepEqual(pvpDrops('laguna','laguna:mob:0'),[]);
+ assert.deepEqual(pvpDrops('laguna','laguna:mob:0',1),[]);
 });
 test('all PvP and recipe drops scale relatively without changing quality, upgrade or quantity unless doubled',()=>{
  const active=radar('wzmocniony-radar');
  const p={equipment:[{dropChancePct:1},{chipDropChancePct:0.5},{dropChancePct:2}],spirit:{drop:3},stats:{wishDropPct:10},guild:{hq:{dropPct:50,miniPct:100}}};
  const bonus=playerLootBonuses(p,active);
  assert.deepEqual(bonus,{gearPct:3,chipPct:0.5,spiritPct:3,relativePct:80,doublePct:0});
- for(const [id,{mapId}] of Object.entries(sources)){
-  const args=[mapId,id],normal=pvpDrops(...args);
+ for(const [id,{mapId,level}] of Object.entries(sources)){
+  const args=[mapId,id,level],normal=pvpDrops(...args);
   for(const [i,d] of pvpDrops(...args,bonus).entries()){
    assert.ok(Math.abs(d.chancePct-normal[i].chancePct*1.865)<1e-10);
    const roll=n=>rollPvpDrops(...args,()=>n,bonus).some(x=>x.definitionId===d.itemId);

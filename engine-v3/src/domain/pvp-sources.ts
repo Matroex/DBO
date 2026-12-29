@@ -2,7 +2,7 @@ import {type LootBonus,effectiveDropChance} from './loot.js';
 import {rollPiece} from './pvp-jewelry.js';
 
 // Explicit sources from the approved world. New encounters get no implicit drops.
-// `level` records what the pieces were matched to; drops follow the mob id, so editing its level in the creator keeps them.
+// `level` must still match the mob, except for the racial pieces: those follow the mob id, so a level edit in the creator keeps them.
 export const sources:Readonly<Record<string,{mapId:string,level:number,items:string[]}>>={
   'island:mob:0': {mapId:'island',level:3,items:["pvp-ziemianin-1-opaska","ruda-z-planety-m2","was-olbrzymiego-suma-plus","nanowlokno-tsufulian","kwas-saibamena-plus","magiczny-kij"]},
   'forest:mob:0': {mapId:'forest',level:5,items:["pvp-saiyan-1-rekawice","roza-z-aury-rose-plus","plytka-skorupy-zolwia","kwiat-smoczego-oddechu-plus","owoc-rajskiego-drzewa-plus","pvp-majin-1-zbroja"]},
@@ -63,19 +63,20 @@ const weaponRates=new Map<string,number>([
 ]);
 
 // Rare loot scales relatively. A 20% bonus turns 0.01% into 0.012%.
-export function pvpDrops(mapId:string,id:string,bonus?:LootBonus){
+const racial=/^pvp-(nameczanin|majin|demon-mrozu)-/;
+export function pvpDrops(mapId:string,id:string,level:number,bonus?:LootBonus){
  const source=Object.hasOwn(sources,id)?sources[id]:undefined;
  if(!source||source.mapId!==mapId)return [];
  const relativePct=bonus?bonus.gearPct+bonus.chipPct+bonus.spiritPct+(bonus.relativePct??0):0;
- return source.items.map(itemId=>{
+ return source.items.filter(itemId=>source.level===level||racial.test(itemId)).map(itemId=>{
   const base=weaponRates.get(itemId)??(itemId.endsWith("-buty")?0.001:/^pvp-[0-9]/.test(itemId)?0.1:itemId.startsWith('pvp-')||itemId.endsWith('-plus')?0.01:0.05);
   return {itemId,quantity:1,chancePct:effectiveDropChance(base,{gearPct:0,chipPct:0,spiritPct:0,doublePct:0,relativePct})};
  });
 }
 
-export function rollPvpDrops(mapId:string,id:string,random:()=>number,bonus?:LootBonus){
+export function rollPvpDrops(mapId:string,id:string,level:number,random:()=>number,bonus?:LootBonus){
  const drops=[];
- for(const {itemId,chancePct} of pvpDrops(mapId,id,bonus)){
+ for(const {itemId,chancePct} of pvpDrops(mapId,id,level,bonus)){
   if(random()>=chancePct/100)continue;
   drops.push(itemId.startsWith('pvp-')||weaponRates.has(itemId)?rollPiece(itemId,random):{definitionId:itemId,qualityId:'common',quantity:1});
  }
