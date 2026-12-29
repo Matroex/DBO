@@ -142,7 +142,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await enter.click();
   await page.locator('#game').waitFor({state:'visible'});
   assert.deepEqual(await page.locator('#nav > button:visible').evaluateAll(buttons=>buttons.map(button=>button.getAttribute('aria-label'))),['Świat','Postać','Aktywności','Wzmocnienia','Społeczność','Gildia','Poczta','Baza wiedzy']);
-  assert.ok(await page.getByRole('button',{name:'Baza wiedzy',exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Baza wiedzy',exact:true}).isEnabled());
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   assert.deepEqual(await page.locator('#dbiNavFlyout button').allTextContents(),['Turniej','Event','Pole bitwy','Trening','Rozwój Duchowy','Szybka podróż','Łowiectwo','World Bossy','Wieża Mocy']);
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Event',exact:true}).click();
