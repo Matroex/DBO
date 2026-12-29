@@ -26,7 +26,7 @@ import {requiredExperience,validateExperienceRules} from '../../dist/domain/prog
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {randomUUID} from 'node:crypto';
-// All mutations serialize on the character row. Unsupported legacy mechanics fail closed.
+// All mutations serialize on the character row; reads take one snapshot and no row lock. Unsupported legacy mechanics fail closed.
 const attrs=['strength','speed','endurance','intelligence','ki'];
 async function definition(c,revisionId,questId){
  const {rows:[r]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='quest' AND definition_id=$2",[revisionId,questId]);
@@ -36,16 +36,24 @@ async function publishedStep(c,questId,index){
  const {rows:[r]}=await c.query("SELECT d.data->'steps'->$2::int AS step FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='quest' AND d.definition_id=$1",[questId,index]);
  return r?.step??null;
 }
-async function locked(pool,accountId,characterId,fn){
+async function transaction(pool,accountId,characterId,fn,{begin='BEGIN',lock=' FOR UPDATE'}={}){
  if(!accountId)throw Error('unauthorized');
  const c=await pool.connect();
  try{
-  await c.query('BEGIN');
-  const {rows:[hero]}=await c.query('SELECT id,level,race_id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
+  await c.query(begin);
+  const {rows:[hero]}=await c.query('SELECT id,level,race_id FROM characters WHERE id=$1 AND account_id=$2'+lock,[characterId,accountId]);
   if(!hero)throw Error('character_missing');
   const result=await fn(c,hero);
   await c.query('COMMIT');return result;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+const locked=(pool,accountId,characterId,fn)=>transaction(pool,accountId,characterId,fn);
+// [M21] Odczyt: jeden spójny obraz bazy, bez blokady postaci, więc nie czeka na rozliczenie walki ani na inne odczyty.
+// Gdy `pending.needed` widzi, że coś trzeba najpierw zapisać, zapis i odczyt idą jak mutacja, pod blokadą.
+async function read(pool,accountId,characterId,fn,pending){
+ const fresh=await transaction(pool,accountId,characterId,async(c,hero)=>pending&&await pending.needed(c,characterId)?null:{value:await fn(c,hero)},{begin:'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',lock:''});
+ if(fresh)return fresh.value;
+ return locked(pool,accountId,characterId,async(c,hero)=>{await pending.write(c,characterId);return fn(c,hero);});
 }
 async function progress(c,characterId,questId){
  return (await c.query('SELECT * FROM character_quest_progress WHERE character_id=$1 AND quest_id=$2 FOR UPDATE',[characterId,questId])).rows[0];
@@ -209,18 +217,26 @@ export async function advanceLootQuests(c,characterId,itemIds){
  }
 }
 // Dopisane etapy (kontynuacja fabuły) otwierają ukończony quest od pierwszego nowego etapu.
+// Warunek wspólny dla sprawdzenia przy odczycie i dla samego otwarcia.
+const extendedQuest=`p.character_id=$1 AND p.completed AND r.status='published'
+   AND pub.revision_id=r.id AND pub.kind='quest' AND pub.definition_id=p.quest_id
+   AND old.revision_id=p.revision_id AND old.kind='quest' AND old.definition_id=p.quest_id
+   AND p.step_index=jsonb_array_length(old.data->'steps') AND jsonb_array_length(pub.data->'steps')>p.step_index`;
 export async function reopenExtendedQuests(c,characterId){
  await c.query(`UPDATE character_quest_progress p SET revision_id=pub.revision_id,completed=false,updated_at=now()
   FROM content_revisions r,content_definitions pub,content_definitions old
-  WHERE p.character_id=$1 AND p.completed AND r.status='published'
-   AND pub.revision_id=r.id AND pub.kind='quest' AND pub.definition_id=p.quest_id
-   AND old.revision_id=p.revision_id AND old.kind='quest' AND old.definition_id=p.quest_id
-   AND p.step_index=jsonb_array_length(old.data->'steps') AND jsonb_array_length(pub.data->'steps')>p.step_index`,[characterId]);
+  WHERE ${extendedQuest}`,[characterId]);
 }
+// [M21] UPDATE tylko wtedy, gdy publikacja (albo ukończenie starej wersji po niej) faktycznie coś otwiera.
+const reopening={
+ needed:async(c,characterId)=>(await c.query(`SELECT 1 FROM character_quest_progress p,content_revisions r,content_definitions pub,content_definitions old
+  WHERE ${extendedQuest} LIMIT 1`,[characterId])).rows.length>0,
+ write:reopenExtendedQuests
+};
 export class QuestService{
  constructor(pool,{loadMap=async()=>null,dragonBalls=null}={}){this.pool=pool;this.loadMap=loadMap;this.dragonBalls=dragonBalls;}
  async techniques(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async c=>{
+  return read(this.pool,accountId,characterId,async c=>{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('content_revision_missing');
    return loadOwnedTechniques(c,characterId,r.id);
@@ -241,12 +257,14 @@ export class QuestService{
   });
  }
  async pickups(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async c=>{
+  // Smocze Kule bez miejsca układa pierwszy odczyt: to zapis, więc wtedy pod blokadą.
+  const balls=this.dragonBalls,placing=balls&&{needed:c=>balls.needsPlacing(c),write:c=>balls.ensure(c)};
+  return read(this.pool,accountId,characterId,async c=>{
    const {rows:[r]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!r)throw Error('content_revision_missing');
    const list=await listMapPickups(c,{characterId,revisionId:r.id});
-   return this.dragonBalls?[...list,...await this.dragonBalls.pickups(c,{characterId,revisionId:r.id})]:list;
-  });
+   return balls?[...list,...await balls.lying(c,{characterId,revisionId:r.id})]:list;
+  },placing);
  }
  async pickup(accountId,characterId,pickupId){
   return locked(this.pool,accountId,characterId,async c=>{
@@ -258,8 +276,7 @@ export class QuestService{
   });
  }
  async catalog(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async (c,hero)=>{
-   await reopenExtendedQuests(c,characterId);
+  return read(this.pool,accountId,characterId,async (c,hero)=>{
    const {rows:[loc]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
    // Quest rozpoczęty na starszej wersji zachowuje jej wymagania i nagrody, ale znacznik stoi tam, gdzie
    // ten sam etap ustawia aktualnie opublikowana wersja (kreator pokazuje właśnie ten punkt).
@@ -326,10 +343,10 @@ export class QuestService{
    // Cel podróży po zatwierdzeniu etapu, z nazwą mapy dla kafelka „Podróż: …”.
    for(const q of catalog)if(q.travel)q.travel.name=(await this.loadMap(c,q.travel.mapId))?.name??null;
    return catalog;
-  });
+  },reopening);
  }
  async list(accountId,characterId){
-  return locked(this.pool,accountId,characterId,async c=>{await reopenExtendedQuests(c,characterId);const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;});
+  return read(this.pool,accountId,characterId,async c=>{const rows=(await c.query(`SELECT p.quest_id,p.revision_id,p.step_index,p.completed,d.data->>'name' AS name,jsonb_array_length(d.data->'steps') AS total_steps,CASE WHEN NOT p.completed THEN d.data->'steps'->p.step_index->>'mapId' END AS map_id,CASE WHEN NOT p.completed THEN jsonb_build_object('requirement',d.data->'steps'->p.step_index->>'requirement','target',d.data->'steps'->p.step_index->>'target','count',d.data->'steps'->p.step_index->'count','point',d.data->'steps'->p.step_index->'point'->>'label') END AS step,COALESCE(k.counter,0)::text AS counter FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id LEFT JOIN character_quest_step_counters k ON k.character_id=p.character_id AND k.quest_id=p.quest_id AND k.step_index=p.step_index WHERE p.character_id=$1 ORDER BY p.started_at,p.quest_id`,[characterId])).rows;for(const r of rows)r.map_name=r.map_id?(await this.loadMap(c,r.map_id))?.name??null:null;return rows;},reopening);
  }
  async start(accountId,characterId,questId){
   return locked(this.pool,accountId,characterId,async c=>{

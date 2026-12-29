@@ -49,6 +49,10 @@ test('seven shared balls: pickup, fights, wishes, miniature balls and dragon coi
   const stand=(who,x,y)=>pool.query("UPDATE character_world_location SET map_id='test-a',position_x=$2,position_y=$3 WHERE character_id=$1",[who.id,x,y]);
   await stand(weak,first.x,first.y);await stand(strong,first.x,first.y);
   assert.ok((await quests.pickups(weak.account,weak.id)).some(p=>p.id==='dragon-ball-1'&&p.image==='assets/items/smocza-kula-1.png'));
+  // [M21] Kulę bez miejsca układa także pierwszy odczyt przedmiotów na mapie: to zapis, więc nie idzie odczytem tylko do czytania.
+  await pool.query('UPDATE dragon_balls SET holder_id=NULL,map_id=NULL,x=NULL,y=NULL WHERE star=7');
+  await quests.pickups(weak.account,weak.id);
+  assert.equal((await balls())[6].map_id,'test-a');
   await stand(weak,first.x+100,first.y);
   await assert.rejects(quests.pickup(weak.account,weak.id,'dragon-ball-1'),/pickup_out_of_range/);
   await stand(weak,first.x,first.y);
