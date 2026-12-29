@@ -8,7 +8,7 @@ Pracę przejął zespół stałych agentów OpenBota z podziałem na role i dzia
 
 ## Decyzja
 
-Role, kolejność i review są w [docs/agents/orchestration.md](../agents/orchestration.md). Z 0005 zostaje: orkiestrator nie implementuje, review robi ktoś, kto nie pisał kodu, w czystym kontekście, a merge idzie przez `merge-gate.mjs`. Nowe: implementacja idzie po jednym zadaniu naraz według pstack, a harness ma cotygodniowy przegląd. Decyzje użytkownika:
+Role, kolejność i review są w [docs/agents/orchestration.md](../agents/orchestration.md). Z 0005 zostaje: orkiestrator nie implementuje, review robi ktoś, kto nie pisał kodu, w czystym kontekście, a merge idzie przez `merge-gate.mjs`. Nowe: implementacja idzie po jednym zadaniu naraz według pstack, a harness ma cotygodniowy przegląd. Limit jednego zadania zmienia [0010](0010-dwa-zadania-naraz.md). Decyzje użytkownika:
 
 - Każdy PR scala niezależny Recenzent, gdy ocenia zmianę na co najmniej 8/10. Próg w `merge-gate.mjs` się nie zmienia.
 - Zmiany harnessu mają bardzo szczegółową recenzję, bo harness to zestaw reguł poprawności agentów.
