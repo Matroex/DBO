@@ -72,7 +72,7 @@ test('[43b] 8 form, wybór SSB w nagrodzie questa i zastąpienie SSJ Blue',async
   };
   await startQuest(second);
   // Usługa dostaje to samo połączenie; jej BEGIN/COMMIT zamieniamy na punkty zapisu.
-  const nested={connect:async()=>({release(){},query:(sql,args)=>c.query(sql==='BEGIN'?'SAVEPOINT q':sql==='COMMIT'?'RELEASE SAVEPOINT q':sql==='ROLLBACK'?'ROLLBACK TO SAVEPOINT q':sql,args)})};
+  const nested={connect:async()=>({release(){},query:(sql,args)=>c.query(sql.startsWith('BEGIN')?'SAVEPOINT q':sql==='COMMIT'?'RELEASE SAVEPOINT q':sql==='ROLLBACK'?'ROLLBACK TO SAVEPOINT q':sql,args)})};
   const service=new QuestService(nested);
   await assert.rejects(service.claim(account.id,second,'ff-quest',0),/quest_choice_required/);
   await assert.rejects(service.claim(account.id,second,'ff-quest',0,null,'ssj'),/quest_choice_required/);

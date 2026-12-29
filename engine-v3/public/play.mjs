@@ -1149,6 +1149,8 @@ rankingButton.onclick=()=>{showPage('ranking','Ranking');if(currentPage==='ranki
 let tournamentRequest=0,tournamentData=null,tournamentLoadedAt=0;
 // Drabinka otwarta z historii i rozwinięte sekcje przeżywają automatyczne odświeżanie.
 let tournamentPast=null,tournamentPastRequest=0;
+// Lista kategorii nie niesie wyników: drabinkę wybranej kategorii i log walki dociągamy osobno.
+let tournamentDetail=null,tournamentDetailRequest=0,tournamentWatchRequest=0;
 const tournamentOpen=new Set();
 function tournamentFold(key,title,className){
  const box=document.createElement('details'),summary=document.createElement('summary');summary.textContent=title;box.className=className;box.append(summary);
@@ -1157,20 +1159,21 @@ function tournamentFold(key,title,className){
  return box;
 }
 function clearTournament(){
- tournamentRequest++;tournamentData=null;tournamentPastRequest++;tournamentPast=null;tournamentOpen.clear();
+ tournamentRequest++;tournamentData=null;tournamentDetailRequest++;tournamentDetail=null;tournamentPastRequest++;tournamentPast=null;tournamentOpen.clear();
  for(const k of ['tournamentStats','tournamentCategories','tournamentBracket','tournamentHistory','tournamentStatus'])$(k).replaceChildren();
 }
 function renderTournamentBracket(){
  const host=$('tournamentBracket');host.replaceChildren();
- const past=tournamentPast,source=past??tournamentData?.categories.find(c=>c.category===$('tournamentCategory').value);
+ const past=tournamentPast,listed=past?null:tournamentData?.categories.find(c=>c.category===$('tournamentCategory').value);
+ const source=past??(listed?.finished?(tournamentDetail?.id===listed.id?tournamentDetail:null):listed);
  $('tournamentCategory').parentElement.hidden=Boolean(past);
  if(past){
   const back=document.createElement('button'),title=document.createElement('p');
-  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();};
+  back.type='button';back.textContent='← Dzisiejsza drabinka';back.onclick=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
   title.textContent='Turniej z '+past.day+' · '+past.category+' LVL';host.append(back,title);
  }
- if(!source)return;
- if(!source.result){host.append(source.entrants.length+' zapisanych uczestników. Drabinka po zakończeniu zapisów.');return;}
+ if(!source){if(listed?.finished)host.append('Wczytywanie drabinki…');return;}
+ if(!past&&!listed.finished){host.append(source.entrants.length+' zapisanych uczestników. Drabinka po zakończeniu zapisów.');return;}
  const {result,avatars,reward}=source,stages=['1/16 finału','1/8 finału','Ćwierćfinał','Półfinał','Finał'];
  const champion=document.createElement('div'),portrait=document.createElement('span'),about=document.createElement('div');
  champion.className='dbi-tournament-champion';portrait.className='story-avatar';
@@ -1188,20 +1191,49 @@ function renderTournamentBracket(){
  const scope=source.id+':';
  result.rounds.forEach((matches,i)=>{
   const stage=tournamentFold(scope+i,stages[i],'dbi-tournament-round');
-  for(const m of matches){
+  for(const [j,m] of matches.entries()){
    const row=document.createElement('div'),text=document.createElement('span'),watch=document.createElement('button');
    row.className='dbi-tournament-match';
    const won=m.winnerId===m.a.id?m.a:m.b;
    text.textContent=m.a.name+' — '+m.b.name+' · wygrywa '+won.name+(m.draw?' (losowanie po remisie)':'');
    watch.type='button';watch.textContent='Zobacz walkę';
-   watch.onclick=()=>openDuelReplay(tournamentBattle(m),{name:m.b.name,avatar:avatars[m.b.id],isPlayer:true},{name:m.a.name,avatar:avatars[m.a.id]});
+   watch.onclick=()=>void watchTournamentMatch(source.id,i,j,m,avatars,watch);
    row.append(text,watch);stage.append(row);
   }
   host.append(stage);
  });
 }
+// Drabinka z historii ma logi od razu; dzisiejsza pobiera log dopiero po kliknięciu.
+async function watchTournamentMatch(tournamentId,round,index,match,avatars,button){
+ const character=id(),request=++tournamentWatchRequest;
+ const current=()=>request===tournamentWatchRequest&&id()===character&&currentPage==='tournament';
+ button.disabled=true;
+ try{
+  const full=match.log?match:(await api.tournamentMatch(character,tournamentId,round,index)).match;
+  if(current())openDuelReplay(tournamentBattle(full),{name:full.b.name,avatar:avatars[full.b.id],isPlayer:true},{name:full.a.name,avatar:avatars[full.a.id]});
+ }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
+ finally{button.disabled=false;}
+}
+async function loadTournamentBracket(reloadList=true){
+ const character=id(),category=$('tournamentCategory').value,request=++tournamentDetailRequest;
+ const current=()=>request===tournamentDetailRequest&&id()===character&&currentPage==='tournament';
+ const listed=tournamentData?.categories.find(c=>c.category===category);
+ if(!listed?.finished)return;
+ try{
+  const data=await api.tournamentBracket(character,category);if(!current())return;
+  // Po północy lista jest jeszcze z wczoraj, a serwer szuka drabinki już w nowym dniu.
+  if(data.id!==listed.id&&reloadList)return refreshTournament(false);
+  $('tournamentStatus').textContent='';
+  tournamentDetail=data;renderTournamentBracket();
+ }catch(e){
+  if(!current())return;
+  if(!tournamentPast&&tournamentDetail?.id!==listed.id)$('tournamentBracket').replaceChildren();
+  $('tournamentStatus').textContent='Błąd: '+e.message;
+ }
+}
 async function openPastTournament(tournamentId){
  const character=id(),request=++tournamentPastRequest;
+ tournamentWatchRequest++;
  const current=()=>request===tournamentPastRequest&&id()===character&&currentPage==='tournament';
  try{
   const data=await api.tournamentResult(character,tournamentId);if(!current())return;
@@ -1221,7 +1253,7 @@ function renderTournament(){
   const range=document.createElement('strong');range.textContent=cat.category+' LVL';row.insertCell().append(range);
   const seats=document.createElement('strong');seats.textContent=cat.entrants.length+' / '+t.capacity;row.insertCell().append(seats);
   const status=document.createElement('span');status.className='dbi-tournament-status';
-  status.textContent=cat.result?'Rozstrzygnięty':cat.entrants.length>=t.capacity?'Komplet uczestników':phase[t.phase];
+  status.textContent=cat.finished?'Rozstrzygnięty':cat.entrants.length>=t.capacity?'Komplet uczestników':phase[t.phase];
   row.insertCell().append(status);
   const enrollment=row.insertCell(),button=document.createElement('button');
   button.type='button';button.textContent=t.enrollment===cat.category?'✓ Zapisano':'Zapisz się · '+BigInt(cat.fee).toLocaleString('pl-PL')+' złota';
@@ -1239,13 +1271,14 @@ function renderTournament(){
  if(history.length)$('tournamentHistory').replaceChildren(...history);else lines('tournamentHistory',['Brak zakończonych turniejów.']);
  renderTournamentBracket();
 }
-async function refreshTournament(){
+async function refreshTournament(reloadList=true){
  if(currentPage!=='tournament'||!id()||!api.authenticated())return;
  const character=id(),request=++tournamentRequest;
  const current=()=>request===tournamentRequest&&currentPage==='tournament'&&id()===character&&api.authenticated();
  try{
   const data=await api.tournament(character);if(!current())return;
   tournamentData=data;tournamentLoadedAt=Date.now();$('tournamentStatus').textContent='';renderTournament();
+  await loadTournamentBracket(reloadList);
  }catch(e){if(current())$('tournamentStatus').textContent='Błąd: '+e.message;}
 }
 async function submitTournament(category,expectedRevisionId){
@@ -1256,7 +1289,7 @@ async function submitTournament(category,expectedRevisionId){
  await refreshTournament();if(!enrolled)$('tournamentStatus').textContent=$('gameStatus').textContent;
 }
 $('tournamentReload').onclick=()=>{if(!busy)void refreshTournament();};
-$('tournamentCategory').onchange=()=>{tournamentPastRequest++;tournamentPast=null;renderTournamentBracket();};
+$('tournamentCategory').onchange=()=>{tournamentPastRequest++;tournamentWatchRequest++;tournamentPast=null;renderTournamentBracket();void loadTournamentBracket();};
 setInterval(()=>{if(currentPage==='tournament'&&!busy&&api.authenticated()&&Date.now()-tournamentLoadedAt>=30000)void refreshTournament();},30000);
 let arenaRequest=0,arenaData=null,arenaLoadedAt=0;
 const arenaPending=new Map(),arenaRefreshPending=new Map();
@@ -3655,7 +3688,7 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
+async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await api.load(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){
  const payer=characterSlots?.payers.find(row=>row.id===$('slotPayer').value),price=BigInt(characterSlots?.price??50);
@@ -4193,7 +4226,7 @@ setInterval(()=>{
     if(id()!==character||world?.battle?.id!==battleId)return;
     // Commands wait for this read to finish, but the polling request itself never sets global busy.
     if(battle.status!=='running'){
-     const [next,nextWorld]=await Promise.all([api.snapshot(character),api.worldSnapshot(character)]);
+     const [next,nextWorld]=await api.load(character);
      if(id()!==character||world?.battle?.id!==battleId)return;
      view=next;world=nextWorld;lastActivityRefresh=Date.now();
      if(!busy)render();

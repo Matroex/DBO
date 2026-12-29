@@ -23,6 +23,83 @@ async function confirmTwice(locator){
  // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
  await element.click({timeout:2000}).catch(()=>locator.click());
 }
+// Rozstrzygnięty turniej udajemy na poziomie odpowiedzi HTTP: liczy się to, co strona robi ze spóźnioną i nieudaną odpowiedzią.
+async function checkTournamentLateResponses(page){
+ const a={id:'00000000-0000-4000-8000-000000000001',name:'Pierwszy',level:1},b={id:'00000000-0000-4000-8000-000000000002',name:'Drugi',level:1};
+ const vitals={player:{hp:100,ki:100},enemy:{hp:0,ki:100}};
+ const match={a,b,winnerId:a.id,draw:false,start:{player:{hp:100,ki:100},enemy:{hp:100,ki:100}},log:[{round:1,side:'player',events:[{kind:'hit',damage:100}],vitals}]};
+ const gate=()=>{let release;const held=new Promise(resolve=>{release=resolve;});return {held,release};};
+ const result={start:[a,b],winner:a,rounds:[[{a,b,winnerId:a.id,draw:false}]]};
+ const drawn=(label,id)=>({category:label,id,day:'2000-01-01',result:{...result,winner:{...a,name:'Mistrz '+label}},avatars:{},reward:null});
+ let matchGate=gate(),bracketGate=null,failing='21-50',midnight=false;
+ const answer=async route=>{
+  const query=new URL(route.request().url()).searchParams;
+  if(route.request().url().includes('/results/'))return route.fulfill({json:{id:'past',day:'1999-12-31',category:'1-20',result:{...result,rounds:[[{...match}]]},avatars:{},reward:null}});
+  if(query.has('tournament')){await matchGate.held;return route.fulfill({json:{match}});}
+  const label=query.get('category');
+  if(label===failing)return route.fulfill({status:500,json:{error:'internal_error'}});
+  if(label){
+   if(midnight)return route.fulfill({json:{category:label,id:null,result:null}});
+   if(label==='1-20')await bracketGate?.held;
+   return route.fulfill({json:drawn(label,label==='1-20'?'first':'second')});
+  }
+  const response=await route.fetch(),data=await response.json();
+  data.history=[{id:'past',day:'1999-12-31',category:'1-20',winner:a}];
+  if(!midnight)for(const [name,id] of [['1-20','first'],['21-50','second']])Object.assign(data.categories.find(c=>c.category===name),{id,finished:true,winner:a});
+  return route.fulfill({response,json:data});
+ };
+ await page.route(/\/tournament(\?|\/results\/|$)/,answer);
+ const category=page.locator('#tournamentCategory'),bracket=page.locator('#tournamentBracket'),status=page.locator('#tournamentStatus');
+ const round=bracket.getByText('1/16 finału',{exact:true}),watch=bracket.getByRole('button',{name:'Zobacz walkę',exact:true});
+ const failed=status.getByText('Błąd: internal_error',{exact:true});
+ // Puszcza wstrzymaną odpowiedź i daje stronie czas, żeby zdążyła na nią (źle) zareagować.
+ async function deliver({release},part){
+  const answered=page.waitForResponse(response=>response.url().includes(part));
+  release();await (await answered).finished();await sleep(300);
+ }
+ async function startWatching(){
+  matchGate=gate();
+  if(!await watch.isVisible())await round.click();
+  const requested=page.waitForRequest(request=>request.url().includes('tournament=first'));
+  await watch.click();await requested;
+ }
+ const noLateLog=async message=>assert.equal(await page.locator('#storyBattleDialog').isVisible(),false,message);
+ await category.selectOption('1-20');
+ await page.locator('#tournamentReload').click();
+ await startWatching();
+ await category.selectOption('21-50');
+ await failed.waitFor();
+ assert.equal(await bracket.textContent(),'','Loading placeholder stays next to the error');
+ await deliver(matchGate,'tournament=first');
+ await noLateLog('Late match log opened after category change');
+ // Udane pobranie zdejmuje błąd po nieudanym.
+ await category.selectOption('1-20');
+ await bracket.getByText('Mistrz 1-20',{exact:true}).waitFor();
+ assert.equal(await status.textContent(),'','Stale error stays after a successful fetch');
+ // Otwarcie historii porzuca log, na który gracz jeszcze czeka.
+ await startWatching();
+ await page.locator('#tournamentHistory button').click();
+ await bracket.getByText('Turniej z 1999-12-31 · 1-20 LVL',{exact:true}).waitFor();
+ await deliver(matchGate,'tournament=first');
+ await noLateLog('Late match log opened over the history bracket');
+ // Spóźniona drabinka poprzedniej kategorii nie zastępuje bieżącej.
+ failing='';bracketGate=gate();
+ await bracket.getByRole('button',{name:'← Dzisiejsza drabinka',exact:true}).click();
+ await category.selectOption('21-50');
+ await bracket.getByText('Mistrz 21-50',{exact:true}).waitFor();
+ await category.selectOption('1-20');
+ await category.selectOption('21-50');
+ await bracket.getByText('Mistrz 21-50',{exact:true}).waitFor();
+ await deliver(bracketGate,'category=1-20');
+ assert.equal(await bracket.getByText('Mistrz 21-50',{exact:true}).count(),1,'Late bracket of another category replaced the current one');
+ // Po północy lista jest wczorajsza: strona odświeża ją zamiast czekać z „Wczytywaniem”.
+ midnight=true;
+ await category.selectOption('1-20');
+ await bracket.filter({hasText:'Drabinka po zakończeniu zapisów.'}).waitFor({timeout:5000});
+ await page.unroute(/\/tournament(\?|\/results\/|$)/);
+ await page.locator('#tournamentReload').click();
+ await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
+}
 async function checkBrowser(base,snapshot,pool,playerId){
  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'starter-red-staff','common',1,53)",[playerId]);
  const {chromium}=await import('playwright');
@@ -292,6 +369,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
   assert.equal(await page.locator('.dbi-tournament-table tbody tr').count(),12); // kategorie z migracji 141
+  await checkTournamentLateResponses(page);
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Walka',exact:true}).click();
