@@ -38,7 +38,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 | `AGENTS.md` ma najwyżej 8000 znaków | `tools/harness.test.mjs` |
 | Zabezpieczenie (blokada, `freeze`, odrzucenie spóźnionej odpowiedzi) ma test, który pada po jego usunięciu; sprawdź to, usuwając je. Przy zmianie blokad test przechodzi każdy wynik akcji równolegle z tym, co blokuje te same wiersze (klucz obcy też blokuje), wzór: `engine-v3/test/pvp-war-db.integration.mjs` | brak, pilnuje review |
 | Po review nie powtarzasz testów ręcznych, które przeszły, chyba że zmiana ich dotyka; testujesz nowe i niesprawdzone. CI leci w całości | brak, decyzja użytkownika |
-| Scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>`: skrypt i gałąź mają aktualny `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
+| Scala tylko przez `node engine-v3/tools/merge-gate.mjs <nr>` (recenzję zaczyna `--review <nr>`): skrypt i gałąź mają aktualny `Enginev3`, `CLEAN`, wszystkie przebiegi zielone, ostatnia ocena ≥ 8/10 dla obecnego head | ten skrypt i hook w `.claude/settings.json` |
 | Zmiana harnessu ma bardzo szczegółową recenzję, inaczej ocena to najwyżej 7 ([orkiestracja](docs/agents/orchestration.md#recenzja-zmian-harnessu)) | brak, pilnuje Recenzent |
 
 Nie dopisuj wyjątków ani nie podnoś zapisanego długu, żeby przejść bramkę. Po naprawie starych błędów zmniejsz zapis: `npm run lint -- --prune-suppressions`, `npm run typecheck -- --update`. Przy przeniesieniu lub podziale pliku jego dług przechodzi razem z kodem, o ile suma nie rośnie.
