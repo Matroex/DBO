@@ -72,8 +72,9 @@ const defaultNode=path=>(_,i)=>{
 // Reguły ścieżki KI wspólne dla węzłów: kolejność statystyk węzła 12 i umiejętności na mapie, World Bossy, podstawa wyssania na mapie.
 export const kiAuraStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
 export const kiSkillNames=Object.freeze(['overload','drain','zap']);
+export const kiShareStats=Object.freeze(['strength','speed','endurance','intelligence']);
 export const kiDrainBases=Object.freeze(['maxKi','kiStat']);
-const defaultKiRules=Object.freeze({...Object.fromEntries(kiAuraStats.map((s,i)=>['aura'+(i+1),s])),...Object.fromEntries(kiSkillNames.map((s,i)=>['skill'+(i+1),s])),worldBossImmune:true,drainBase:'maxKi'});
+const defaultKiRules=Object.freeze({...Object.fromEntries(kiAuraStats.map((s,i)=>['aura'+(i+1),s])),...Object.fromEntries(kiSkillNames.map((s,i)=>['skill'+(i+1),s])),worldBossImmune:true,drainBase:'maxKi',shareStrength:25,shareSpeed:25,shareEndurance:25,shareIntelligence:25});
 const nodeDefaults=Object.freeze({step:0,levels:1,extra:0,kiCost:0,kiCostStep:0,cooldown:0});
 // Rewizje sprzed poziomów węzłów (trzymają je trwające walki) nie mają nowych pól: brakujące dostają wartości domyślne.
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -98,8 +99,8 @@ export function kiTreeOf(tree,path,nodes,levels){
  const out=Object.fromEntries(bought(tree,path,nodes,levels).filter(x=>x.node.effect.startsWith('ki')&&x.node.effect!=='kiTraining')
   .map(({node:n,level})=>[n.effect,{value:treeValue(n,level),extra:n.extra,cost:n.kiCost+n.kiCostStep*level,cooldown:n.cooldown}]));
  if(!Object.keys(out).length)return null;
- const rules=fillTree(tree).kiRules;
- return {...out,auraOrder:kiAuraStats.map((_,i)=>rules['aura'+(i+1)]),skillOrder:kiSkillNames.map((_,i)=>rules['skill'+(i+1)]),worldBossImmune:rules.worldBossImmune,drainBase:rules.drainBase};
+ const rules=fillTree(tree).kiRules,shareKey=s=>'share'+s[0].toUpperCase()+s.slice(1);
+ return {...out,auraOrder:kiAuraStats.map((_,i)=>rules['aura'+(i+1)]),skillOrder:kiSkillNames.map((_,i)=>rules['skill'+(i+1)]),worldBossImmune:rules.worldBossImmune,drainBase:rules.drainBase,shares:Object.fromEntries(kiShareStats.map(s=>[s,rules[shareKey(s)]]))};
 }
 
 export const defaultRebirthRules=Object.freeze({
@@ -131,6 +132,8 @@ export function validateRebirthRules(input){
  for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>keyed(n,['name','description','effect','value','step','levels','cost','extra','kiCost','kiCostStep','cooldown'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000000)&&number(n.step,0,1000000)&&number(n.levels,1,100,true)&&number(n.cost,0,1000000,true)&&number(n.extra,0,1000000)&&number(n.kiCost,0,1000000000,true)&&number(n.kiCostStep,0,1000000000,true)&&number(n.cooldown,0,10000,true)))fail();
  const rules=tree.kiRules,permutation=(prefix,values)=>new Set(values.map((_,i)=>rules[prefix+(i+1)])).size===values.length&&values.every((_,i)=>values.includes(rules[prefix+(i+1)]));
  if(!keyed(rules,Object.keys(defaultKiRules))||!permutation('aura',kiAuraStats)||!permutation('skill',kiSkillNames)||typeof rules.worldBossImmune!=='boolean'||!kiDrainBases.includes(rules.drainBase))fail();
+ const shares=kiShareStats.map(s=>rules['share'+s[0].toUpperCase()+s.slice(1)]);
+ if(shares.some(v=>typeof v!=='number'||!(v>=0))||shares.reduce((a,b)=>a+b,0)!==100)fail();
  return structuredClone(data);
 }
 // Zasady z definicji treści; null = system wyłączony.

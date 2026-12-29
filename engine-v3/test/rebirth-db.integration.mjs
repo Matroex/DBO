@@ -13,6 +13,7 @@ import {rollPvmZenkai} from '../src/battle/world-rewards.mjs';
 import {loadTrainingModifiers} from '../src/character/training-service.mjs';
 import {saveCombatLayout,loadCombatLayoutMoves} from '../src/battle/combat-layout.mjs';
 import {refreshWorldPlayer} from '../src/battle/world-player.mjs';
+import {combatLayoutHandler} from '../src/battle/combat-layout-http.mjs';
 import {publicCharacterProfile} from '../src/character/ranking-http.mjs';
 
 test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',async t=>{
@@ -236,8 +237,11 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  const view=(await service.read(player.id,hero.id)).tree;
  assert.equal(view.free,100-20);/* węzeł 1 kosztuje tu 2 */assert.deepEqual(view.levels,[2,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1]);
  const treed=await snapshot();
- assert.deepEqual(Object.keys(treed.kiTree).sort(),['auraOrder','drainBase','kiAttack','kiAura','kiAwaken','kiDisintegrate','kiDominance','kiDrain','kiEndurance','kiIgnore','kiMind','kiOverload','kiShare','kiZap','perEndurance','perStrength','skillOrder','worldBossImmune']);
+ assert.deepEqual(Object.keys(treed.kiTree).sort(),['auraOrder','drainBase','kiAttack','kiAura','kiAwaken','kiDisintegrate','kiDominance','kiDrain','kiEndurance','kiIgnore','kiMind','kiOverload','kiShare','kiZap','perEndurance','perStrength','shares','skillOrder','worldBossImmune']);
  assert.equal(treed.kiTree.kiDrain.cost,4500);assert.equal(treed.rebirth.overLevel,50);
+ // Układ walki dostaje ruchy kupionych węzłów.
+ const layout=await combatLayoutHandler({authenticate:async()=>({id:player.id})},pool)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+hero.id+'/combat-layout/pvp');
+ assert.deepEqual(layout.body.tree,[{id:'zap'},{id:'drain'},{id:'overload'}]);
  assert.equal((await loadTrainingModifiers(pool,hero.id,revision)).kiTrainingPct,2);
  // Rewizja sprzed migracji 233 (trzymają ją trwające walki), włączona: czyta się, zamiast rzucać invalid_content_definition.
  const old=await pool.connect();let oldRevision;

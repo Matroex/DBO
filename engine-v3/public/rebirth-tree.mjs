@@ -87,7 +87,7 @@ export function initRebirthTree({root,api,characterId,changed}){
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
   // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
-  if(shown==='ki'&&nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
    const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }

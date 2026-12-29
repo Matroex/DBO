@@ -3,7 +3,7 @@ export interface KiNode {value:number;extra:number;cost:number;cooldown:number}
 export type KiSkill='kiZap'|'kiDrain'|'kiOverload';
 export type KiEffect=KiSkill|'kiAttack'|'kiShare'|'kiIgnore'|'kiEndurance'|'kiMind'|'kiAura'|'kiDisintegrate'|'kiAwaken'|'kiDominance';
 // manual: gracz wyłączył samoczynne odpalanie umiejętności na mapie.
-export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:('zap'|'drain'|'overload')[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat'};
+export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:('zap'|'drain'|'overload')[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat';shares?:Omit<KiStats,'ki'>};
 export interface KiStats {strength:number;speed:number;endurance:number;intelligence:number;ki:number}
 export const kiSkillIds:Readonly<Record<'zap'|'drain'|'overload',KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload'};
 // Domyślne kolejności; kreator może je zmienić (tree.kiRules).
@@ -13,8 +13,9 @@ export const kiSkillOrder:('zap'|'drain'|'overload')[]=['overload','drain','zap'
 // Bierne 5, 6, 8: wszystkie procenty od tego samego KI z początku walki (me.ki, już po ewentualnym podwojeniu).
 export function kiSelf(t:KiTree,me:KiStats){
  const part=(n:KiNode|undefined)=>me.ki*(n?.value??0)/100;
- const share=Math.min(me.ki,part(t.kiShare)),each=share/4;
- const add={strength:each,speed:each,endurance:each+part(t.kiEndurance),intelligence:each,ki:-share};
+ // Udziały węzła 6 w procentach (razem 100), ustawiane w kreatorze.
+ const share=Math.min(me.ki,part(t.kiShare)),of=(stat:'strength'|'speed'|'endurance'|'intelligence')=>share*(t.shares?.[stat]??25)/100;
+ const add={strength:of('strength'),speed:of('speed'),endurance:of('endurance')+part(t.kiEndurance),intelligence:of('intelligence'),ki:-share};
  return {...add,attack:add.strength*t.perStrength+part(t.kiAttack),armor:add.endurance*t.perEndurance};
 }
 // Bierne 9, 12, 15: co zostaje przeciwnikowi (ułamek każdej statystyki), co przechodzi na mnie (12) i premia do bazy moich technik.

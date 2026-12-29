@@ -201,3 +201,18 @@ test('[T-009] rewizja sprzed poziomów węzłów czyta się z domyślnymi polami
  assert.equal(read.tree.levelsPerRebirth,2);assert.equal(read.tree.paths.ki[0].step,0);assert.equal(read.tree.kiRules.drainBase,'maxKi');
  assert.deepEqual(withTree({},old.tree,'ki',1,[]),{zenkaiPvm:.1},'surowa treść z bazy bez NaN');
 });
+
+test('[T-009] mapa: bez KI na koszt umiejętność nie rusza, a przeładowanie nie ponawia się',()=>{
+ const poor=hero({kiTree:ki(4),ki:10});attack(poor,enemy());
+ assert.equal(poor.ki,10);assert.equal(poor.kiUsed,undefined);
+ const loaded=hero({kiTree:ki(16),kiOverload:50});attack(loaded,enemy());
+ assert.equal(loaded.kiUsed,undefined);assert.equal(loaded.ki,100000);
+});
+
+test('[T-009] węzeł 6 dzieli KI według udziałów z kreatora',()=>{
+ const rules=structuredClone(tree);Object.assign(rules.kiRules,{shareStrength:70,shareSpeed:10,shareEndurance:10,shareIntelligence:10});
+ const split=of=>duel(fighter({kiTree:of}),fighter(),{mode:'pvp'}).player;
+ const levels=Array.from({length:16},(_,i)=>i===5?10:0),mine=split({...kiTreeOf(rules,'ki',0,levels),perStrength:2,perEndurance:3}),even=split(ki(6));
+ assert.ok(mine.strength>even.strength&&mine.speed<even.speed);
+ assert.throws(()=>validateRebirthRules({...defaultRebirthRules,tree:{...tree,kiRules:{...tree.kiRules,shareSpeed:0}}}),/invalid_content/);
+});

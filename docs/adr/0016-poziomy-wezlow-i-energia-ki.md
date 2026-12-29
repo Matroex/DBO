@@ -17,7 +17,7 @@ Data: 2026-12-29. Status: przyjęte (opis ścieżki od właściciela, T-009); pu
 - Moby mają KI = 0, więc przewaga KI z węzłów 12 i 15 działa na nie w pełni.
 - Gracz może wyłączyć samoczynne umiejętności, na mapie, w wieżach i na bossach (`character_rebirth.tree_auto`, przycisk w drzewku).
 - Siły ścieżki na razie nie zmieniamy.
-- Każda liczba umiejętności i efektów jest polem w kreatorze, w tym limit poziomów na odrodzenie (`tree.levelsPerRebirth`) i mnożnik z węzła 14 (`extra`). W `tree.kiRules` są też: kolejność statystyk węzła 12, kolejność umiejętności, odporność World Bossów i podstawa wyssania na mapie (maks. KI albo statystyka KI). W kodzie została tylko reguła kształtu: podział węzła 6 na cztery statystyki.
+- Każda liczba umiejętności i efektów jest polem w kreatorze, w tym limit poziomów na odrodzenie (`tree.levelsPerRebirth`) i mnożnik z węzła 14 (`extra`). W `tree.kiRules` są też: kolejność statystyk węzła 12, kolejność umiejętności, odporność World Bossów i podstawa wyssania na mapie (maks. KI albo statystyka KI). Tam też są udziały węzła 6 na cztery statystyki (domyślnie po 25%, razem 100).
 - Rewizje sprzed poziomów węzłów (trzymają je trwające walki) dostają brakujące pola z wartościami domyślnymi przy odczycie (`fillTree`), zamiast `invalid_content_definition`.
 
 ## Do decyzji
