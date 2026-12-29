@@ -12,6 +12,27 @@ export function createRaceSprites(redraw){
   return images.get(body);
  };
 }
+// [T-003] Sprite GM i Devil form; widać je tylko na mapie. Aura i pioruny są w arkuszach.
+export const devilFormId='gm:devil-form';
+export function createGmSprites(redraw){
+ let sheets;
+ const load=()=>sheets??=['gm','devil','devilintro'].map(name=>{const image=new Image();image.onload=redraw;image.src='/engine-art/forms/body-'+name+'.png';return image;});
+ return {
+  walk:()=>load()[0],
+  // Kolumny co 130 ms; w postoju tylko 0 i 2 (stopy razem), żeby aura żyła bez kroków.
+  // introAge (tylko własna postać): 16 klatek przemiany, potem pętla ostatniego wiersza aż do pierwszego kroku.
+  devil(ctx,{moving,facing,time,introAge}){
+   const [,walk,intro]=load();
+   if(introAge!==undefined&&intro.naturalWidth){
+    const step=Math.floor(introAge/130),n=step<16?step:12+step%4;
+    ctx.drawImage(intro,n%4*96,Math.floor(n/4)*112,96,112,-25,-42,50,58);return true;
+   }
+   if(!walk.naturalWidth)return false;
+   const step=Math.floor(time/130),col=moving?step%4:step%2*2;
+   ctx.drawImage(walk,col*80,facing*96,80,96,-20,-34,40,50);return true;
+  }
+ };
+}
 // Wygląd i przyciski przemian. Serwer jest źródłem prawdy: kliknięcie woła choose(formId, '' = forma podstawowa),
 // a włączoną formę gra podaje przez set(). Forma bez grafiki zostawia zwykłą postać.
 export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
@@ -63,9 +84,11 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
  chargeBody.src='/engine-art/forms/body-kaioken.png';
  let owner, active, previous, entered, pending, synced;
  let unlocked=new Set(), names={}, running='', bar, list;
+ // devil: odpowiedź serwera (undefined = jeszcze nieznana, null = brak sprite'a GM); intro: undefined brak, null czeka na mapę.
+ let devil, intro;
  function useCharacter(id) {
   if(owner===id)return;
-  owner=id;unlocked=new Set();names={};running='';active=previous=undefined;
+  owner=id;unlocked=new Set();names={};running='';active=previous=undefined;devil=intro=undefined;
   entered=-Infinity;pending=false;synced=false;
  }
  function select(id){
@@ -85,11 +108,13 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   return form?.image;
  }
  // Przyciski tylko dla posiadanych form; serwer oddaje już tylko formy rasy postaci.
- const owned=()=>[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,level:Math.min(5,Math.max(1,names[id]?.level??1)),name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};});
+ const owned=()=>[...[...unlocked].map(id=>{const f=available().find(x=>x.id===id);return {id,level:Math.min(5,Math.max(1,names[id]?.level??1)),name:names[id]?.name??f?.name??id,description:names[id]?.description??'',color:f?.color??'#9fb5c8'};}),
+  ...typeof devil==='boolean'?[{id:devilFormId,level:1,name:'Devil form',description:'Sam wygląd na mapie, bez wpływu na statystyki i walkę.',color:'#3d8bff'}]:[]];
+ const isOn=id=>id===devilFormId?devil===true:running===id;
  const formButton=form=>{
   const button=document.createElement('button');button.type='button';button.dataset.form=form.id;
   button.style.setProperty('--energy',form.color);
-  button.setAttribute('aria-pressed',String(running===form.id));
+  button.setAttribute('aria-pressed',String(isOn(form.id)));
   return button;
  };
  function selector(id){
@@ -123,10 +148,11 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   rows.append(...forms.map(f=>{
    const button=formButton(f),portrait=document.createElement('img'),text=document.createElement('span'),name=document.createElement('b'),small=document.createElement('small'),state=document.createElement('em');
    portrait.className='dbi-form-portrait';portrait.alt='';portrait.onerror=()=>{portrait.style.visibility='hidden';};
-   portrait.src='/engine-art/techniques/'+f.id+'_'+f.level+'.png';
+   portrait.src='/engine-art/techniques/'+(f.id===devilFormId?'devil-form':f.id)+'_'+f.level+'.png';
    name.textContent=f.name;small.textContent=f.description;text.append(name,small);
-   state.textContent=running===f.id?'Cofnij przemianę':'Przemień się';
-   button.append(portrait,text,state);button.onclick=()=>choose(running===f.id?'':f.id);
+   state.textContent=isOn(f.id)?'Cofnij przemianę':'Przemień się';
+   // Devil form ma własny przełącznik: '' wyłączyłoby przemianę rasy.
+   button.append(portrait,text,state);button.onclick=()=>choose(f.id!==devilFormId&&running===f.id?'':f.id);
    return button;
   }));
   list.replaceChildren(heading,rows);
@@ -373,8 +399,22 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(!synced){synced=true;entered=-Infinity;pending=false;}
   if(changed)refresh();
  }
+ // Animację przemiany gra tylko włączenie w tej sesji, nie stan zastany po wejściu do gry.
+ function setDevil(id,value){
+  useCharacter(id);
+  if(value===devil)return;
+  if(value!==true)intro=undefined;else if(devil===false)intro=null;
+  devil=value;refresh();
+ }
+ // Wiek przemiany do narysowania; ruch ją kończy.
+ function introAge(moving,time){
+  if(intro===undefined)return undefined;
+  if(moving||reduced.matches){intro=undefined;return undefined;}
+  intro??=time;return time-intro;
+ }
  // Poza wejściem i błyskiem mapa zachowuje oszczędny rytm odświeżania.
  function needsFastFrame(time){
+  if(intro!==undefined&&!reduced.matches&&(intro===null||time-intro<2080))return true;
   if(!active||reduced.matches)return false;
   const age=time-entered;
   if(pending)return false;
@@ -388,7 +428,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   }
   return false;
  }
- return {selector,panel,draw,needsFastFrame,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,set};
+ return {selector,panel,draw,needsFastFrame,setDevil,introAge,devil:()=>devil,active:()=>Boolean(active),activeId:()=>active?.id??'',setUnlocked,set};
 }
 
 const lightningProfiles={

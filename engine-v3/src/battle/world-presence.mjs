@@ -1,5 +1,6 @@
 import {sessionHash} from '../auth/credentials.mjs';
 import {bossCooldowns} from './world-boss.mjs';
+import {devilFormSql} from '../character/staff-titles.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
 // Jak stary może być własny wpis, zanim go odświeżymy; musi zostać wyraźnie poniżej TTL (klient pyta najrzadziej co 2,5 s).
@@ -53,7 +54,7 @@ export async function tileRegistry(c,{accountId,self,shared=fresh}){
  return {registry,instantFights:Boolean(self.instant_fights)};
 }
 // Postacie widoczne w grze na mapie (online), bez filtrów zależnych od patrzącego.
-const onlineOnMap=async(c,mapId)=>(await c.query(`SELECT p.account_id,h.id,h.name,h.level,h.race_id AS "raceId",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm,m.guild_id
+const onlineOnMap=async(c,mapId)=>(await c.query(`SELECT p.account_id,h.id,h.name,h.level,h.race_id AS "raceId",${devilFormSql('h.id')} AS "devilForm",l.position_x AS x,l.position_y AS y,title.name AS title,title.color AS "titleColor",EXISTS(SELECT 1 FROM account_roles gr WHERE gr.account_id=h.account_id AND gr.role IN ('gm','admin')) AS gm,m.guild_id
   FROM character_world_presence p JOIN sessions s ON s.token_hash=p.token_hash AND s.account_id=p.account_id
   JOIN characters h ON h.id=p.character_id AND h.account_id=p.account_id
   JOIN character_world_location l ON l.character_id=h.id

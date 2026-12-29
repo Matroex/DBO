@@ -41,6 +41,9 @@ _Unikać_: technika aktywna
 Technika wzmacniająca postać, z osobnym działaniem w PvM i w PvP.
 _Unikać_: transformacja
 
+**Devil form**:
+Przemiana sprite'a GM (postaci z tytułem Zeno albo Twórcy): sam wygląd na mapie, bez działania w PvM i PvP. Nie jest Techniką i przykrywa Przemianę rasy, nie wyłączając jej.
+
 **Wyniesienie**:
 Jednorazowe podniesienie wybranej Techniki bojowej na Boską, Zniszczenia albo Smoczą. Postać ma najwyżej jedno naraz. Można je usunąć przedmiotem „Zapomnienie wyniesienia”, a po pierwszym wyniesieniu w fabule Starszy Kai wynosi na nowo.
 
