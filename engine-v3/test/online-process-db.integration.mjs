@@ -156,9 +156,8 @@ async function checkTournamentPolling(browser,base,pool){
  phase='closed';settled=true;await pass(70);
  await setHidden(true);
  day=warsawDay(midnight+24*3600000+60000);phase='before';settled=false;
- // Sesja wygasa po godzinie bezczynności, więc przesuwamy tylko datę, bez upływu czasu dla gry.
+ // Przesuwamy sam zegar, bez odpalania tyknięć: pobranie może wywołać tylko powrót na kartę.
  await page.clock.setSystemTime(midnight+24*3600000+60000);
- await page.evaluate(()=>{const saved=JSON.parse(sessionStorage.getItem('dboidle_session'));saved.activeAt=Date.now();sessionStorage.setItem('dboidle_session',JSON.stringify(saved));});
  before=reads;await setHidden(false);await sleep(500);
  assert.equal(reads-before,1,'Returning on a new day must refresh the list');
  await page.context().close();
