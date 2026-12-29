@@ -18,7 +18,10 @@ Wszyscy pracują według [AGENTS.md](../../AGENTS.md) i pstack (skill `dbo-pstac
 
 ## Zadanie implementacyjne
 
-- Naraz jedno: Orkiestrator przydziela następne, gdy poprzedni PR jest scalony albo zadanie jest zablokowane.
+- Najwyżej dwa naraz ([ADR 0010](../adr/0010-dwa-zadania-naraz.md)). Slot zwalnia się, gdy PR jest scalony albo zadanie jest zablokowane. Drugie zadanie tylko z innego działu i na innych plikach (według planu; bez planu albo przy wątpliwości po jednym). Wpisy w `dziennik/` się nie liczą, bo każdy PR ma własny plik.
+- Nigdy dwie migracje bazy naraz.
+- Czerwone CI na `Enginev3` (`gh run list --branch Enginev3`) wstrzymuje nowe przydziały, aż naprawa albo cofnięcie da zielony przebieg. Samą naprawę można przydzielić.
+- Komputer jest wspólny: każde zadanie uruchamia `verify-dbo-engine` z własnym `DBO_VERIFY_PROJECT` i własnymi portami ([skill](../../.claude/skills/verify-dbo-engine/SKILL.md#isolation-read-first)). Nie łączy się z kontenerem gry ani ze wspólną bazą.
 - Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Poprawki wracają do tego samego wątku.
 - Playbook pstack według rodzaju zadania: `bug-fix` (najpierw test albo repro, które pada), `feature`, `perf-issue` (pomiar przed i po), `refactoring`.
 - Worker nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do Orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
@@ -44,13 +47,15 @@ Każdy PR, bez wyjątków, scala niezależny Recenzent (nie autor zmiany), tylko
 node engine-v3/tools/merge-gate.mjs <numer PR>
 ```
 
-Skrypt odmawia, gdy baza, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz Recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. PR jest gotowy do merge, gdy spełnia też warunki, których skrypt nie widzi:
+Skrypt uruchamia z aktualnego `Enginev3` i scala po jednym PR. Gdy gałąź nie zawiera aktualnego `Enginev3`, worker ją dociąga, czeka na nowe CI i dostaje nową rundę review.
+
+Skrypt odmawia, gdy baza, aktualność gałęzi, `mergeStateStatus`, przebiegi CI albo ocena się nie zgadzają. Komentarz Recenzenta musi więc mieć `Niezależna ocena: X/10` i SHA ocenionego head. PR jest gotowy do merge, gdy spełnia też warunki, których skrypt nie widzi:
 
 - ocena co najmniej 8/10 dotyczy obecnej zawartości PR,
 - obowiązkowe CI i testy są zakończone i zielone (`gh pr checks`),
 - nie ma nierozwiązanych ustaleń critical ani high ani obaw o bezpieczeństwo,
 - PR nie ma zmian zakazanych ani niezwiązanych z zadaniem,
-- PR jest mergowalny, a gałąź docelowa w nim aktualna.
+- PR jest mergowalny.
 
 Ocena nie przebija niezaliczonej bramki.
 
