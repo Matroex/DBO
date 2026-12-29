@@ -9,7 +9,7 @@ import {resolveStoredPlans} from './stored-plans.mjs';
 import {fitsEquipmentSet,orbSlotKey} from '../client/item-categories.mjs';
 import {setBonuses} from '../client/item-sets.mjs';
 import {orbAttributes,orbBonusPct} from '../inventory/ki-orb.mjs';
-import {activeRebirthRules,pressurePct} from '../content/rebirth-rules.mjs';
+import {activeRebirthRules,pressurePct,withTree} from '../content/rebirth-rules.mjs';
 import {wheelBonuses} from '../inventory/ki-energy.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
@@ -38,7 +38,7 @@ async function readCharacterState(c,characterId,at=null){
  (SELECT json_object_agg(skill_id,level) FROM character_skills WHERE character_id=c.id) AS skills,
  (SELECT json_build_object('level',g.level,'buildings',g.buildings,'hq_upgrades',(SELECT jsonb_object_agg(u.key,u.level) FROM guild_hq_upgrades u WHERE u.guild_id=g.id),'hq_buffs',(SELECT b.active FROM guild_hq_buffs b WHERE b.guild_id=g.id AND b.day=${warsawToday})) FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=c.id) AS guild,
  (SELECT bonuses FROM character_spirit_progress WHERE character_id=c.id) AS spirit,
- (SELECT json_build_object('count',count,'bonuses',bonuses) FROM character_rebirth WHERE character_id=c.id) AS rebirth,
+ (SELECT json_build_object('count',count,'bonuses',bonuses,'path',tree_path,'nodes',tree_nodes) FROM character_rebirth WHERE character_id=c.id) AS rebirth,
  (SELECT json_agg(json_build_object('definition_id',definition_id,'quality_id',quality_id,'upgrade_level',upgrade_level,'attributes',attributes,'equipment_slot',equipment_slot) ORDER BY equipment_slot) FROM inventory_items WHERE character_id=c.id AND equipment_slot IS NOT NULL) AS worn,
  (SELECT json_agg(title_id) FROM character_titles WHERE character_id=c.id AND active) AS titles,
  (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
@@ -129,7 +129,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const spirit=spiritBonuses(state.spirit);
  const {a,v,scaling,signs,passive,rebirth:rebirthRules}=await playerRules(c,revisionId);
  // [T-008] Stałe bonusy z odrodzeń (klucz = kategoria, wartość = %).
- const rebirth=rebirthRules?{...state.rebirth?.bonuses,count:state.rebirth?.count??0}:null;
+ const rebirth=rebirthRules?{...withTree(state.rebirth?.bonuses,rebirthRules.tree,state.rebirth?.path,state.rebirth?.nodes),count:state.rebirth?.count??0}:null;
  const reborn=id=>Number(rebirth?.[id]??0);
  const skills=passiveSkillBonuses(skillRanks,passive);
  const loaded=await resolveEquipment(c,state,revisionId,scaling,signs,mode==='pvp'?'pvp':'main');

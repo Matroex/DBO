@@ -8,8 +8,9 @@ const axes=[['strength','Siła'],['speed','Szybkość'],['intelligence','Intelig
 const number=(n,digits=0)=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:digits});
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const svg=(tag,attrs={},...children)=>{const node=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);node.append(...children);return node;};
-// Tymczasowa sylwetka. Grafiki od ChatGPT (sylwetka-pusta.png / sylwetka-pelna.png) podmień tutaj na dwa <img>.
-const figure=name=>svg('svg',{viewBox:'0 0 120 200',class:'dbi-rb-'+name,'aria-hidden':'true'},svg('path',{d:'M60 4l9 15 17-9-4 19 13 4-15 10-2 12-7 9 24 9 9 38 7 25-12 4-9-26-9-20-3 26 9 30-4 58 8 8h-25l-4-57-2-9-2 9-4 57H29l8-8-4-58 9-30-3-26-9 20-9 26-12-4 7-25 9-38 24-9-7-9-2-12-15-10 13-4-4-19 17 9z'}));
+// Sylwetka: ciemna warstwa i odsłaniana od dołu pełna. Na obrazie 600×800 postać zajmuje wiersze 12–780.
+const figure=(name,file)=>h('img',{class:'dbi-rb-'+name,src:'/engine-art/ui/rebirth/sylwetka-'+file+'.webp',alt:''});
+const fill=share=>'inset('+(share<=0?100:share>=1?0:(781-769*share)/8)+'% 0 0 0)';
 
 export function initRebirth({root,api,characterId,visible,menu,changed}){
  // scale: największa statystyka widziana u tej postaci, żeby po odrodzeniu wykres się skurczył.
@@ -51,7 +52,7 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
  }
 
  function build(){
-  const readiness=h('strong',{}),removal=h('strong',{}),full=figure('full'),chart=radar(),level=h('span',{}),levelBar=bar('Poziom do odrodzenia'),count=h('span',{});
+  const readiness=h('strong',{}),removal=h('strong',{}),full=figure('full','pelna'),chart=radar(),level=h('span',{}),levelBar=bar('Poziom do odrodzenia'),count=h('span',{});
   const gains=h('ul',{}),message=h('p',{class:'dbi-rb-message','aria-live':'polite'}),pressure=h('p',{class:'dbi-rb-pressure'}),points=h('p',{class:'dbi-rb-points'}),rows=h('div',{class:'dbi-rb-rows'});
   const button=h('button',{type:'button',class:'dbi-rb-button',onclick:()=>void send()},'Odródź się');
   const categories=data.categories.map(c=>{
@@ -61,12 +62,12 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
   });
   root.replaceChildren(h('h2',{},'Odrodzenie'),
    h('div',{class:'dbi-rb-top'},
-    h('div',{class:'dbi-rb-card'},h('h3',{},'Gotowość do odrodzenia: ',readiness),h('div',{class:'dbi-rb-figure'},figure('empty'),full)),
+    h('div',{class:'dbi-rb-card'},h('h3',{},'Gotowość do odrodzenia: ',readiness),h('div',{class:'dbi-rb-figure'},figure('empty','pusta'),full)),
     h('div',{class:'dbi-rb-card'},h('h3',{},'Procent zmniejszenia statystyk: ',removal),chart.node,h('p',{class:'dbi-rb-legend'},h('span',{class:'dbi-rb-key-now'},'teraz'),h('span',{class:'dbi-rb-key-after'},'po odrodzeniu'))),
     h('div',{class:'dbi-rb-card'},h('h3',{},'Wymagania odrodzenia'),h('p',{},'Osiągnij poziom: ',level),levelBar.node,h('p',{},'Odrodzenia: ',count),h('h3',{},'Odrodzenie przyzna Ci:'),gains,button,message)),
    pressure,points,rows);
   // Stan „pusty”, od którego wszystko napełnia się po zbudowaniu strony.
-  full.style.clipPath='inset(100% 0 0 0)';levelBar.set(0);for(const c of categories)c.progress.set(0);
+  full.style.clipPath=fill(0);levelBar.set(0);for(const c of categories)c.progress.set(0);
   root.getBoundingClientRect();
   return {readiness,removal,full,chart,level,levelBar,count,gains,message,pressure,points,button,categories};
  }
@@ -78,7 +79,7 @@ export function initRebirth({root,api,characterId,visible,menu,changed}){
   tween(v.readiness,[d.readiness*100],([x])=>v.readiness.textContent=Math.floor(x+1e-9)+'%');
   tween(v.removal,[d.removalPct],([x])=>v.removal.textContent=number(x,1)+'%');
   tween(v.points,[d.points],([x])=>v.points.textContent='Twoje aktualne punkty odrodzenia: '+number(Math.round(x)));
-  v.full.style.clipPath='inset('+(100-d.readiness*100)+'% 0 0 0)';
+  v.full.style.clipPath=fill(d.readiness);
   v.chart.set(d.stats);
   v.level.textContent=number(d.level)+' / '+number(d.wall);v.levelBar.set(d.level/d.wall);
   v.count.textContent=d.count+' / '+d.maxRebirths;

@@ -26,6 +26,20 @@ const categoryRows=[
 export const rebirthCategories=Object.freeze(categoryRows.map(([id,label,bonus,extra])=>Object.freeze({id,label,bonus,state:false,...extra})));
 export const rebirthCategory=id=>rebirthCategories.find(c=>c.id===id);
 
+// Drzewko Odrodzenia: 16 węzłów w każdej ścieżce, odblokowywanych po kolei. Węzeł 1 to Zenkai Power z walk PvM,
+// reszta czeka na umiejętności od właściciela. Węzeł bez efektu, wartości albo kosztu nie jest do kupienia.
+export const treePaths=Object.freeze([['intelligence','Inteligencja'],['ki','Energia KI'],['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość']]);
+export const treeNodeCount=16;
+export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)'])]);
+const emptyNode=(_,i)=>i?{name:'',description:'',effect:'',value:0,cost:0}:{name:'Zenkai Power',description:'Szansa na Zenkai Power po walce PvM.',effect:'zenkaiPvm',value:0,cost:0};
+export const treeNodeOpen=node=>!!node?.effect&&node.value>0&&node.cost>0;
+// Bonusy z odrodzeń plus efekty kupionych węzłów (pierwsze `nodes` w wybranej ścieżce).
+export function withTree(bonuses,tree,path,nodes){
+ const out={...bonuses};
+ for(const node of tree?.paths?.[path]?.slice(0,nodes??0)??[])if(node.effect)out[node.effect]=Number(out[node.effect]??0)+node.value;
+ return out;
+}
+
 export const defaultRebirthRules=Object.freeze({
  enabled:false,firstWall:200,wallStep:200,maxRebirths:10,
  // Kara EXP zależna od poziomu ponad ścianę (%); między progami wykładniczo, powyżej ostatniego stała.
@@ -33,7 +47,8 @@ export const defaultRebirthRules=Object.freeze({
  pressureEveryLevels:20,pressurePct:10,pressureMaxPct:90,
  removalMaxPct:99,removalMinPct:75,expBonusPct:50,pointsPerCategory:10,categoryBaseBonusPct:0.1,
  secondGoalMultiplier:4,nextGoalMultiplier:3,techniqueLevel4:600,techniqueLevel5:800,
- categories:Object.fromEntries(rebirthCategories.map(c=>[c.id,{goal:c.goal,weight:1,maxBonusPct:5}]))
+ categories:Object.fromEntries(rebirthCategories.map(c=>[c.id,{goal:c.goal,weight:1,maxBonusPct:5}])),
+ tree:{resetZeni:0,paths:Object.fromEntries(treePaths.map(([id])=>[id,Array.from({length:treeNodeCount},emptyNode)]))}
 });
 
 const limits={firstWall:[1,1000000,true],wallStep:[1,1000000,true],maxRebirths:[0,1000,true],pressureEveryLevels:[1,1000000,true],pressurePct:[0,100],pressureMaxPct:[0,99],removalMaxPct:[0,100],removalMinPct:[0,100],expBonusPct:[0,10000],pointsPerCategory:[0,1000,true],categoryBaseBonusPct:[0,100],secondGoalMultiplier:[1,1000],nextGoalMultiplier:[1,1000],techniqueLevel4:[1,2147483647,true],techniqueLevel5:[1,2147483647,true]};
@@ -48,6 +63,9 @@ export function validateRebirthRules(data){
  if(!Array.isArray(points)||!points.length||points.length>20||!points.every((p,i)=>record(p,['over','pct'])&&number(p.over,i?points[i-1].over+1:1,1000000,true)&&number(p.pct,0,99.99)))fail();
  if(!record(data.categories,rebirthCategories.map(c=>c.id)))fail();
  for(const c of Object.values(data.categories))if(!record(c,['goal','weight','maxBonusPct'])||!number(c.goal,1,1e15)||!number(c.weight,0,1000)||!number(c.maxBonusPct,data.categoryBaseBonusPct,1000))fail();
+ const tree=data.tree,text=(v,max)=>typeof v==='string'&&v.length<=max;
+ if(!record(tree,['resetZeni','paths'])||!number(tree.resetZeni,0,1000000000,true)||!record(tree.paths,treePaths.map(([id])=>id)))fail();
+ for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>record(n,['name','description','effect','value','cost'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000)&&number(n.cost,0,1000000,true)))fail();
  return structuredClone(data);
 }
 // Zasady z definicji treści; null = system wyłączony.

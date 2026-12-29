@@ -146,6 +146,9 @@ Poziom, powyżej którego postać dostaje coraz mniej EXP; każde odrodzenie prz
 **Boska presja**:
 Kara do statystyk w walce z mobami i bossami za poziom ponad ścianę.
 
+**Drzewko Odrodzenia**:
+Pięć ścieżek po 16 węzłów, kupowanych po kolei za punkty odrodzenia. Ścieżkę wybiera się na zawsze; węzły można zresetować za Zeni.
+
 **Gotowość do odrodzenia**:
 Ważona część wykonanych celów kategorii; im większa, tym mniej statystyk postać traci.
 

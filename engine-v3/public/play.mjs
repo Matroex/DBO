@@ -15,6 +15,7 @@ import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
+import {initRebirthTree} from '/rebirth-tree.mjs';
 import {initRebirth} from '/rebirth-page.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
@@ -264,7 +265,7 @@ function showPage(page,label,redraw=false){
  if(page==='smith')mountSmith();
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
- if(page==='rebirth'&&!redraw)queueMicrotask(()=>rebirthPanel.show());
+ if(page==='skills'&&!redraw)queueMicrotask(()=>void rebirthPanel.refresh());if(page==='rebirth'&&!redraw)queueMicrotask(()=>rebirthPanel.show());
  if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  // Przerysowanie ekranu (redraw) nie jest wejściem w zakładkę: bez tego pobieranie zapętlało się z render().
@@ -3866,7 +3867,9 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
+const rebirthTree=initRebirthTree({root:document.querySelector('section[data-page=skills]'),api,characterId:hudCharacter,changed:async()=>{await rebirthPanel.refresh();await run(refresh,true);}});
 const rebirthPanel=initRebirth({root:document.querySelector('section[data-page=rebirth]'),api,characterId:hudCharacter,visible:()=>currentPage==='rebirth',changed:()=>void run(refresh,true),menu:data=>{
+ rebirthTree.set(data);
  const entries=[...railEntries.values()].find(list=>list.some(button=>button.dataset.page==='skills'));
  if(!data){for(const button of [rebirthButton,pressureButton]){const i=entries.indexOf(button);if(i>=0)entries.splice(i,1);button.remove();}return;}
  if(!entries.includes(rebirthButton))entries.push(rebirthButton,pressureButton);

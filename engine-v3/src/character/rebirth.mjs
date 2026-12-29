@@ -1,9 +1,11 @@
 // [T-008] Odrodzenie: stan strony i jednorazowe odrodzenie (GET/POST /api/v1/characters/:id/rebirth).
+import {randomUUID} from 'node:crypto';
+import {changeWallet} from '../economy/wallet.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {assertFreeToFight} from '../battle/world-repository.mjs';
 import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {orbAttributes,readOrb,orbPower} from '../inventory/ki-orb.mjs';
-import {activeRebirthRules,rebirthCategories,rebirthProgress,statAfterRebirth,wallLevel,pressurePct,wallRemainder,levelsOverWall} from '../content/rebirth-rules.mjs';
+import {activeRebirthRules,rebirthCategories,rebirthProgress,statAfterRebirth,wallLevel,pressurePct,wallRemainder,levelsOverWall,treeNodeOpen,treePaths,treeNodeCount} from '../content/rebirth-rules.mjs';
 
 export const trainedStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
 async function published(c){
@@ -36,15 +38,16 @@ async function state(c,characterId,{lock=false}={}){
  const {revisionId,rules,starter}=await published(c);
  if(!rules)return null;
  const {rows:[hero]}=await c.query('SELECT level FROM characters WHERE id=$1',[characterId]);
- const {rows:[row]}=await c.query('SELECT count,points,bonuses,baselines FROM character_rebirth WHERE character_id=$1'+(lock?' FOR UPDATE':''),[characterId]);
+ const {rows:[row]}=await c.query('SELECT count,points,bonuses,baselines,tree_path,tree_nodes,tree_spent FROM character_rebirth WHERE character_id=$1'+(lock?' FOR UPDATE':''),[characterId]);
  const count=row?.count??0,wall=wallLevel(rules,count),all=await totals(c,characterId,revisionId,hero.level,wall);
  const progress=rebirthProgress(rules,count,sinceBaseline(all,row?.baselines));
  const {rows}=await c.query("SELECT stat_id,value FROM character_stats WHERE character_id=$1 AND stat_id IN ('strength','speed','endurance','intelligence','ki','divineKi')",[characterId]);
  const current=Object.fromEntries(rows.map(r=>[r.stat_id,Number(r.value)]));
  const after={...current};
  for(const key of trainedStats)if(current[key]!==undefined)after[key]=statAfterRebirth(current[key],Number(starter[key]??0),progress.removalPct);
- return {rules,all,progress,view:{enabled:true,count,maxRebirths:rules.maxRebirths,level:hero.level,wall,wallStep:rules.wallStep,
+ return {rules,all,progress,row,view:{enabled:true,count,maxRebirths:rules.maxRebirths,level:hero.level,wall,wallStep:rules.wallStep,
   canRebirth:hero.level>=wall&&count<rules.maxRebirths,points:row?.points??0,bonuses:row?.bonuses??{},
+  tree:{free:row?row.points-row.tree_spent:0,path:row?.tree_path??null,nodes:row?.tree_nodes??0,resetZeni:rules.tree.resetZeni,paths:rules.tree.paths},
   readiness:progress.readiness,removalPct:progress.removalPct,categories:progress.categories,stats:{current,after},
   expBonusPct:rules.expBonusPct*count,nextExpBonusPct:rules.expBonusPct*(count+1),
   pressurePct:pressurePct(rules,count,hero.level),expPenaltyPct:(1-wallRemainder(rules,levelsOverWall(rules,count,hero.level)))*100}};
@@ -90,28 +93,56 @@ export class RebirthService{
    return (await state(c,characterId))?.view;
   });
  }
+ // Węzeł po kolei albo reset za Zeni. nodes: ile węzłów widział gracz, więc podwójne kliknięcie nie kupi dwóch.
+ tree(accountId,characterId,{action,path,nodes}){
+  return this.run(accountId,characterId,async c=>{
+   const now=await state(c,characterId,{lock:true});
+   if(!now)throw Error('rebirth_disabled');
+   const {rules,row}=now;
+   if(!row)throw Error('rebirth_locked');
+   if(row.tree_nodes!==nodes)throw Error('rebirth_conflict');
+   if(row.tree_path&&row.tree_path!==path)throw Error('tree_path_locked');
+   if(action==='unlock'){
+    const node=rules.tree.paths[path][nodes];
+    if(!treeNodeOpen(node))throw Error('tree_node_closed');
+    if(row.points-row.tree_spent<node.cost)throw Error('tree_points');
+    await c.query('UPDATE character_rebirth SET tree_path=$2,tree_nodes=tree_nodes+1,tree_spent=tree_spent+$3 WHERE character_id=$1',[characterId,path,node.cost]);
+   }else{
+    if(!nodes||!rules.tree.resetZeni)throw Error('tree_node_closed');
+    try{await changeWallet(c,{characterId,currencyId:'zeni',delta:-BigInt(rules.tree.resetZeni),operationId:randomUUID(),reason:'rebirth_tree_reset'});}
+    catch(e){throw e.message==='Insufficient funds'?Error('insufficient_funds'):e;}
+    await c.query('UPDATE character_rebirth SET tree_nodes=0,tree_spent=0 WHERE character_id=$1',[characterId]);
+   }
+   await c.query('UPDATE characters SET state_version=state_version+1 WHERE id=$1',[characterId]);
+   return (await state(c,characterId))?.view;
+  });
+ }
 }
 
-const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/rebirth$/i;
+const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/rebirth(\/tree)?$/i;
 const reply=(status,body)=>({status,body});
-const conflicts=['rebirth_disabled','rebirth_conflict','rebirth_locked','activity_busy','world_battle_busy'];
-async function readCount(req){
+const conflicts=['rebirth_disabled','rebirth_conflict','rebirth_locked','activity_busy','world_battle_busy','tree_path_locked','tree_node_closed','tree_points','insufficient_funds'];
+const whole=n=>Number.isSafeInteger(n)&&n>=0;
+const validCount=x=>Object.keys(x).length===1&&whole(x.expectedCount);
+const validTree=x=>Object.keys(x).length===3&&['unlock','reset'].includes(x.action)&&treePaths.some(([id])=>id===x.path)&&whole(x.nodes)&&x.nodes<=treeNodeCount;
+async function readBody(req,valid){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();
  const chunks=[];let size=0;
  for await(const chunk of req){size+=chunk.length;if(size>256)throw Error();chunks.push(chunk);}
  const x=JSON.parse(Buffer.concat(chunks).toString('utf8'));
- if(!x||Object.keys(x).length!==1||!Number.isSafeInteger(x.expectedCount)||x.expectedCount<0)throw Error();
- return x.expectedCount;
+ if(!x||!valid(x))throw Error();
+ return x;
 }
 export function rebirthHandler(auth,service){
  return async(req,path)=>{
-  const id=pattern.exec(path)?.[1];if(!id)return null;
-  if(req.method!=='GET'&&req.method!=='POST')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET, POST'}};
+  const [,id,tree]=pattern.exec(path)??[];if(!id)return null;
+  const allow=tree?'POST':'GET, POST';
+  if(!allow.split(', ').includes(req.method))return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:allow}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
-  let expected;
-  if(req.method==='POST')try{expected=await readCount(req);}catch{return reply(400,{error:'invalid_request'});}
-  try{return reply(200,await(req.method==='POST'?service.rebirth(account.id,id,expected):service.read(account.id,id)));}
+  let body;
+  if(req.method==='POST')try{body=await readBody(req,tree?validTree:validCount);}catch{return reply(400,{error:'invalid_request'});}
+  try{return reply(200,await(tree?service.tree(account.id,id,body):req.method==='POST'?service.rebirth(account.id,id,body.expectedCount):service.read(account.id,id)));}
   catch(e){
    if(e.message==='not_found')return reply(404,{error:'not_found'});
    if(conflicts.includes(e.message))return reply(409,{error:e.message});

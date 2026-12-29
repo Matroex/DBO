@@ -1,3 +1,4 @@
+import {towerStatKeys,loadPowerTowerRules} from '../content/power-tower-rules.mjs';
 import {mobPenaltyExperience} from '../../dist/domain/progression.js';
 import {activeRebirthRules} from '../content/rebirth-rules.mjs';
 import {addRebirthCounter} from '../character/rebirth-counters.mjs';
@@ -128,7 +129,16 @@ async function calculateDungeonKill(c,row,kill,random){
   drops.push(...rollMiniatureLoot(tables.get('world_miniature'),random,(p.guild.hq?.miniPct??0)+buff.mini+buff.premiumDrop+Number(p.rebirth?.miniBalls??0)));
  }
  const items=await materializeWorldLoot(c,row,[...drops,...chests],kill.at);
+ await rollPvmZenkai(c,row,p,kill.playerLevel,random);
  return {xp:0n,gold:0n,items};
+}
+// [T-008] Węzeł drzewka: szansa na Zenkai Power po zabiciu w PvM, o sile jak za piętro Wieży.
+export async function rollPvmZenkai(c,row,p,level,random){
+ const chance=Number(p.rebirth?.zenkaiPvm??0);
+ if(!(chance>0&&random()*100<chance))return;
+ const stat=towerStatKeys[Math.min(4,Math.floor(random()*5))],{zenkaiPerLevel}=await loadPowerTowerRules(c,row.revision_id);
+ const gain=Math.round(zenkaiPerLevel*level*(1+((p.formPool?.zenkaiPowerPct??0)+Number(p.rebirth?.pvmPoints??0))/100));
+ await c.query(`INSERT INTO character_power_tower(character_id,zenkai_${stat}) VALUES($1,$2) ON CONFLICT(character_id) DO UPDATE SET zenkai_${stat}=character_power_tower.zenkai_${stat}+EXCLUDED.zenkai_${stat}`,[row.character_id,gain]);
 }
 async function calculateTowerKill(c,row,kill,random){
  const batch=kill.batch,p=await snapshot(c,row,batch),buff=await killEffects(c,row,kill);
@@ -242,6 +252,7 @@ export async function calculateWorldKill(c,row,kill,random=Math.random){
  // Po wyczerpanym limicie dziennym registerBossVictory cofa całe rozliczenie, razem ze skrzynią.
  if(boss)drops.push(...rollBossChests(chests,e.id,random));
  const items=await materializeWorldLoot(c,row,drops,kill.at);
+ await rollPvmZenkai(c,row,p,kill.playerLevel,random);
  if(!boss){
   await appendPvpGear(c,row,items,e,random,bonuses);
   const points=Math.trunc(1+p.spirit.battlePoints+gear('battlePointsBonus'));
