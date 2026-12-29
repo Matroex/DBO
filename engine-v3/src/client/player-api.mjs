@@ -69,6 +69,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   powerTower:id=>request(character(id,'/power-tower')),
   powerTowerAction:(id,action,input={})=>post(character(id,'/power-tower/'+action),input),
   premiumBuy:(id,input)=>post(character(id,'/premium/own/buy'),input),
+  payments:id=>request(character(id,'/payments')),
+  checkout:(id,input)=>post(character(id,'/payments/checkout'),input),
   capsuleMove:(id,input)=>post(character(id,'/capsule/own/move'),input),
   hunterStatus:id=>request(character(id,'/hunter-status')),
   hunter:(id,hunterId)=>request(character(id,'/hunter/'+encodeURIComponent(hunterId))),

@@ -5703,6 +5703,9 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .prem-history ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
 .prem-history li{display:grid;grid-template-columns:130px 1fr auto;gap:10px;padding:7px 10px;background:linear-gradient(180deg,#18314b,#0c1c30);border:1px solid #6f849d;border-radius:4px}
 .prem-status{min-height:18px;color:#8fd3ff}
+.prem-shop .prem-consent{display:flex;flex-direction:row;align-items:flex-start;gap:8px;margin:8px 0;font-size:13px;cursor:pointer}
+.prem-shop .prem-consent input{flex:none;width:18px;height:18px;margin:2px 0 0}
+.prem-shop .prem-consent a{color:#ffd085}
 @media(max-width:760px){.prem-shop{padding:2px 4px 8px;border-width:10px}.prem-head{grid-template-columns:1fr}.prem-zeni>img{width:64px;height:64px}.prem-actions{grid-template-columns:1fr 1fr;min-width:0}.prem-shop .prem-tab{font-size:12px;padding:8px 3px}.prem-upgrade{grid-template-columns:52px 1fr auto}.prem-history li{grid-template-columns:1fr auto}}
 .wallet-coin.premium-open{cursor:pointer}
 .store-panel .inv-tab.locked,.capsule-window .inv-cell.locked{filter:grayscale(1);opacity:.4}

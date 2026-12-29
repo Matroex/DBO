@@ -21,6 +21,9 @@ services:
       DBO_WORLD_LAB: '1'
       # Po ilu dniach od końca walki kasować zakończone walki bez nieodebranego łupu. Puste = 30, off = nie kasuj.
       DBO_BATTLE_RETENTION_DAYS: ${DBO_BATTLE_RETENTION_DAYS:-}
+      # Zakup Zeni przez Stripe. Puste = sklep nie pokazuje płatności. Wpisuj tylko w .env.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       # Dane operatora w regulaminie i polityce prywatności (z .env).
       DBO_TERMS_DATE: ${DBO_TERMS_DATE:-}
       DBO_OPERATOR_NAME: ${DBO_OPERATOR_NAME:-}
