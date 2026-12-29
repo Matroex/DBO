@@ -1,36 +1,98 @@
 // Player-facing, read-only projection of the current published catalog.
-import {cardItemIds} from './card-rules.mjs';
-const categories=new Set(['item','race','technique','enemy']);
+import {catalogContent,publishedRevisionId} from './content-cache.mjs';
+import {buildKnowledge} from './knowledge-index.mjs';
+import {loadEnemyStatRules,enemyStats} from '../battle/enemy-stats.mjs';
+import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
+import {fitsItemRace} from '../client/item-categories.mjs';
+
 const reply=(status,body)=>({status,body});
-export function projectKnowledge(row){
- const d=row.data??{};
- if(!categories.has(row.kind)||typeof d.name!=='string')return null;
- if(row.kind==='item'&&d.slot==='quest'||row.kind==='enemy'&&!['mob','boss'].includes(d.mode))return null;
- const result={id:row.id,kind:row.kind,name:d.name};
- if(row.kind==='item')Object.assign(result,{slot:d.slot,requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),qualities:Array.isArray(d.qualityIds)?d.qualityIds:[]});
- if(row.kind==='race')result.creationEnabled=d.creationEnabled===true;
- if(row.kind==='enemy')Object.assign(result,{mode:d.mode,level:d.level});
- return result;
+const size=30;
+const sections={item:'items',enemy:'enemies',common:'common',race:'races',technique:'techniques'};
+// Kolejność tu to kolejność miejsc w dziale.
+const slotLabels={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',opaska:'Opaska',buty:'Buty',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',pierscien:'Pierścień','materiał':'Materiały',particle:'Cząsteczki',
+ energia:'Kula Energii KI','energia-ki':'Energia KI',chi:'Chi',symbol:'Symbol',stroj:'Strój',esencja:'Esencja',scouter:'Scouter',tytul:'Tytuły',wedka:'Wędka',uzytkowy:'Użytkowe',quest:'Fabularne','pozostałe':'Pozostałe'};
+const slotOrder=Object.keys(slotLabels);
+const departments=['bronie','zbroje','bizuteria','materialy','inne'];
+const enemyModes=['mob','boss','worldboss','groupboss'];
+const itemSet=x=>x.category==='pvp'?'pvp':'pvm';
+
+// Dział przedmiotów: najpierw zestaw (zwykłe albo PvP), potem miejsce w ekwipunku, żeby na ekranie było mało naraz.
+function department(items,dept,wantedSet,wantedSlot){
+ const inDept=items.filter(x=>x.dept===dept),sets=['pvm','pvp'].filter(s=>inDept.some(x=>itemSet(x)===s));
+ const set=sets.includes(wantedSet)?wantedSet:sets[0]??'pvm';
+ const inSet=inDept.filter(x=>itemSet(x)===set);
+ const present=[...new Set(inSet.map(x=>x.slot))].sort((a,b)=>slotOrder.indexOf(a)-slotOrder.indexOf(b));
+ const slot=present.includes(wantedSlot)?wantedSlot:present[0]??'';
+ return {entries:inSet.filter(x=>x.slot===slot),facets:{dept,set,slot,sets,slots:present.map(id=>({id,label:slotLabels[id]??id}))}};
 }
-export function knowledgeHandler(auth,pool){
+const noXpBonuses={guildEducation:0,gearExpPct:0,spiritExp:0,skillMobPct:0,gearMobPct:0,skillDoublePct:0,gearDoublePct:0,chipDoublePct:0};
+
+// Liczby potwora bez premii gracza; doświadczenie moba jak dla postaci na jego poziomie.
+function enemyNumbers(statRules,xpRules,e){
+ const boss=e.mode==='boss';
+ // Potwory kwatery mają poziom walczącej postaci, więc nie mają stałych liczb.
+ if(!boss&&e.mapId==='kwatera')return {};
+ try{
+  const stats=enemyStats(statRules,e.mode,e.level,boss?e.stats:e.combat,e.mapId);
+  const gold=boss?e.gold:(e.combat?.gold??stats.gold)*(xpRules.goldPct??50)/100;
+  const exp=boss?e.exp:Number(mobRewardXp(validateMobXpRules(xpRules),e.level,e.level,e.variant??1,noXpBonuses,()=>0));
+  return Object.fromEntries(Object.entries({hp:stats.hp,attack:stats.attack,defense:stats.defense,exp,gold}).filter(([,v])=>Number.isFinite(v)).map(([k,v])=>[k,Math.floor(v)]));
+ }catch{return {};}
+}
+// Indeks liczymy raz na opublikowaną rewizję: publikacja zmienia id, więc zmiany z kreatora widać od razu.
+function knowledgeIndex(pool,revisionId){
+ return catalogContent(revisionId,'knowledge',async()=>{
+  const {rows}=await pool.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind IN ('item','enemy','loot_table','quest','recipe','combat_rules','race','technique','pickup') ORDER BY kind,definition_id",[revisionId]);
+  const statRules=await loadEnemyStatRules(pool,revisionId).catch(error=>{
+   // Brak zasad to stan treści; chwilowy błąd bazy nie może zostać w pamięci indeksu do następnej publikacji.
+   if(error.message!=='Missing mob rules')throw error;
+   return null;
+  });
+  const xpRules=rows.find(r=>r.kind==='combat_rules'&&r.id==='mob_xp')?.data??{};
+  return buildKnowledge(rows,{enemyInfo:e=>statRules?enemyNumbers(statRules,xpRules,e):{}});
+ });
+}
+/** @param {any} auth @param {any} pool @param {{loadMaps?:()=>Promise<any[]>}} [options] */
+export function knowledgeHandler(auth,pool,{loadMaps=async()=>[]}={}){
  return async(req,path)=>{
   if(path!=='/api/v1/knowledge')return null;
   if(req.method!=='GET')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   if(!token||!await auth.authenticate(token))return reply(401,{error:'unauthorized'});
-  const url=new URL(req.url,'http://localhost');
-  const kind=url.searchParams.get('kind')??'item',query=(url.searchParams.get('q')??'').trim(),rawPage=url.searchParams.get('page')??'1';
-  if(!categories.has(kind)||query.length>100||! /^[1-9][0-9]{0,3}$/.test(rawPage))return reply(400,{error:'invalid_request'});
-  const page=Number(rawPage),size=30;
-  // One SQL statement observes a single published revision, with literal substring search.
-  const {rows}=await pool.query(`SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d
-   JOIN content_revisions r ON r.id=d.revision_id AND r.status='published'
-   WHERE d.kind=$1 AND jsonb_typeof(d.data->'name')='string'
-   AND ($1<>'item' OR d.data->>'slot' IS DISTINCT FROM 'quest')
-   AND ($1<>'item' OR d.definition_id<>ALL($5::text[]) OR EXISTS(SELECT 1 FROM content_definitions x WHERE x.revision_id=r.id AND x.kind='combat_rules' AND x.definition_id='card_rules' AND x.data->>'enabled'='true'))
-   AND ($1<>'enemy' OR d.data->>'mode' IN ('mob','boss'))
-   AND strpos(lower(d.data->>'name'),lower($2))>0
-   ORDER BY lower(d.data->>'name'),d.definition_id LIMIT $3 OFFSET $4`,[kind,query,size+1,(page-1)*size,cardItemIds]);
-  return reply(200,{page,hasNext:rows.length>size,entries:rows.slice(0,size).map(projectKnowledge).filter(Boolean)});
+  const p=new URL(req.url,'http://localhost').searchParams;
+  const kind=p.get('kind')??'item',id=p.get('id'),query=(p.get('q')??'').trim().toLocaleLowerCase('pl');
+  const number=(name,fallback)=>{const v=p.get(name);return !v?fallback:/^[1-9][0-9]{0,6}$/.test(v)?Number(v):NaN;};
+  const page=number('page',1),from=number('from',1),to=number('to',9999999);
+  const dept=p.get('dept')??'',mode=p.get('mode')??'',race=p.get('race')??'';
+  if(!Object.hasOwn(sections,kind)||query.length>100||Number.isNaN(page+from+to)||page>9999||id&&id.length>192||dept&&!departments.includes(dept)||mode&&!enemyModes.includes(mode)||race.length>64)return reply(400,{error:'invalid_request'});
+  const revisionId=await publishedRevisionId(pool);
+  if(!revisionId)return reply(503,{error:'knowledge_unavailable'});
+  const index=await knowledgeIndex(pool,revisionId);
+  const text=index.texts[sections[kind]]??'';
+  // Nazwy lokacji należą do opublikowanego świata, nie do rewizji treści, więc dokładamy je przy odpowiedzi.
+  const places=async()=>{
+   const names=new Map((await loadMaps()).map(m=>[m.id,m.name]));
+   return e=>({...e,maps:e.maps.length?e.maps.map(m=>names.get(m)??m):['Wszystkie otwarte lokacje']});
+  };
+  if(id){
+   const entry=kind==='item'?index.items.get(index.aliases.get(id)??id):kind==='enemy'?index.enemies.get(id):null;
+   if(!entry)return reply(404,{error:'not_found'});
+   return reply(200,{entry:kind==='enemy'?(await places())(entry):entry});
+  }
+  if(kind==='common')return reply(200,{text,layers:index.layers});
+  const all=kind==='item'?[...index.items.values()]:kind==='enemy'?[...index.enemies.values()]:index[kind];
+  let found=all.filter(x=>x.name.toLocaleLowerCase('pl').includes(query)
+   &&(kind!=='item'||(!race||fitsItemRace(x,race))&&x.requiredLevel>=from&&x.requiredLevel<=to)
+   &&(kind!=='enemy'||(x.level??1)>=from&&(x.level??1)<=to));
+  let facets={};
+  if(kind==='item'&&dept)({entries:found,facets}=department(found,dept,p.get('set'),p.get('slot')));
+  if(kind==='enemy'){
+   facets={modes:enemyModes.filter(m=>all.some(x=>x.mode===m))};
+   if(mode)found=found.filter(x=>x.mode===mode);
+  }
+  let entries=found.slice((page-1)*size,page*size);
+  if(kind==='item')entries=entries.map(({sources,contents,stats,description,...x})=>x);
+  if(kind==='enemy')entries=entries.map(({drops,layers,...e})=>e).map(await places());
+  return reply(200,{page,hasNext:found.length>page*size,total:found.length,text,...facets,entries});
  };
 }

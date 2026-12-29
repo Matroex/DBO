@@ -4,6 +4,8 @@ import {builtInMaps} from '../character/built-in-maps.mjs';
 import {bossPosition,bossSpeed,bossTouchRadius} from '../client/world-boss-path.mjs';
 import {essenceTiers,validateWorldBosses} from '../content/world-boss-rules.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {publishedRevisionId} from '../content/content-cache.mjs';
+import {chanceWords} from '../content/chance-words.mjs';
 
 // Zapas na opóźnienie między ekranem a serwerem (gracz mógł już zrobić krok dalej).
 const touchSlack=48;
@@ -155,12 +157,13 @@ export async function worldBossBoard(pool,catalog,{now=Date.now()}={}){
  const ids=[...new Set(rules.bosses.flatMap(b=>[b.essence,...b.loot.map(r=>r.itemId)]))];
  const items=new Map((await pool.query("SELECT d.definition_id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r.data]));
  const item=id=>({id,name:items.get(id)?.name??id,image:items.get(id)?.image??null});
+ const word=await chanceWords(pool,await publishedRevisionId(pool));
  return {bosses:rules.bosses.map(boss=>{
   const s=states.get(boss.id),respawnMs=Math.max(0,Number(s?.available_at??0)-now),mapId=respawnMs?null:s?.map_id??null;
   const total=boss.loot.reduce((n,r)=>n+r.weight,0);
   return {id:boss.id,name:boss.name,image:boss.image,level:boss.level??1,respawnMs,mapId,mapName:mapId?names.get(mapId)??mapId:null,fighting:!!s?.fighting,
    essence:{...item(boss.essence),base:items.get(boss.essence)?.base??{}},
-   lootRolls:rules.lootRolls,loot:boss.loot.map(r=>({...item(r.itemId),quantity:r.quantity,chancePct:100*r.weight/total}))};
+   lootRolls:rules.lootRolls,loot:boss.loot.map(r=>({...item(r.itemId),quantity:r.quantity,word:word(100*(1-(1-boss.loot.reduce((n,x)=>n+(x.itemId===r.itemId?x.weight:0),0)/total)**rules.lootRolls),r.itemId,'worldboss:'+boss.id)}))};
  })};
 }
 export function worldBossHandler(auth,pool,catalog){

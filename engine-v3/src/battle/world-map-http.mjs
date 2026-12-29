@@ -8,6 +8,7 @@ import {bossAvailability} from './boss-availability.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {playerLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
 import {effectiveDropChance} from '../../dist/domain/loot.js';
+import {chanceWords} from '../content/chance-words.mjs';
 // Skala NPC z kreatora (scalePct 25–400 %) jak npcSize w main: 34×49 px (26 px szerokości przy wycinku z arkusza).
 const npcScale=(p,kind)=>{
  const pct=Number(p.scalePct);
@@ -33,7 +34,7 @@ async function encounterPreview(c,mapId,enemies,player){
   const d=e.data??{};
   let stats=null;
   try{if(rules)stats=enemyStats(rules,e.mode,e.mode==='mob'&&mapId==='kwatera'&&player?player.level:d.level,e.mode==='mob'?d.combat:d.stats,mapId);}catch{stats=null;}
-  const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>tables[k]?.rows??[])).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
+  const drops=(e.mode==='boss'?d.drops??[]:d.drops??lootKeys(mapId,e.name).flatMap(k=>(tables[k]?.rows??[]).map(r=>k==='common'?{...r,source:'common:world'}:r))).filter(row=>row&&typeof row.itemId==='string'&&Number(row.chancePct)>0);
   if(e.mode==='mob')drops.push(...pvpDrops(mapId,e.id,d.level,player?.bonuses).map(r=>({...r,adjustedPvp:true})));
   lootRows.set(e.id,drops);
   // Poziom z bonusem gildii (mapMobLevel w main); statystyki liczone z poziomu bazowego.
@@ -43,7 +44,9 @@ async function encounterPreview(c,mapId,enemies,player){
  const items=ids.length?new Map((await c.query("SELECT d.definition_id,d.data->>'name' AS name,d.data->>'image' AS image FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=ANY($1::text[])",[ids])).rows.map(r=>[r.definition_id,r])):new Map();
  // Szanse mobów z bonusami postaci, jak formatDropChance w main.
  const chance=r=>!r.adjustedPvp&&player?effectiveDropChance(r.smithBonus?Math.min(100,Number(r.chancePct)+player.smithPct):Number(r.chancePct),player.bonuses):Number(r.chancePct);
- for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,chancePct:chance(r)}));
+ // Gracz dostaje słowo, nigdy procent.
+ const word=await chanceWords(c,rev?.id);
+ for(const [id,drops] of lootRows)result.get(id).drops=drops.map(r=>({itemId:r.itemId,name:items.get(r.itemId)?.name??r.itemId,image:items.get(r.itemId)?.image??null,quantity:Number(r.quantity)||1,word:word(chance(r),r.itemId,'enemy:'+id,r.source)}));
  return result;
 }
 async function mobPreviewPlayer(c,characterId){

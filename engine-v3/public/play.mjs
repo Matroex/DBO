@@ -27,6 +27,7 @@ import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
 import {initHunterPanel} from '/hunter-panel.mjs';
 import {initFishingPanel} from '/fishing-panel.mjs';
+import {initKnowledgePanel} from '/knowledge-panel.mjs';
 import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from '/storage-panel.mjs';
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
@@ -1543,35 +1544,9 @@ marketButton.onclick=()=>{showPage('market','Handel');if(currentPage==='market')
 const cardsButton=document.createElement('button');cardsButton.type='button';cardsButton.dataset.page='cards';cardsButton.textContent='Karty DBOIdle';cardsButton.hidden=true;
 cardsButton.onclick=()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards')void cardsPanel.show();};
 communityMenu.append(communityTitle,rankingButton,marketButton,cardsButton);$('nav').append(communityMenu);
-let knowledgeRequest=0,knowledgePage=1;
-const knowledgeKinds={item:'Przedmiot',race:'Rasa',technique:'Technika',enemy:'Przeciwnik'};
-const qualityNames={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
-async function refreshKnowledge(page=1){
- if(currentPage!=='knowledge'||!id())return;
- const request=++knowledgeRequest,character=id(),kind=$('knowledgeKind').value,q=$('knowledgeQuery').value;
- const current=()=>request===knowledgeRequest&&currentPage==='knowledge'&&id()===character;
- $('knowledgeStatus').textContent='Ładowanie…';$('knowledgeRows').replaceChildren();$('knowledgePrev').hidden=$('knowledgeNext').hidden=true;
- try{
-  const result=await api.knowledge(kind,q,page);if(!current())return;
-  knowledgePage=result.page;
-  for(const entry of result.entries){
-   const row=document.createElement('tr'),name=document.createElement('td'),details=document.createElement('td');
-   name.textContent=entry.name;
-   const fields=[knowledgeKinds[entry.kind]];
-   if(entry.kind==='item'){fields.push(entry.slot,'Poziom '+entry.requiredLevel);if(allowedItemRaces(entry).length)fields.push(allowedItemRaces(entry).map(raceLabel).join(', '));fields.push(entry.qualities.map(x=>qualityNames[x]??x).join(', '));}
-   if(entry.kind==='race')fields.push(entry.creationEnabled?'Dostępna':'Wkrótce');
-   if(entry.kind==='enemy')fields.push(entry.mode==='boss'?'Boss':'Mob','Poziom '+entry.level);
-   details.textContent=fields.filter(Boolean).join(' · ');row.append(name,details);$('knowledgeRows').append(row);
-  }
-  $('knowledgeStatus').textContent=result.entries.length?'Strona '+result.page:'Brak wyników';
-  $('knowledgePrev').hidden=result.page===1;$('knowledgeNext').hidden=!result.hasNext;
- }catch(e){if(current())$('knowledgeStatus').textContent='Nie udało się pobrać katalogu: '+e.message;}
-}
-$('knowledgeForm').onsubmit=e=>{e.preventDefault();void refreshKnowledge(1);};
-$('knowledgeKind').onchange=()=>void refreshKnowledge(1);
-$('knowledgePrev').onclick=()=>void refreshKnowledge(Math.max(1,knowledgePage-1));
-$('knowledgeNext').onclick=()=>void refreshKnowledge(knowledgePage+1);
-const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.pending='1';knowledgeButton.disabled=true;knowledgeButton.textContent='BAZA WIEDZY';$('nav').append(knowledgeButton);
+const knowledgePanel=initKnowledgePanel({api,characterId:id,page:$('knowledgePage'),isVisible:()=>currentPage==='knowledge'});
+const knowledgeButton=document.createElement('button');knowledgeButton.type='button';knowledgeButton.dataset.page='knowledge';knowledgeButton.textContent='BAZA WIEDZY';
+knowledgeButton.onclick=()=>{showPage('knowledge','BAZA WIEDZY');if(currentPage==='knowledge')knowledgePanel.show();};$('nav').append(knowledgeButton);
 // Obrazek gracza albo pierwsza litera nicku. Ten sam obrazek nie jest wczytywany ponownie, więc nie miga.
 function showAvatar(box,p){
  const initial=Array.from(p.name)[0]?.toUpperCase()??'';
@@ -2628,7 +2603,6 @@ function renderBossPanel(side,encounter){
  update();clearInterval(bossClock);bossClock=setInterval(update,1000);
 }
 // Okno „Możliwy drop” jak showDropInfo w main.
-const dropPercent=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:8});
 async function showEncounterDrops(encounter){
  const shade=document.createElement('div');shade.className='world-drop-backdrop';
  const dialog=document.createElement('section');dialog.className='world-drop-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Możliwy drop');
@@ -2651,7 +2625,7 @@ async function showEncounterDrops(encounter){
  for(const drop of encounter.drops){
   const row=document.createElement('div');row.className='world-drop-item';
   const src=artSource(drop.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.style.cssText='width:42px;height:42px;object-fit:contain';row.append(img);}
-  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+dropPercent.format(drop.chancePct)+'%';row.append(label);
+  const label=document.createElement('small');label.textContent=drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+drop.word;row.append(label);
   list.append(row);
  }
  if(!encounter.drops.length)list.textContent='Brak przedmiotów';

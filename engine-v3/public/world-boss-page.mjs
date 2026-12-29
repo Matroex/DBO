@@ -68,11 +68,11 @@ export function initWorldBossPage({api,characterId,travel,openWorld,claimed}){
    for(const line of baseBonusLines(boss.essence.base,value=>percent.format(value)))essence.append(node('small','',line));
    essence.append(node('small','','Wartości dla jakości Pospolitej. Jedna za każde pokonanie.'));
   }
-  const note=!boss.loot.length?'Ten boss nie ma jeszcze '+(boss.essence?'innych ':'')+'przedmiotów.':(boss.pool?'Pula: '+boss.pool+' losowań, dzielona według obrażeń (od 1% co najmniej jedno).':'Losowań z listy: '+boss.lootRolls+'.')+' Szansa dotyczy jednego losowania.';
+  const note=!boss.loot.length?'Ten boss nie ma jeszcze '+(boss.essence?'innych ':'')+'przedmiotów.':(boss.pool?'Pula: '+boss.pool+' losowań, dzielona według obrażeń (od 1% co najmniej jedno). Szansa dotyczy jednego losowania.':'Losowań z listy: '+boss.lootRolls+'. Szansa dotyczy całego pokonania.');
   const list=node('div','world-drop-items');
   for(const drop of boss.loot){
    const row=node('div','world-drop-item');
-   row.append(picture(artSource(drop.image)),node('small','',drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+percent.format(drop.chancePct)+'%'));
+   row.append(picture(artSource(drop.image)),node('small','',drop.name+(drop.quantity>1?' ×'+drop.quantity:'')+' — '+drop.word));
    list.append(row);
   }
   dialog.append(node('h3','',boss.name),essence,node('p','',note),list,close);
