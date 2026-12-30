@@ -347,7 +347,45 @@ function training({training:state},self,act){
 }
 const views={home,members,hq,training,planet,invites,deposit,group,notes,settings,wars,
  economy:ecoView};
-export function guildTabView(tab,data,self,act){return [views[tab](data,self,act)].flat(2);}
+// Dane karty poza gildią i listą członków: te dwie są potrzebne zawsze, bo nagłówek pokazuje nazwę przywódcy.
+const tabParts={home:['notes','activity'],members:[],hq:['hq'],planet:['economy'],training:['training'],wars:['wars'],invites:['invites'],deposit:['economy'],group:[],notes:['notes'],economy:['teleport'],settings:['notes']};
+const partLoaders={
+ notes:async(api,c)=>({notes:await api.guildNotes(c)}),
+ activity:async(api,c)=>({activity:(await api.guildActivity(c)).activity}),
+ economy:async(api,c)=>({economy:(await api.guildEconomy(c)).economy}),
+ invites:async(api,c)=>{const {invites,outgoing}=await api.guildInvites(c);return {invites:invites??[],outgoing:outgoing??[]};},
+ wars:async(api,c)=>({wars:await api.guildWars(c).catch(()=>null)}),
+ teleport:async(api,c)=>({teleport:await api.guildTeleport(c).catch(()=>null)}),
+ hq:async(api,c)=>({hq:await api.guildHq(c).catch(()=>null)}),
+ training:async(api,c)=>({training:await api.guildTraining(c).catch(()=>null)})
+};
+// Pobiera tylko to, co pokazuje otwarta karta. Bez gildii potrzebne są jeszcze otrzymane zaproszenia.
+export async function loadGuildData(api,character,tab){
+ const {guild,creationCosts}=await api.guild(character);
+ const parts=guild?[(async()=>({members:(await api.guildMembers(character)).members}))(),...tabParts[tab].map(part=>partLoaders[part](api,character))]:[partLoaders.invites(api,character)];
+ return Object.assign({guild,creationCosts},...await Promise.all(parts));
+}
+// Dane odwiedzonych kart tej samej gildii zostają, żeby powrót na kartę nie pokazywał pustego okna.
+export const mergeGuildData=(previous,fresh)=>fresh.guild&&previous?.guild?.id===fresh.guild.id?{...previous,...fresh}:fresh;
+// Skład i uprawnienia: ich zmiana dotyczy też nagłówka i przycisków, nie samej listy.
+export const guildRoster=members=>members.map(m=>m.id+':'+[...m.permissions??[]].sort()).sort().join();
+// Licznik stoi na 00:00, dopóki serwer nie zamknie wojny (wolna odpowiedź, zegar klienta przed serwerem). Na każde minione
+// endsAt odświeżamy raz, ponawiamy po odstępie i nigdy w trakcie poprzedniego, bo nowe pobranie unieważniłoby tamto.
+export function warEndRefresh(refresh,retryMs=10000,now=Date.now){
+ const asked=new Map();let running=false;
+ return async ends=>{
+  // Dopiero po czasie końca: licznik pokazuje 00:00 już sekundę wcześniej, a wtedy wojna jeszcze trwa.
+  const time=now(),ended=ends.filter(endsAt=>Date.parse(endsAt)<=time);
+  if(running||!ended.some(endsAt=>!(time-asked.get(endsAt)<retryMs)))return;
+  for(const endsAt of ended)asked.set(endsAt,time);
+  running=true;
+  try{await refresh();}finally{running=false;}
+ };
+}
+export function guildTabView(tab,data,self,act){
+ if(!tabParts[tab].every(part=>part in data))return [h('p',{role:'status'},'Pobieranie danych gildii…')];
+ return [views[tab](data,self,act)].flat(2);
+}
 
 export function leaveDialog(leader,onConfirm,onCancel){
  return h('div',{class:'dbi-guild-dialog'},h('div',{role:'alertdialog','aria-label':'Opuścić gildię?'},h('h3',{},'Opuścić gildię?'),
