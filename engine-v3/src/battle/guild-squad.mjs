@@ -1,6 +1,6 @@
 // Walki o planety: gildia walczy jako jedna postać, której statystyki są sumą statystyk wszystkich jej członków stojących na planecie.
 // Techniki, szanse krytyczne i reszta bonusów pochodzą od najsilniejszego członka (reprezentanta); sumowane są liczby, które decydują o sile.
-import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {loadPlayerSnapshots} from './player-snapshot.mjs';
 import {buildDuelParticipant} from './duel-participants.mjs';
 import {storyEnemySnapshot} from './story-participants.mjs';
 import {loadCombatLayoutMoves} from './combat-layout.mjs';
@@ -18,8 +18,8 @@ const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0)
 // mode 'pvm' (boss kwatery): statystyki i układ walki PvM jak w walkach fabularnych; domyślnie 'pvp' (wojny o planety).
 export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  if(!characterIds.length)throw Error('empty_squad');
- const members=[];
- for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true,pve:mode==='pvm'})});
+ const snapshots=await loadPlayerSnapshots(c,characterIds,revisionId,{mode,squad:true,pve:mode==='pvm'});
+ const members=characterIds.map((id,i)=>({id,snapshot:snapshots[i]}));
  members.sort((a,b)=>power(b.snapshot)-power(a.snapshot)||(a.id<b.id?-1:1));
  const lead=members[0],sum=pick=>members.reduce((total,m)=>total+(Number(pick(m.snapshot))||0),0);
  const snapshot={...structuredClone(lead.snapshot),
