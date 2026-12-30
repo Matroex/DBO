@@ -34,7 +34,7 @@ import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from 
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
-import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
+import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -366,14 +366,15 @@ async function refreshTeleport(){
  }catch{}
 }
 setInterval(()=>void refreshTeleport(),2500);
+const warEnded=warEndRefresh(()=>refreshGuild(true));
 setInterval(()=>{
- let ended=false;
+ const ends=[];
  for(const el of document.querySelectorAll('.dbi-war-left')){
   const left=Math.max(0,Math.floor((Date.parse(el.dataset.endsAt)-Date.now())/1000));
   el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
-  if(!left)ended=true;
+  ends.push(el.dataset.endsAt);
  }
- if(ended&&currentPage==='guild'&&!busy)void refreshGuild(true);
+ if(currentPage==='guild'&&!busy)void warEnded(ends);
 },1000);
 function clearGuildView(){
  guildRequest++;guildData=null;closeGuildLeave();showGuildMessage('');$('guildStatus').textContent='';renderGuild();
