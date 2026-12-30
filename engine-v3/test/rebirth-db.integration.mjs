@@ -212,6 +212,8 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  validateRebirthRules(published.data);
  // Węzeł 1 zmienił już pierwszy test tego pliku (kolejne rewizje kopiują jego zmianę).
  assert.deepEqual(published.data.tree.paths.ki.slice(1),defaultRebirthRules.tree.paths.ki.slice(1));
+ assert.deepEqual(published.data.tree.paths.endurance.slice(1),defaultRebirthRules.tree.paths.endurance.slice(1));
+ assert.deepEqual(published.data.tree.kiRules,defaultRebirthRules.tree.kiRules);
  // Nowa rewizja z włączonym odrodzeniem.
  const c=await pool.connect();let revision;
  try{
@@ -271,4 +273,29 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  assert.equal(state.hero.kiTree.manual,true);
  assert.equal((await service.read(player.id,hero.id)).tree.auto,false);
  assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'ki',node:0,level:1})).tree.auto,true);
+});
+
+test('[T-011] ścieżka Wytrzymałości: zakup, umiejętności w układzie, trening i walka',async t=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ t.after(()=>pool.end());
+ const suffix='en'+Date.now().toString(36),auth=new AuthService(pool),service=new RebirthService(pool);
+ const player=await auth.register('rb_'+suffix,'test-password'),hero=await new CharacterService(pool).create(player.id,{name:'Rb '+suffix,raceId:'saiyan'});
+ // Rewizja z włączonym odrodzeniem została po poprzednim teście.
+ const {rows:[{id:revision}]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+ await pool.query("INSERT INTO character_rebirth(character_id,count,points,bonuses,baselines) VALUES($1,1,100,'{}','{}')",[hero.id]);
+ for(let node=0;node<16;node++)await service.tree(player.id,hero.id,{action:'unlock',path:'endurance',node,level:0});
+ const {snapshot}=await loadPlayerState(pool,hero.id,revision,{mode:'pvp'});
+ assert.deepEqual(Object.keys(snapshot.kiTree).filter(k=>k.startsWith('end')).sort(),['endBastion','endCharge','endDrain','endFury','endMountain','endReflect','endRegen','endSecond','endStone','endStrength','endWave','endWill']);
+ const layout=await combatLayoutHandler({authenticate:async()=>({id:player.id})},pool)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+hero.id+'/combat-layout/pvp');
+ assert.deepEqual(layout.body.tree,[{id:'wave'},{id:'regen'},{id:'charge'}]);
+ const moves=[...Array(21).fill(null)];moves[0]='tree:charge';
+ await saveCombatLayout(pool,hero.id,revision,'pvp',moves);
+ assert.deepEqual((await loadCombatLayoutMoves(pool,hero.id,revision,'pvp'))[0],{kind:'tree',id:'charge'});
+ assert.equal((await loadTrainingModifiers(pool,hero.id,revision)).enduranceTrainingPct,1.5);
+ const state={hero:{hp:1,ki:1,waveEnabled:false}};
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.endCharge.value,100.1);
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'endurance',node:0,level:0})).tree.auto,false);
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.manual,true);
 });
