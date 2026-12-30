@@ -1,24 +1,26 @@
 // [T-009] Ścieżka Energii KI: te same liczby dla walk turowych (duel/turn) i walk na mapie (world-attacks).
 export interface KiNode {value:number;extra:number;cost:number;cooldown:number}
-export type KiSkill='kiZap'|'kiDrain'|'kiOverload'|'endWave'|'endRegen'|'endCharge'|'strCrush'|'strDaze'|'strRage';
-export type KiSkillName='zap'|'drain'|'overload'|'wave'|'regen'|'charge'|'crush'|'daze'|'rage';
+export type KiSkill='kiZap'|'kiDrain'|'kiOverload'|'endWave'|'endRegen'|'endCharge'|'strCrush'|'strDaze'|'strRage'|'spdStrike'|'spdConfuse'|'spdPerfect';
+export type KiSkillName='zap'|'drain'|'overload'|'wave'|'regen'|'charge'|'crush'|'daze'|'rage'|'strike'|'confuse'|'perfect';
 export type KiEffect=KiSkill|'kiAttack'|'kiShare'|'kiIgnore'|'kiEndurance'|'kiMind'|'kiAura'|'kiDisintegrate'|'kiAwaken'|'kiDominance'
  // [T-011] Ścieżka Wytrzymałości (węzły 5–15).
  |'endStrength'|'endReflect'|'endStone'|'endDrain'|'endBastion'|'endMountain'|'endWill'|'endSecond'|'endFury'
  // [T-012] Ścieżka Siły (węzły 5–15).
- |'strVigor'|'strWeak'|'strTwin'|'strFrenzy'|'strWrath'|'strGiant'|'strSurge'|'strFinish'|'strThird';
+ |'strVigor'|'strWeak'|'strTwin'|'strFrenzy'|'strWrath'|'strGiant'|'strSurge'|'strFinish'|'strThird'
+ // [T-013] Ścieżka Szybkości (węzły 5–15).
+ |'spdCounter'|'spdMomentum'|'spdLastDodge'|'spdWind'|'spdFlurry'|'spdTempo'|'spdBurst'|'spdReply'|'spdBlade';
 // manual: gracz wyłączył samoczynne odpalanie umiejętności na mapie.
 export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:KiSkillName[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat';shares?:Omit<KiStats,'ki'>;weak?:{rolls:number;hits:number;points:number};rageAutoPct?:number};
 export interface KiStats {strength:number;speed:number;endurance:number;intelligence:number;ki:number}
-export const kiSkillIds:Readonly<Record<KiSkillName,KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge',crush:'strCrush',daze:'strDaze',rage:'strRage'};
+export const kiSkillIds:Readonly<Record<KiSkillName,KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge',crush:'strCrush',daze:'strDaze',rage:'strRage',strike:'spdStrike',confuse:'spdConfuse',perfect:'spdPerfect'};
 // Domyślne kolejności; kreator może je zmienić (tree.kiRules).
 const auraOrder:(keyof KiStats)[]=['strength','speed','endurance','intelligence','ki'];
-export const kiSkillOrder:KiSkillName[]=['overload','drain','zap','regen','wave','charge','rage','crush','daze'];
+export const kiSkillOrder:KiSkillName[]=['overload','drain','zap','regen','wave','charge','rage','crush','daze','perfect','confuse','strike'];
 
-// [T-009][T-011][T-012] Rzuty na starcie walki: `extra`% więcej w wymienionych statystykach, każdy rzut osobno.
+// [T-009][T-011][T-012][T-013] Rzuty na starcie walki: `extra`% więcej w wymienionych statystykach, każdy rzut osobno.
 const allStats=['strength','speed','endurance','intelligence','ki'] as const;
 export function kiWakes(t:KiTree){
- return ([['kiAwake',t.kiAwaken,['ki']],['kiAwake',t.endWill,['endurance']],['frenzy',t.strFrenzy,allStats],['surge',t.strSurge,['strength']]] as const)
+ return ([['kiAwake',t.kiAwaken,['ki']],['kiAwake',t.endWill,['endurance']],['frenzy',t.strFrenzy,allStats],['surge',t.strSurge,['strength']],['burst',t.spdBurst,['speed']]] as const)
   .flatMap(([flag,node,stats])=>node?[{flag,node,stats}]:[]);
 }
 // [T-012] Węzeł 6: rzut 0…rolls−1; trafiony słaby punkt dostaje swoją ranę, a rana rośnie o `value`% zadanych obrażeń.
@@ -54,15 +56,17 @@ export function kiSelf(t:KiTree,me:KiStats){
  return {...add,attack:add.strength*t.perStrength+part(t.kiAttack),armor:add.endurance*t.perEndurance};
 }
 // Bierne 9, 12, 15: co zostaje przeciwnikowi (ułamek każdej statystyki), co przechodzi na mnie (12) i premia do bazy moich technik.
-export function kiFoe(t:KiTree,ki:number,foe:Partial<KiStats>,endurance=0){
+export function kiFoe(t:KiTree,ki:number,foe:Partial<KiStats>,endurance=0,me?:KiStats){
+ // [T-013] Węzeł 11: wszystkie statystyki i bonusy przeciwnika mnożone przez `tempo`.
+ const tempo=1-Math.min(100,t.spdTempo?.value??0)/100;
  const theirs=foe.ki??0,lead=Math.max(0,ki-theirs);
  const gain={strength:0,speed:0,endurance:0,intelligence:0,ki:0};
  const taken=(stat:keyof KiStats)=>{
-  const have=foe[stat]??0;if(have<=0)return 1;
+  const have=foe[stat]??0;if(have<=0)return tempo;
   let off=stat==='intelligence'?ki*(t.kiMind?.value??0)/100:0;
   const aura=t.kiAura;
   if(aura&&(t.auraOrder??auraOrder).indexOf(stat)<aura.value){gain[stat]=Math.max(0,Math.min(lead,have*aura.extra/100,have-off));off+=gain[stat];}
-  return Math.max(0,1-off/have);
+  return Math.max(0,1-off/have)*tempo;
  };
  const dominance=t.kiDominance;
  // Przewaga w pełnych procentach, najwyżej `extra` (przeciwnik bez KI = pełny limit).
@@ -71,9 +75,17 @@ export function kiFoe(t:KiTree,ki:number,foe:Partial<KiStats>,endurance=0){
  // [T-011] Węzły 11 i 9: przewaga wytrzymałości. 11 dodaje jej część do każdej statystyki, 9 daje obronę i HP (`tough`).
  const theirEndurance=foe.endurance??0,more=Math.max(0,endurance-theirEndurance),mountain=more*(t.endMountain?.value??0)/100;
  if(mountain)for(const stat of Object.keys(gain) as (keyof KiStats)[])gain[stat]+=mountain;
+ // [T-013] Węzeł 6: cała przewaga szybkości (× siła węzła) do siły i KI. Węzeł 8: za każdy 1% przewagi reszta statystyk rośnie o siłę węzła.
+ const faster=Math.max(0,(me?.speed??0)-(foe.speed??0)),momentum=faster*(t.spdMomentum?.value??0)/100;
+ gain.strength+=momentum;gain.ki+=momentum;
+ const wind=t.spdWind;
+ if(wind&&me&&faster>0){
+  const lead=Math.min(wind.extra,(foe.speed??0)>0?Math.floor(faster/foe.speed!*100):Infinity);
+  for(const stat of ['strength','endurance','intelligence','ki'] as const)gain[stat]+=me[stat]*lead*wind.value/100;
+ }
  const bastion=t.endBastion;
  const tough=bastion&&more>0?Math.min(bastion.extra,theirEndurance>0?Math.floor(more/theirEndurance*100):Infinity)*bastion.value:0;
- return {...left,tough,gain:{...gain,attack:gain.strength*t.perStrength,armor:gain.endurance*t.perEndurance},techniqueBase:percent*(dominance?.value??0)};
+ return {...left,tempo,tough,gain:{...gain,attack:gain.strength*t.perStrength,armor:gain.endurance*t.perEndurance},techniqueBase:percent*(dominance?.value??0)};
 }
 // Umiejętność gotowa: odnowienie jak w technikach (tura − ostatnie użycie > odnowienie) i starcza KI.
 // Koszt: porażenie % maks. KI, wyssanie punkty KI, przeładowanie % aktualnego KI.

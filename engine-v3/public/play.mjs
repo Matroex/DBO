@@ -2361,7 +2361,7 @@ function renderActivityClock(){
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
 // [T-009][T-011] Umiejętności drzewka: nazwa i ikona węzła.
-const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end'],crush:['Miażdżący Cios','04','str'],daze:['Przytłoczenie','10','str'],rage:['Szał','16','str']};
+const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end'],crush:['Miażdżący Cios','04','str'],daze:['Przytłoczenie','10','str'],rage:['Szał','16','str'],strike:['Błyskawiczny Cios','04','spd'],confuse:['Dezorientacja','10','spd'],perfect:['Nienaganny Unik','16','spd']};
 function combatArt(action){
  if(action.startsWith('tree:')){
   const img=document.createElement('img');img.alt='';img.draggable=false;const [,node,path='ki']=treeSkillArt[action.slice(5)];img.src='/engine-art/ui/rebirth/'+path+'-'+node+'.webp';

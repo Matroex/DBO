@@ -41,7 +41,7 @@ export function applyKiTree(h,p,random){
  }
  if(p.kiTree.strTwin)h.twin??=random()*100<p.kiTree.strTwin.value;
  const add=kiSelf(p.kiTree,start);
- p.kiFight=start.ki;p.endFight=start.endurance;p.strFight=start.strength;
+ p.kiFight=start.ki;p.endFight=start.endurance;p.strFight=start.strength;p.fight=start;
  for(const key of ['strength','speed','endurance','intelligence','ki'])a[key]=Math.max(0,start[key]+add[key]);
  p.attack={...p.attack,min:p.attack.min+add.attack,max:p.attack.max+add.attack};
  p.armor+=add.armor;

@@ -1,4 +1,4 @@
-import {type CombatRules} from './combat.js';
+import {type CombatRules,damageAfterArmor,effectiveArmor} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type KiTree,kiSkillIds,kiSkillCost,kiFury,kiWeak} from './ki-tree.js';
 import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
@@ -50,6 +50,8 @@ export interface Fighter {
  twin?:number;landed?:number;crushed?:boolean;wounds?:number[];rage?:{turns:number;pct:number}|undefined;
  // [43b] Tury włączonej formy (premia rosnąca) i obrażenia przyjęte, oddawane na jej koniec.
  formTurns?:number;formDamage?:number|undefined;
+ // [T-013] Szybkość: licznik zwykłych ataków (węzeł 9) i perfekcyjny unik (16).
+ swings?:number;perfect?:{turns:number}|undefined;
 }
 export const statKeys=['strength','speed','endurance','intelligence','ki'] as const;
 export type Stat=typeof statKeys[number];
@@ -100,7 +102,7 @@ export const tickAbsorbed=(a:Absorbed|undefined)=>a&&a.turns>0?{...a,turns:a.tur
 // Koszt w % aktualnego HP nie zabija.
 export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floor(hp*pct/100));
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
-export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'|'kiTree'|'backlash'|'windUsed'|'endCharge'|'rage'>;
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'|'kiTree'|'backlash'|'windUsed'|'endCharge'|'rage'|'perfect'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean};
 export type Move={kind:'normal'}|{kind:'tree';id:keyof typeof kiSkillIds}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
@@ -205,13 +207,27 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   const stored=a.formDamage??0,release=endReleaseDamage(stored,a.buffEffects);a.formDamage=undefined;
   if(release>0&&a.hp>0&&d.hp>0)events.push({kind:'technique',counter:true,damage:blocked(a.passive?.divine??a.buffEffects?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,release)});
  };
+ // [T-013] Węzły 5 i 13: po uniku kontra od szybkości i cios za część ataku. Ogłuszony nie kontruje, a kontra nie wywołuje kontry.
+ let idle=false;
+ const riposte=()=>{
+  const flat=d.kiTree?.spdCounter,reply=d.kiTree?.spdReply;
+  if(d.stunTurns>0)return;
+  const stop=!!a.perfect||mode==='pvp'&&(a.protectedUntil??0)>=round||!!passiveOf(a)?.blockNonDivine&&!passiveOf(d)?.divine;
+  const speed=d.speed*(1+(d.formStats?.speed??0)/100),attack=d.attack*(1+(d.formStats?.strength??0)/100)+speed*(d.kiTree?.spdBlade?.value??0)/100;
+  const hit=(tree:string,damage:number)=>{if(damage>0&&a.hp>0&&d.hp>0)events.push({kind:'reflect',tree,damage:stop?0:hurt(a,damage)});};
+  // Obie kontry to ataki: obrona działa, uniku i krytyka nie ma.
+  const through=(raw:number)=>damageAfterArmor(r,raw,effectiveArmor(r,a.armor,0,false));
+  if(flat)hit('counter',through(speed*flat.value/100));
+  if(reply)hit('reply',through(attack*reply.value/100));
+ };
+ const dodge=()=>{events.push({kind:'dodge'});riposte();};
  const finish=()=>{
   if(!a.buffTurns)releaseForm();
   if(d.guardTurns>0)d.guardTurns--;
   if(!a.buffTurns)endForm(a);
   // [T-012] Dobicie: tarcze nie ratują, Szał i ochrona w PvP tak.
   const last=a.kiTree?.strFinish;
-  if(last&&a.hp>0&&d.hp>0&&d.hp<(d.maxHp??d.hp)*last.value/100&&!(mode==='pvp'&&(d.protectedUntil??0)>=round)){d.shield=d.techShield=0;events.push({kind:'technique',tree:'execute',damage:hurt(d,0,d.hp)});}
+  if(last&&!idle&&a.hp>0&&d.hp>0&&d.hp<(d.maxHp??d.hp)*last.value/100&&!(mode==='pvp'&&(d.protectedUntil??0)>=round)){d.shield=d.techShield=0;events.push({kind:'technique',tree:'execute',damage:hurt(d,0,d.hp)});}
   // [T-011] Wysysanie Sił od zadanych w tej turze obrażeń, potem oddane obrażenia obu stron. Powalony nie odbija.
   const drain=a.kiTree?.endDrain;
   if(drain&&a.hp>0)heal(a,'hp',events.reduce((n,e)=>n+(e.kind==='hit'||e.kind==='technique'?e.damage??0:0),0)*drain.value/100,events);
@@ -226,6 +242,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  // [T-012] Szał chroni przez `extra` tur przeciwnika po włączeniu.
  if(a.rage)a.rage=a.rage.turns>1?{...a.rage,turns:a.rage.turns-1}:undefined;
+ // [T-013] Perfekcyjny unik liczy tury tak samo jak Szał.
+ if(a.perfect)a.perfect=a.perfect.turns>1?{turns:a.perfect.turns-1}:undefined;
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
  // [T-009] Dezintegracja: losuje się co turę, a po trafieniu zabiera część maks. HP do końca walki, także przy ogłuszeniu.
  const melt=a.kiTree?.kiDisintegrate;
@@ -252,7 +270,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const released=beginTurn(a,events);
  if(released>0){events.push({kind:'technique',counter:true,damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,released)});if(d.hp<=0)return finish();}
  if(a.charge)a.charge={...a.charge,turns:a.charge.turns-1};
- if(a.stunTurns>0){a.stunTurns--;events.push({kind:'stunned'});return finish();}
+ if(a.stunTurns>0){a.stunTurns--;idle=true;events.push({kind:'stunned'});return finish();}
  const weakened=a.weaken&&a.weaken.turns>0?a.weaken.pct:0;a.weaken=tick(a.weaken);
  // Naładowana technika strzela zamiast ruchu z układu.
  const fired=a.charge&&a.charge.turns<=0?a.charge.move:undefined;
@@ -284,26 +302,30 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(!fired&&move.kind==='tree'){
   const node=a.kiTree?.[kiSkillIds[move.id]],key='tree:'+move.id,last=a.lastTechniqueRound[key];
   const busy=move.id==='overload'&&a.kiOverload||move.id==='wave'&&d.quake||move.id==='charge'&&a.endCharge||move.id==='regen'&&a.hp>=(a.maxHp??a.hp)
-   ||move.id==='crush'&&d.crushed||move.id==='daze'&&d.stunTurns>0||move.id==='rage'&&a.rage;
+   ||move.id==='crush'&&d.crushed||(move.id==='daze'||move.id==='confuse')&&d.stunTurns>0||move.id==='rage'&&a.rage||move.id==='perfect'&&a.perfect;
   if(node&&!busy&&(last===undefined||round-last>node.cooldown)){
    const cost=kiSkillCost(kiSkillIds[move.id],node,a.ki,a.maxKi??a.ki);
    if(a.ki>=cost){
     a.ki-=cost;a.lastTechniqueRound[key]=round;
-    // Regeneracja, Szał i Ostatni Szturm zawsze się udają: ich siła to procent, nie szansa.
+    // Perfekcyjny unik celu omija też obrażenia i kontrole z umiejętności.
+    const untouched=blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round||!!d.perfect;
+    // Regeneracja, Szał, Ostatni Szturm i Błyskawiczny Cios zawsze się udają: ich siła to procent, nie szansa.
     if(move.id==='regen'){heal(a,'hp',(a.maxHp??a.hp)*node.value/100,events);const e=events.at(-1);if(e)e.tree='regen';}
     else if(move.id==='charge'){a.endCharge={turns:Math.round(node.extra),amount:a.armor*node.value/100};events.push({kind:'charge',tree:'charge'});}
     else if(move.id==='rage'){a.rage={turns:Math.round(node.extra),pct:node.value};events.push({kind:'rage',tree:'rage'});}
-    // [T-012] Boska forma blokuje też Zmiażdżenie i Przytłoczenie.
-    else if(!roll(node.value)||(move.id==='crush'||move.id==='daze')&&blocked(mine?.divine))events.push({kind:'treeMiss',tree:move.id});
+    else if(move.id==='strike')events.push({kind:'technique',tree:'strike',damage:untouched?0:hurt(d,node.value+a.speed*(1+(a.formStats?.speed??0)/100)*node.extra/100)});
+    // [T-012] Boska forma blokuje też Zmiażdżenie, Przytłoczenie i Dezorientację.
+    else if(!roll(node.value)||(move.id==='crush'||move.id==='daze'||move.id==='confuse')&&(blocked(mine?.divine)||d.perfect))events.push({kind:'treeMiss',tree:move.id});
     else if(move.id==='crush'){d.crushed=true;d.armor*=Math.max(0,1-node.extra/100);events.push({kind:'crush',tree:'crush'});}
-    else if(move.id==='daze'){d.stunTurns=Math.max(d.stunTurns,Math.round(node.extra));events.push({kind:'stun',tree:'daze'});}
+    else if(move.id==='daze'||move.id==='confuse'){d.stunTurns=Math.max(d.stunTurns,Math.round(node.extra));events.push({kind:'stun',tree:move.id});}
+    else if(move.id==='perfect'){a.perfect={turns:Math.round(node.extra)};events.push({kind:'evasion',tree:'perfect'});}
     else if(move.id==='wave'){
      d.quake=(a.endurance??0)*node.extra/100;
-     events.push({kind:'technique',tree:'wave',damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,d.quake)});
+     events.push({kind:'technique',tree:'wave',damage:untouched?0:hurt(d,d.quake)});
     }
     else if(move.id==='zap'){
      const raw=a.kiStat*(1+(a.formStats?.ki??0)/100)*node.extra/100;
-     events.push({kind:'technique',tree:'zap',damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,raw)});
+     events.push({kind:'technique',tree:'zap',damage:untouched?0:hurt(d,raw)});
     }else if(move.id==='drain'){
      const amount=d.ki*node.extra/100;d.ki-=amount;a.ki=Math.max(a.ki,Math.min(a.maxKi??a.ki,a.ki+amount));events.push({kind:'kiDrain',tree:'drain',amount});
     }else{a.kiOverload=node.extra;events.push({kind:'overload',tree:'overload'});}
@@ -337,11 +359,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const extras=Number(mode==='pvp'&&roll(a.doubleAttackPct??0))+Number(roll(mine?.extraAttack?.chancePct??0))+(a.twin??0);
  // [42a] Powrót do życia przerywa pozostałe ciosy, inaczej ta sama seria od razu zabija.
  let rose=false;
- for(let strike=0;strike<=extras&&d.hp>0&&!rose;strike++){
+ for(let strike=0;strike<=extras&&d.hp>0&&a.hp>0&&!rose;strike++){
  const basicExtra=strike>0;
+ // [T-013] Węzeł 15: część szybkości dochodzi do ataku i obrażeń technik.
+ const blade=net(a.speed,'speed',a,d)*(a.kiTree?.spdBlade?.value??0)/100;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage+(shot.baseDamage>0?a.kiBase??0:0),mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered+(shot.baseDamage>0?a.endCharge?.amount??0:0):net(a.attack,'attack',a,d)+(a.endCharge?.amount??0))*kiFury(a.kiTree,a.hp,a.maxHp)*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
+ let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage+(shot.baseDamage>0?a.kiBase??0:0),mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered+(shot.baseDamage>0?(a.endCharge?.amount??0)+blade:0):net(a.attack,'attack',a,d)+(a.endCharge?.amount??0)+blade)*kiFury(a.kiTree,a.hp,a.maxHp)*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=(1+(a.kiOverload??0)/100)*(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
  const shotPierce=shot?fx?.pierce?.pct??0:0,formPierce=mine?.pierce?.pct??0;
@@ -352,31 +376,35 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  // [42a] Seria zwykłych ataków: każdy cios pełny (inaczej niż seria technik).
  const flurry=shot?undefined:mine?.basicSeries;
  if(flurry&&roll(flurry.chancePct))factors=Array<number>(basicSeriesHits(flurry,boosted(a.strength??0,'strength',a),boosted(d.endurance??0,'endurance',d))).fill(1);
+ // [T-013] Węzeł 9: co `extra`. zwykły atak to seria `value` pełnych ciosów.
+ const combo=a.kiTree?.spdFlurry;
+ if(combo&&!shot&&!basicExtra&&(a.swings=(a.swings??0)+1)%Math.max(1,Math.round(combo.extra))===0)factors=Array<number>(Math.max(factors.length,Math.round(combo.value))).fill(1);
  const sure=!!shot&&!!fx?.unavoidable,crit=shot?fx?.crit:undefined;
  // Jeden rzut na atak, również przy siedmiu pociskach Działa KI.
  if(mode==='pvp'&&!sure){
-  if(d.incomingCount!==undefined && ++d.incomingCount%5===0){events.push({kind:'dodge'});continue;}
+  if(d.incomingCount!==undefined && ++d.incomingCount%5===0){dodge();continue;}
   if((d.protectedUntil??0)<round&&roll(d.angelDodgePct??0))d.protectedUntil=round+1;
   if((d.protectedUntil??0)>=round){events.push({kind:'angelDodge'});continue;}
  }
  if(blocked(mine?.divine||shot?.divine)){events.push({kind:'blocked'});continue;}
- const evadePct=sure?0:Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0);
+ // [T-013] Perfekcyjny unik omija każdy cios, także nieuchronny.
+ const evadePct=d.perfect?100:sure?0:Math.max(d.evade&&d.evade.turns>0?d.evade.pct:0,theirs?.dodge?.chancePct??0);
  // Seria: każdy cios chybia osobno. Salwa Działa KI i pojedynczy cios: jeden rzut na atak.
  const perHit=!volley&&!support&&factors.length>1;
- if(!perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
+ if(!perHit&&roll(evadePct)){dodge();continue;}
  if(shot&&support){shotLanded=true;continue;}
  // Seria to jeden atak: ogłuszenie, krwawienie i zniszczenie losują się po niej raz.
  let attackDamage=0;
  const destroy=()=>{if(mode==='pvp'&&d.hp>0&&!d.frozen&&!d.destroyed&&roll(a.destructionPct??0)){d.destroyed=true;events.push({kind:'destruction'});}};
  for(const factor of factors){
- if(d.hp<=0||rose)break;
- if(perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
- const ignore=shot?a.kiTree?.kiIgnore?.value:undefined,base=shot?{...a.technique,...ignore&&{techniqueIgnorePct:ignore}}:a.normal;
- const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,
+ if(d.hp<=0||a.hp<=0||rose)break;
+ if(perHit&&roll(evadePct)){dodge();continue;}
+ const ignore=shot?a.kiTree?.kiIgnore?.value:undefined,base=shot?{...a.technique,...ignore&&{techniqueIgnorePct:ignore}}:a.normal,last=d.kiTree?.spdLastDodge;
+ const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,...last&&{secondDodgeFromPct:last.extra-last.value},
   ...(crit?{criticalChancePct:base.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
   bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,
   firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:(d.endCharge?0:net(d.armor,'armor',d,a))*(1-pierce/100)*(volley?1:factor),attackerSpeed:net(a.speed,'speed',a,d),defenderSpeed:net(d.speed,'speed',d,a),technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,net(d.intelligence,'intelligence',d,a),net(a.intelligence,'intelligence',a,d))-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
- if(result.dodged){events.push({kind:'dodge'});continue;}
+ if(result.dodged){dodge();continue;}
  if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
  const wound=kiWeak(a.kiTree,d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1),random);
  const revived=d.revived,damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1)+wound.bonus);rose=!!d.revived&&!revived;events.push({kind:shot?'technique':'hit',damage,critical:result.critical,...wound.weak&&{tree:'weak'}});
@@ -392,7 +420,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(!shot&&attackDamage>0&&d.hp>0){
  destroy();
  const stun=!basicExtra&&move.kind==='stun'&&move.rank>0?move.rank*active.stunPerRankPct+a.stunChancePct:mode==='pvp'?a.stunChancePct:0;
- if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=active.stunRounds;events.push({kind:'stun'});}
+ if(stun>0&&roll(stunChance(stun,d.stunResistancePct))){d.stunTurns=Math.max(d.stunTurns,active.stunRounds);events.push({kind:'stun'});}
  const bleed=(!basicExtra&&move.kind==='bleed'?move.rank*active.bleedPerRankPct:0)+(mode==='pvp'?a.bleedChancePct??0:0);
  if(roll(mode==='pvp'?stunChance(bleed,d.bleedResistance??0):bleed)){d.bleedTurns=active.bleedRounds;d.bleedDamage=attackDamage*active.bleedDamagePct/100;events.push({kind:'bleed'});}
  }

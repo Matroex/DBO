@@ -63,17 +63,25 @@ function awaken(f:Fighter,random:()=>number):Fighter{
   ...f.strength!==undefined&&{strength:f.strength+more.strength},...f.endurance!==undefined&&{endurance:f.endurance+more.endurance},
   attack:f.attack+more.strength*t.perStrength,armor:f.armor+more.endurance*t.perEndurance};
 }
+// [T-013] Węzeł 11 działa też na procentowe bonusy przeciwnika (ciosy i szanse); ujemne zostają.
+const bonuses=['criticalChancePct','criticalBonusPct','penetrationPct','averageDamagePct','outgoingRacePct','incomingRacePct','criticalReductionPct','techniqueReductionPct','extraTechniqueReductionPct'] as const;
+function slowed(f:Fighter,left:number):Fighter{
+ const less=(n:number)=>n>0?n*left:n;
+ const hit=(h:Fighter['normal'])=>{const out={...h};for(const k of bonuses){const n=out[k];if(n!==undefined)out[k]=less(n);}return out;};
+ return {...f,normal:hit(f.normal),technique:hit(f.technique),stunChancePct:less(f.stunChancePct),stunResistancePct:less(f.stunResistancePct),
+  ...f.bleedChancePct!==undefined&&{bleedChancePct:less(f.bleedChancePct)},...f.doubleAttackPct!==undefined&&{doubleAttackPct:less(f.doubleAttackPct)}};
+}
 function kiStart(f:Fighter,foe:Fighter):Fighter{
  if(!f.kiTree&&!foe.kiTree)return f;
- const own=f.kiTree?kiSelf(f.kiTree,kiStats(f)):null,mine=f.kiTree?kiFoe(f.kiTree,f.kiStat,kiStats(foe),f.endurance??0):null;
- const theirs=foe.kiTree?kiFoe(foe.kiTree,foe.kiStat,kiStats(f),foe.endurance??0):null;
+ const own=f.kiTree?kiSelf(f.kiTree,kiStats(f)):null,mine=f.kiTree?kiFoe(f.kiTree,f.kiStat,kiStats(foe),f.endurance??0,kiStats(f)):null;
+ const theirs=foe.kiTree?kiFoe(foe.kiTree,foe.kiStat,kiStats(f),foe.endurance??0,kiStats(foe)):null;
  const tough=1+(mine?.tough??0)/100;
  // [T-012] Węzły 5 i 11 porównują statystyki ze startu walki.
  const lead=kiLead(f.kiTree,f.strength??0,kiStats(foe)),crit=(hit:Fighter['normal'])=>({...hit,criticalBonusPct:hit.criticalBonusPct+lead.crit});
  // Węzeł 12: to, co traci przeciwnik, dostaje właściciel.
  const gain=mine?.gain,next=(value:number,stat:keyof KiStats,add=0)=>Math.max(0,value*(theirs?.[stat]??1)+add+(gain?.[stat]??0));
- return {...f,attack:Math.max(0,f.attack*(theirs?.strength??1)+(own?.attack??0)+(gain?.attack??0)),armor:Math.max(0,f.armor*(theirs?.endurance??1)+(own?.armor??0)+(gain?.armor??0))*tough,hp:f.hp*tough+lead.extraHp,
-  ...lead.crit&&{normal:crit(f.normal),technique:crit(f.technique)},
+ return {...f,...theirs&&theirs.tempo<1?slowed(f,theirs.tempo):null,attack:Math.max(0,f.attack*(theirs?.strength??1)+(own?.attack??0)+(gain?.attack??0)),armor:Math.max(0,f.armor*(theirs?.endurance??1)+(own?.armor??0)+(gain?.armor??0))*tough,hp:f.hp*tough+lead.extraHp,
+  ...lead.crit&&{normal:crit(theirs&&theirs.tempo<1?slowed(f,theirs.tempo).normal:f.normal),technique:crit(theirs&&theirs.tempo<1?slowed(f,theirs.tempo).technique:f.technique)},
   ...f.strength!==undefined&&{strength:next(f.strength,'strength',own?.strength)},...f.endurance!==undefined&&{endurance:next(f.endurance,'endurance',own?.endurance)},
   speed:next(f.speed,'speed',own?.speed),intelligence:next(f.intelligence,'intelligence',own?.intelligence),kiStat:next(f.kiStat,'ki',own?.ki),
   ...mine?.techniqueBase&&{kiBase:mine.techniqueBase}};

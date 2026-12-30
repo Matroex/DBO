@@ -68,11 +68,11 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   const waves=await loadDungeonWaves(c,revisionId,clockRules,{base:hero.level,legacy:true});
   const tower={...initialManualTower(waves.rules.floors),level:hero.level};
   Object.assign(state,{manualTower:tower});
-  placeFloor(tower,weakenEnemies(waves.floor(0,now),snapshot.equipment,false,clockRules,now));
+  placeFloor(tower,weakenEnemies(waves.floor(0,now),snapshot.equipment,false,clockRules,now,snapshot.kiTree));
  }
  if(dungeon)Object.assign(state,{dungeonShape:await loadHighTowerRules(c,revisionId)});
  if(!dungeon&&e.mode==='mob'&&e.mapId!=='kwatera')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
- weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
+ weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now,snapshot.kiTree);
  // World Boss atakuje w tempie postaci (szybkość i szybkość ataku), a nie w tempie zwykłego bossa.
  if(worldBoss)for(const x of state.enemies){x.intervalMs=heroInterval(x.speed,state.worldBoss.stats.attackSpeedPct,false,clockRules);x.nextAttack=now+x.intervalMs;}
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
@@ -90,7 +90,7 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  }
  // W Wieży Mocy przeciwnicy powstają w trakcie walki i niosą swoje statystyki.
  const hit=e=>{let h=enemies.get(e.id);if(!h&&tower&&e.stats)enemies.set(e.id,h=worldHitInputs(p.snapshot,e,random));if(!h)throw Error('Unknown battle enemy');return h;};
- const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment):undefined;
+ const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at,p.snapshot.kiTree);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment,p.snapshot.kiTree):undefined;
  const {combat,techniques,statusRules,beanRules}=await battleRules(c,row.revision_id);
  const bossAttacks=await revisionDefinitions(c,row.revision_id,'technique',tower?towerAttackIds:[]);
  const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment,bossAttacks.get(cast.id)):undefined;

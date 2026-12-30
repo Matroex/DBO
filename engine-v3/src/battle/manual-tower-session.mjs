@@ -77,7 +77,7 @@ export async function stepManualTower(pool,{characterId,battleId,accountId,expec
   const {combat,techniques,statusRules}=await battleRules(c,row.revision_id);
   const context={combat,techniques,statusRules,clock,regen,monsterReductionPct,bossReductionPct,random:Math.random,slots,formOption:tower.formOption,applyForm,
    outgoing:(e,w)=>hit(e).outgoing(w),incoming:e=>hit(e).incoming(),
-   nextFloor:(floor,at)=>{const next=waves.floor(floor,at);return next&&weakenEnemies(next,snapshot.equipment,false,clock,at);}};
+   nextFloor:(floor,at)=>{const next=waves.floor(floor,at);return next&&weakenEnemies(next,snapshot.equipment,false,clock,at,snapshot.kiTree);}};
   const loot=state.pendingLoot??[];
   for(const input of inputs){
    const at=state.started+(tower.tick+1)*manualTowerTickMs;

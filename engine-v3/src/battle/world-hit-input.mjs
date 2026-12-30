@@ -25,7 +25,10 @@ export function worldHitInputs(player,enemy,random){
  const enemyRace=raceKey(e.race??enemy.race),playerRace=raceKey(player.character?.race_id);
  const raceBonus=(prefix,key)=>key?gear(prefix+key):0;
  // [T-009] Bierne Energii KI przeciw temu wrogowi (siła to jego atak, wytrzymałość to obrona).
- const tree=player.kiTree,foe=tree?kiFoe(tree,player.kiFight,e,player.endFight):null;
+ const tree=player.kiTree,foe=tree?kiFoe(tree,player.kiFight,e,player.endFight,player.fight):null;
+ // [T-013] Węzeł 11: bonusy przeciwnika (statystyki robią to niżej przez `foe`).
+ const tempo=foe?.tempo??1;
+ if(tempo<1)for(const key of Object.keys(e))if(/^(?:critChance|critDamage|armorPenetration|criticalDamageReduction|techniqueReductionPct|raceDamage_|raceReduction_)/.test(key)&&e[key]>0)e[key]*=tempo;
  if(foe){
   for(const [key,factor] of Object.entries({attack:foe.strength,defense:foe.endurance,speed:foe.speed,endurance:foe.endurance}))if(e[key]!==undefined)e[key]*=factor;
  }
@@ -39,6 +42,6 @@ export function worldHitInputs(player,enemy,random){
  const lead=kiLead(tree,player.strFight??0,{strength:(e.strength??0)*factors.attack,endurance:(e.endurance??0)*factors.defense,intelligence:e.intelligence??0});
  return {
  outgoing(wave){return {...base,...wave&&kiShot,...endShot,endurance:(e.endurance??0)*factors.defense,attack:wave?0:sampleAttack(player.attack,random)+(gain?.attack??0),armor:e.defense,attackerSpeed:player.attributes.speed+(gain?.speed??0),defenderSpeed:e.speed,technique:wave,penetrationPct:b.armorPenetration,criticalChancePct:wave?b.techniqueCritChance:b.critChance,criticalBonusPct:(wave?b.techniqueCritDamage:b.critDamage)+lead.crit,criticalReductionPct:e.criticalDamageReduction??0,averageDamagePct:gear(wave?'averageTechniqueDamagePct':'averageDamagePct'),techniqueReductionPct:e.techniqueReductionPct??0,outgoingRacePct:raceBonus('raceDamage_',enemyRace),incomingRacePct:playerRace?e['raceReduction_'+playerRace]??0:0};},
- incoming(){return {...base,attack:e.attack*(1-Math.min(100,gear('enemyAttackReductionPct'))/100),armor,...foe?.tough&&{tough:foe.tough},...lead.extraHp&&{extraHp:lead.extraHp},attackerSpeed:e.speed,defenderSpeed:player.attributes.speed+(gain?.speed??0),penetrationPct:Math.max(0,(e.armorPenetration??0)-gear('armorBoostPct')),criticalChancePct:Math.max(0,(e.critChance??0)-gear('critChanceReduction')),criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)+gear('damageReductionPct')};}
+ incoming(){return {...base,attack:e.attack*(1-Math.min(100,gear('enemyAttackReductionPct'))/100),armor,...foe?.tough&&{tough:foe.tough},...lead.extraHp&&{extraHp:lead.extraHp},...(tree?.spdCounter||tree?.spdReply)&&{foeArmor:e.defense},...tempo<1&&{enemyKiFactor:tempo},attackerSpeed:e.speed,defenderSpeed:player.attributes.speed+(gain?.speed??0),penetrationPct:Math.max(0,(e.armorPenetration??0)-gear('armorBoostPct')),criticalChancePct:Math.max(0,(e.critChance??0)-gear('critChanceReduction')),criticalBonusPct:e.critDamage??0,criticalReductionPct:b.criticalDamageReduction,outgoingRacePct:playerRace?e['raceDamage_'+playerRace]??0:0,incomingRacePct:raceBonus('raceReduction_',enemyRace)+gear('damageReductionPct')};}
  };
 }
