@@ -7,9 +7,13 @@ import {CharacterService} from '../src/character/service.mjs';
 import {grantExperience} from '../src/character/progression.mjs';
 import {RebirthService} from '../src/character/rebirth.mjs';
 import {rebirthBonuses} from '../src/character/rebirth-counters.mjs';
-import {validateRebirthRules} from '../src/content/rebirth-rules.mjs';
+import {validateRebirthRules,defaultRebirthRules} from '../src/content/rebirth-rules.mjs';
 import {loadPlayerState} from '../src/battle/player-snapshot.mjs';
 import {rollPvmZenkai} from '../src/battle/world-rewards.mjs';
+import {loadTrainingModifiers} from '../src/character/training-service.mjs';
+import {saveCombatLayout,loadCombatLayoutMoves} from '../src/battle/combat-layout.mjs';
+import {refreshWorldPlayer} from '../src/battle/world-player.mjs';
+import {combatLayoutHandler} from '../src/battle/combat-layout-http.mjs';
 import {publicCharacterProfile} from '../src/character/ranking-http.mjs';
 
 test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',async t=>{
@@ -93,7 +97,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  const other=await auth.register('rbo_'+suffix,'test-password');
  await assert.rejects(service.read(other.id,hero.id),/not_found/);
  await assert.rejects(service.rebirth(other.id,hero.id,0),/not_found/);
- await assert.rejects(service.tree(other.id,hero.id,{action:'unlock',path:'strength',nodes:0}),/not_found/);
+ await assert.rejects(service.tree(other.id,hero.id,{action:'unlock',path:'strength',node:0,level:0}),/not_found/);
 
  // Zajęta postać się nie odradza; każda zajętość osobno.
  const blocked=async(error,insert,args,table)=>{
@@ -139,7 +143,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  await assert.rejects(service.rebirth(player.id,hero.id,1),/rebirth_locked/);
  assert.equal((await publicCharacterProfile(pool,hero.id)).profile.rebirths,1);
  // Drzewko: węzły bez siły i kosztu nie są do kupienia. Ustawiamy węzły 1–2 i reset jak w kreatorze.
- await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'strength',nodes:0}),/tree_node_closed/);
+ await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'strength',node:0,level:0}),/tree_node_closed/);
  const publish=async change=>{
   const c=await pool.connect();
   try{
@@ -159,7 +163,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
   for(const nodes of Object.values(data.tree.paths))Object.assign(nodes[0],{value:100,cost:2});
   Object.assign(data.tree.paths.strength[1],{effect:'spirit',value:3,cost:1});
  });
- const unlock=(nodes,path='strength')=>service.tree(player.id,hero.id,{action:'unlock',path,nodes});
+ const unlock=(node,path='strength',level=0)=>service.tree(player.id,hero.id,{action:'unlock',path,node,level});
  // Dwa kliknięcia naraz kupują jeden węzeł.
  const gate=await pool.connect();
  let bought;
@@ -173,8 +177,10 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  assert.equal(bought.find(r=>r.status==='rejected').reason.message,'rebirth_conflict');
  await assert.rejects(unlock(1,'speed'),/tree_path_locked/);
  const tree=(await unlock(1)).tree;
- assert.equal(tree.path,'strength');assert.equal(tree.nodes,2);assert.equal(tree.free,after.points-3);
+ assert.equal(tree.path,'strength');assert.deepEqual(tree.levels.slice(0,3),[1,1,0]);assert.equal(tree.free,after.points-3);
  await assert.rejects(unlock(2),/tree_node_closed/);
+ // Węzeł 2 ma jeden poziom, węzeł 1 po jednym odrodzeniu najwyżej jeden z jednego.
+ await assert.rejects(unlock(1,'strength',1),/tree_node_closed/);
  assert.equal((await rebirthBonuses(pool,hero.id)).spirit,Math.round(((after.bonuses.spirit??0)+3)*1000)/1000);
 
  // Węzeł 1: Zenkai Power po walce PvM, do statystyki wylosowanej z pięciu.
@@ -185,13 +191,84 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  assert.ok(Number((await one('SELECT zenkai_strength FROM character_power_tower WHERE character_id=$1',[hero.id])).zenkai_strength)>0);
 
  // Reset za Zeni: bez pieniędzy odmowa, z pieniędzmi punkty wracają, ścieżka zostaje.
- const reset=()=>service.tree(player.id,hero.id,{action:'reset',path:'strength',nodes:2});
+ const reset=()=>service.tree(player.id,hero.id,{action:'reset',path:'strength',node:0,level:2});
  await assert.rejects(reset(),/insufficient_funds/);
  await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'zeni',80) ON CONFLICT(character_id,currency_id) DO UPDATE SET balance=80",[hero.id]);
  const cleared=(await reset()).tree;
- assert.equal(cleared.nodes,0);assert.equal(cleared.path,'strength');assert.equal(cleared.free,after.points);
+ assert.ok(cleared.levels.every(n=>n===0));assert.equal(cleared.path,'strength');assert.equal(cleared.free,after.points);
  assert.equal((await one("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='zeni'",[hero.id])).balance,'30');
  // +50% EXP (i ułamek z bonusu „Poziom ponad ścianę”).
  await grant(100);
  assert.ok(['150','155'].includes((await level()).experience));
+});
+
+test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening i walka',async t=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ t.after(()=>pool.end());
+ const suffix='ki'+Date.now().toString(36),auth=new AuthService(pool),service=new RebirthService(pool);
+ const player=await auth.register('rb_'+suffix,'test-password'),hero=await new CharacterService(pool).create(player.id,{name:'Rb '+suffix,raceId:'saiyan'});
+ // Migracja wpisała do opublikowanej treści to samo, co domyślne zasady w kodzie (nazwy można zmieniać w kreatorze).
+ const {rows:[published]}=await pool.query("SELECT r.id,d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.definition_id='rebirth'");
+ validateRebirthRules(published.data);
+ // Węzeł 1 zmienił już pierwszy test tego pliku (kolejne rewizje kopiują jego zmianę).
+ assert.deepEqual(published.data.tree.paths.ki.slice(1),defaultRebirthRules.tree.paths.ki.slice(1));
+ // Nowa rewizja z włączonym odrodzeniem.
+ const c=await pool.connect();let revision;
+ try{
+  await c.query('BEGIN');
+  revision=(await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[published.id])).rows[0].id;
+  await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[published.id,revision]);
+  await c.query("UPDATE content_definitions SET data=data||'{\"enabled\":true}'::jsonb WHERE revision_id=$1 AND definition_id='rebirth'",[revision]);
+  await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[published.id]);
+  await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[revision]);
+  await c.query('COMMIT');
+ }finally{c.release();}
+ const snapshot=async()=>(await loadPlayerState(pool,hero.id,revision,{mode:'pvp'})).snapshot;
+ const plain=await snapshot();
+ await pool.query("INSERT INTO character_rebirth(character_id,count,points,bonuses,baselines) VALUES($1,1,100,'{}','{}')",[hero.id]);
+ assert.deepEqual({...await snapshot(),rebirth:undefined},{...plain,rebirth:undefined},'bez węzłów ta sama postać do walki');
+ const unlock=(node,level)=>service.tree(player.id,hero.id,{action:'unlock',path:'ki',node,level});
+ await assert.rejects(unlock(1,0),/tree_node_closed/,'poprzedni węzeł zamknięty');
+ await unlock(0,0);await unlock(0,1);
+ await assert.rejects(unlock(0,2),/tree_node_closed/,'2 poziomy na odrodzenie');
+ await assert.rejects(unlock(0,1),/rebirth_conflict/);
+ for(let node=1;node<16;node++)await unlock(node,0);
+ await unlock(10,1);
+ const view=(await service.read(player.id,hero.id)).tree;
+ assert.equal(view.free,100-20);/* węzeł 1 kosztuje tu 2 */assert.deepEqual(view.levels,[2,1,1,1,1,1,1,1,1,1,2,1,1,1,1,1]);
+ const treed=await snapshot();
+ assert.deepEqual(Object.keys(treed.kiTree).sort(),['auraOrder','drainBase','kiAttack','kiAura','kiAwaken','kiDisintegrate','kiDominance','kiDrain','kiEndurance','kiIgnore','kiMind','kiOverload','kiShare','kiZap','perEndurance','perStrength','shares','skillOrder','worldBossImmune']);
+ assert.equal(treed.kiTree.kiDrain.cost,4500);assert.equal(treed.rebirth.overLevel,50);
+ // Układ walki dostaje ruchy kupionych węzłów.
+ const layout=await combatLayoutHandler({authenticate:async()=>({id:player.id})},pool)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+hero.id+'/combat-layout/pvp');
+ assert.deepEqual(layout.body.tree,[{id:'zap'},{id:'drain'},{id:'overload'}]);
+ assert.equal((await loadTrainingModifiers(pool,hero.id,revision)).kiTrainingPct,2);
+ // Rewizja sprzed migracji 233 (trzymają ją trwające walki), włączona: czyta się, zamiast rzucać invalid_content_definition.
+ const old=await pool.connect();let oldRevision;
+ try{
+  await old.query('BEGIN');
+  oldRevision=(await old.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[revision])).rows[0].id;
+  await old.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[revision,oldRevision]);
+  const {rows:[{data}]}=await old.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND definition_id='rebirth'",[oldRevision]);
+  delete data.tree.levelsPerRebirth;delete data.tree.kiRules;
+  for(const nodes of Object.values(data.tree.paths))for(const n of nodes)for(const key of ['step','levels','extra','kiCost','kiCostStep','cooldown'])delete n[key];
+  await old.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1 AND definition_id='rebirth'",[oldRevision,JSON.stringify(data)]);
+  await old.query('COMMIT');
+ }finally{old.release();}
+ const past=(await loadPlayerState(pool,hero.id,oldRevision,{mode:'pvm',pve:true})).snapshot;
+ assert.ok(Object.values(past.rebirth).every(Number.isFinite));
+ // Układ PvP: umiejętność drzewka staje się ruchem w pojedynku.
+ const moves=[...Array(21).fill(null)];moves[0]='tree:drain';
+ await saveCombatLayout(pool,hero.id,revision,'pvp',moves);
+ assert.deepEqual((await loadCombatLayoutMoves(pool,hero.id,revision,'pvp'))[0],{kind:'tree',id:'drain'});
+ // Mapa: parametry ścieżki trafiają na postać w walce.
+ const state={hero:{hp:1,ki:1,waveEnabled:false}};
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.kiZap.value,20);assert.equal(state.hero.kiAwake,false);assert.equal(state.hero.kiTree.manual,undefined);
+ // Wyłącznik samoczynnych umiejętności jest zapamiętany dla postaci i trafia do walki na mapie.
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'ki',node:0,level:0})).tree.auto,false);
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.manual,true);
+ assert.equal((await service.read(player.id,hero.id)).tree.auto,false);
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'ki',node:0,level:1})).tree.auto,true);
 });

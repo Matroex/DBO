@@ -2,15 +2,36 @@
 import {h} from '/guild-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
-// [ścieżka, nazwa, tło, położenie 16 węzłów w % obrazu według rysunków właściciela]
+// [ścieżka, nazwa, tło, położenie 16 węzłów w % obrazu według rysunków właściciela (rozsunięte do odstępu 16% szerokości, żeby kafelki 15% się nie stykały), ile % wysokości obrazu pokazać (niżej jest pusto)]
 const paths=[
- ['intelligence','Inteligencja','a',[[48.0,5.4],[48.8,20.6],[48.8,38.3],[49.2,50.1],[32.4,54.5],[33.2,43.2],[66.7,44.5],[68.3,55.3],[35.3,31.3],[65.0,31.8],[85.8,38.7],[84.1,16.1],[12.7,15.3],[8.9,39.4],[87.0,59.3],[10.4,61.2]]],
- ['ki','Energia KI','b-plomien',[[48.3,4.3],[48.3,19.5],[48.3,32.5],[35.4,43.6],[61.2,43.6],[31.1,24.1],[63.1,24.4],[69.1,33.0],[25.7,33.6],[81.1,36.1],[14.9,27.8],[17.8,13.5],[36.5,12.6],[58.1,12.8],[74.5,13.3],[49.4,52.1]]],
- ['strength','Siła','c-piesc',[[47.8,4.9],[49.9,12.5],[40.1,13.3],[31.2,14.8],[60.1,12.6],[49.9,26.2],[74.4,21.8],[51.8,39.2],[53.0,58.1],[54.7,75.6],[84.6,12.2],[12.1,24.2],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]]],
- ['speed','Szybkość','d-but',[[47.3,5.9],[46.9,23.5],[32.4,32.0],[59.2,40.5],[33.2,43.9],[54.2,50.0],[37.3,54.8],[76.4,56.1],[83.0,36.6],[70.6,25.4],[82.8,15.5],[9.3,14.7],[20.7,22.9],[18.9,37.6],[9.5,55.8],[51.1,32.9]]],
- ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.6],[72.6,28.4],[35.8,27.2],[54.9,38.4],[39.6,41.0],[70.7,42.0],[53.7,55.4],[52.8,62.1],[38.1,61.1],[66.1,62.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]]]
+ ['intelligence','Inteligencja','a',[[48,5.4],[48.8,20.6],[49.7,38.3],[49.2,50.1],[32.4,54.5],[33.2,43.2],[66.7,44.5],[68.3,55.3],[33.7,31.3],[65.7,31.8],[85.8,38.7],[84.1,16.1],[12.7,15.3],[8.9,39.4],[87,59.3],[10.4,61.2]],67],
+ ['ki','Energia KI','b-plomien',[[50.4,5.3],[47.9,25.3],[47.9,35.3],[34.4,45.3],[61.2,45.3],[31.1,23.8],[63.9,25.3],[67.1,35.3],[28.3,33.8],[83.1,36.1],[12.3,27.8],[17.8,13.5],[34.4,12.6],[58.1,15.3],[74.5,13.3],[50.4,55.3]],61],
+ ['strength','Siła','c-piesc',[[47.8,5.3],[53.2,15.3],[37.2,15.3],[21.2,14.5],[69.2,12.2],[49.9,26.2],[74.4,22.2],[51.8,39.2],[53,58.1],[54.7,75.6],[85.2,12.2],[12.1,24.5],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]],81],
+ ['speed','Szybkość','d-but',[[47.3,5.9],[46.9,21.7],[33.5,33.2],[59.2,41.7],[33.5,43.9],[54.2,51.7],[37.3,54.8],[76.4,56.1],[83,36.6],[70.6,25.4],[82.8,15.4],[9.3,13.2],[20.7,23.2],[17.5,37.6],[9.5,55.8],[51.1,31.7]],66],
+ ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.5],[72.6,28.4],[35.8,27.2],[55.1,38.5],[39.1,41],[71.1,42],[53.7,53.2],[52.3,63.2],[36.3,61.1],[68.3,63.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]],69]
 ];
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
+const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
+const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
+// [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
+const effects={
+ zenkaiPvm:v=>v+'% szansy na Zenkai Power po walce PvM',overLevel:v=>'+'+v+'% zdobywanego doświadczenia',trainings:v=>'+'+v+'% bazowej wartości treningu',
+ kiZap:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na obrażenia równe '+p+'% Twojej KI. Koszt '+k+'% maks. KI, odnowienie '+t+' tur',
+ kiAttack:v=>'ataki silniejsze o '+v+'% Twojej KI',kiShare:v=>v+'% KI przechodzi po równo na siłę, szybkość, wytrzymałość i inteligencję',
+ kiIgnore:v=>v+'% obrażeń technik pomija redukcję obrażeń technik',kiEndurance:v=>'wytrzymałość +'+v+'% Twojej KI',kiMind:v=>'inteligencja przeciwnika −'+v+'% Twojej KI',
+ kiDrain:(v,k,p,t)=>v+'% szansy na wyssanie '+p+'% KI przeciwnika. Koszt '+k+' KI, odnowienie '+t+' tur',
+ kiTraining:v=>'+'+v+'% wyniku treningu KI',
+ kiAura:(v,k,p,t,n)=>'gdy masz więcej KI, przeciwnik traci tę różnicę (najwyżej '+p+'% statystyki): '+stats.slice(0,n).join(', '),
+ kiDisintegrate:(v,k,p)=>p+'% szansy co turę, po trafieniu przeciwnik traci '+v+'% maks. HP co turę do końca walki',
+ kiAwaken:(v,k,p)=>v+'% szansy na KI większą o '+p+'% w walce',
+ kiDominance:(v,k,p)=>'+'+v+' do bazowych obrażeń technik za każdy 1% przewagi KI (liczone do '+p+'%)',
+ kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur'
+};
+function effectText(node,level){
+ // Węzeł 15: siła to 1. poziom, przyrost od 2.
+ const value=Math.round((node.value+node.step*(node.effect==='kiDominance'?level-1:level))*1000)/1000,cost=node.kiCost+node.kiCostStep*level;
+ return Object.hasOwn(effects,node.effect)?effects[node.effect](pl(value),pl(cost),pl(node.extra),node.cooldown,value):'+'+pl(value)+'% (bonus kategorii)';
+}
 const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_locked:'Drzewko otwiera się po pierwszym odrodzeniu.',rebirth_conflict:'Stan się zmienił. Spróbuj jeszcze raz.',tree_path_locked:'Masz już wybraną inną ścieżkę.',tree_node_closed:'Tego węzła nie da się teraz kupić.',tree_points:'Masz za mało punktów odrodzenia.',insufficient_funds:'Masz za mało Zeni.'};
 
 export function initRebirthTree({root,api,characterId,changed}){
@@ -25,10 +46,10 @@ export function initRebirthTree({root,api,characterId,changed}){
   root.querySelector('header').after(tabs);root.append(box);
   return {tabs,box};
  }
- async function send(action,nodes){
+ async function send(action,node,level){
   if(busy)return;
   const id=characterId(),path=shown;busy=true;message='';paint();
-  try{await api.rebirthTree(id,action,path,nodes);}
+  try{await api.rebirthTree(id,action,path,node,level);}
   catch(e){message=errors[e.message]??'Nie udało się zapisać drzewka.';}
   finally{busy=false;}
   if(id===characterId())await changed();
@@ -36,37 +57,50 @@ export function initRebirthTree({root,api,characterId,changed}){
  function paint(){
   if(!data)return;
   parts??=build();
-  const tree=data.tree,[,label,background,places]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
-  const bought=tree.path===shown?tree.nodes:0,locked=!!tree.path&&tree.path!==shown;
-  const open=i=>!locked&&i===bought&&!!nodes[i].effect&&nodes[i].value>0&&nodes[i].cost>0;
-  const stage=h('div',{class:'dbi-tree-stage'},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
-   const state=i<bought?'kupiony':open(i)?'dostepny':'zablokowany';
-   const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(i<bought?'kupiony':open(i)?'dostępny':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
-    i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}));
-   button.style.left=x+'%';button.style.top=y+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
+  const tree=data.tree,[,label,background,places,height]=paths.find(p=>p[0]===shown),nodes=tree.paths[shown];
+  const locked=!!tree.path&&tree.path!==shown,levels=tree.path===shown?tree.levels:nodes.map(()=>0),total=levels.reduce((a,b)=>a+b,0);
+  // Najwyżej tyle poziomów węzła na odrodzenie, ile ustawia kreator; kolejny węzeł otwiera 1. poziom poprzedniego.
+  const ready=i=>!!nodes[i].effect&&nodes[i].value+nodes[i].step>0&&nodes[i].cost>0,cap=i=>Math.min(nodes[i].levels,tree.levelsPerRebirth*data.count);
+  const open=i=>!locked&&ready(i)&&(!i||levels[i-1]>0)&&levels[i]<cap(i);
+  const stage=h('div',{class:'dbi-tree-stage '+shown},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
+   const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
+   const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(levels[i]?'poziom '+levels[i]+', ':'')+(open(i)?'dostępny':levels[i]?'kupiony':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
+    shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},h('i',{},String(levels[i]))):'');
+   button.style.left=x+'%';button.style.top=y*100/height+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
    return button;
   }));
-  const node=nodes[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
+  const board=h('div',{class:'dbi-tree-board'},stage);board.style.setProperty('--ratio',String(62.5/height));
+  stage.style.aspectRatio='500 / '+8*height;stage.firstChild.style.height=1e4/height+'%';
+  const node=nodes[selected],level=levels[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
   if(node.description)info.push(h('p',{},node.description));
   if(!node.effect)info.push(h('p',{},'Ten węzeł jest jeszcze pusty.'));
-  else if(!node.value||!node.cost)info.push(h('p',{},'Ten węzeł nie ma jeszcze ustawionej siły i kosztu.'));
-  else info.push(h('p',{},'Efekt: +'+node.value.toLocaleString('pl-PL')+'% · koszt: '+node.cost+' pkt'));
-  if(selected<bought)info.push(h('p',{},'Kupiony.'));
+  else if(!ready(selected))info.push(h('p',{},'Ten węzeł nie ma jeszcze ustawionej siły i kosztu.'));
+  else{
+   info.push(h('p',{},'Poziom '+level+' / '+node.levels+' · koszt poziomu: '+node.cost+' pkt'));
+   if(level)info.push(h('p',{},'Teraz: '+effectText(node,level)));
+   if(level<node.levels)info.push(h('p',{},'Następny poziom: '+effectText(node,level+1)));
+   if(level&&level<node.levels&&level>=cap(selected))info.push(h('p',{},'Kolejny poziom po następnym odrodzeniu (poziomów na odrodzenie: '+tree.levelsPerRebirth+').'));
+  }
   if(open(selected)){
    const button=h('button',{type:'button',class:'dbi-rb-button',onclick:()=>{
-    if(confirmClick(tree.path?'Kupić węzeł za '+node.cost+' pkt?':'Ścieżkę wybierasz na zawsze. Kupić węzeł 1 ścieżki '+label+' za '+node.cost+' pkt?'))void send('unlock',bought);
-   }},'Odblokuj');
+    if(confirmClick(tree.path?'Kupić poziom za '+node.cost+' pkt?':'Ścieżkę wybierasz na zawsze. Kupić węzeł 1 ścieżki '+label+' za '+node.cost+' pkt?'))void send('unlock',selected,level);
+   }},level?'Ulepsz':'Odblokuj');
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
-  if(bought&&tree.resetZeni){
-   const reset=h('button',{type:'button',class:'dbi-tree-reset',onclick:()=>{if(confirmClick('Zresetować węzły za '+tree.resetZeni+' Zeni? Punkty wrócą, ścieżka zostaje.'))void send('reset',bought);}},'Zresetuj punkty ('+tree.resetZeni+' Zeni)');
+  // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
+   const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
+   toggle.disabled=busy;info.push(toggle);
+  }
+  if(total&&tree.resetZeni){
+   const reset=h('button',{type:'button',class:'dbi-tree-reset',onclick:()=>{if(confirmClick('Zresetować węzły za '+tree.resetZeni+' Zeni? Punkty wrócą, ścieżka zostaje.'))void send('reset',0,total);}},'Zresetuj punkty ('+tree.resetZeni+' Zeni)');
    reset.disabled=busy;info.push(reset);
   }
   parts.box.replaceChildren(
-   h('p',{class:'dbi-rb-points'},'Wolne punkty odrodzenia: '+tree.free),
+   h('p',{class:'dbi-tree-points'},'Wolne punkty odrodzenia:',h('strong',{},String(tree.free))),
    h('div',{class:'dbi-tree-paths'},...paths.map(([id,name])=>h('button',{type:'button','aria-pressed':String(id===shown),onclick:()=>{shown=id;selected=0;message='';paint();}},name+(tree.path===id?' ✓':'')))),
-   h('p',{},tree.path?(locked?'Podgląd. Wybrana ścieżka: '+paths.find(p=>p[0]===tree.path)[1]+'.':'Twoja ścieżka.'):'Możesz obejrzeć wszystkie ścieżki. Wybierzesz jedną na zawsze.'),
-   stage,h('div',{class:'dbi-tree-info'},...info),h('p',{class:'dbi-rb-message','aria-live':'polite'},message));
+   h('p',{class:'dbi-tree-note'},tree.path?(locked?'Podgląd. Wybrana ścieżka: '+paths.find(p=>p[0]===tree.path)[1]+'.':'Twoja ścieżka.'):'Możesz obejrzeć wszystkie ścieżki. Wybierzesz jedną na zawsze.'),
+   h('div',{class:'dbi-tree-main'},board,h('div',{class:'dbi-tree-info'},...info)),h('p',{class:'dbi-rb-message','aria-live':'polite'},message));
  }
  return {set(next){
   if(!next){parts?.tabs.remove();parts?.box.remove();parts=null;data=null;root.classList.remove('show-tree');return;}

@@ -1,5 +1,6 @@
 import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
+import {type KiTree,kiSkillIds,kiSkillCost} from './ki-tree.js';
 import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
 export type ActiveSkillRules={guardRounds:number;guardPerRankPct:number;stunRounds:number;stunPerRankPct:number;bleedRounds:number;bleedPerRankPct:number;bleedDamagePct:number;kiStrikeBasePct:number;kiStrikePerRankPct:number};
@@ -41,6 +42,8 @@ export interface Fighter {
  // Premie i dodatkowe HP przemiany włączonej w walce (% statystyk, punkty HP).
  formStats?:Record<Stat,number>|undefined;formHp?:number|undefined;formLock?:string;
  revived?:boolean;
+ // [T-009] Ścieżka Energii KI: parametry, premia do bazy technik, przeładowanie i dezintegracja na tej postaci.
+ kiTree?:KiTree|undefined;kiBase?:number;kiOverload?:number;disintegrate?:number;
  // [43b] Tury włączonej formy (premia rosnąca) i obrażenia przyjęte, oddawane na jej koniec.
  formTurns?:number;formDamage?:number|undefined;
 }
@@ -96,8 +99,8 @@ export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floo
 export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean};
-export type Move={kind:'normal'}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
-export interface TurnEvent {kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number;amount?:number;counter?:boolean}
+export type Move={kind:'normal'}|{kind:'tree';id:keyof typeof kiSkillIds}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
+export interface TurnEvent {tree?:string;kind:string;damage?:number;critical?:boolean;buffPct?:number;kiCost?:number;hpCost?:number;amount?:number;counter?:boolean}
 // Efekty włączonej przemiany: w PvM stale, w PvP dopóki trwa jej premia.
 const passiveOf=(f:EffectState,buffed=(f.buffTurns??0)>0)=>f.passive??(buffed?f.buffEffects:undefined);
 // Tarcza i kumulacja przemiany muszą działać, zanim przeciwnik zaatakuje.
@@ -198,6 +201,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  };
  if(a.hp<=0||d.hp<=0)return {actor:a,target:d,events};
  if(a.bleedTurns>0){a.bleedTurns--;const damage=mode==='pvp'&&(a.protectedUntil??0)>=round?0:hurt(a,a.bleedDamage*(1-(a.guardTurns>0?a.guardReduction:0)));events.push({kind:'bleedTick',damage});if(a.hp<=0)return finish();}
+ // [T-009] Dezintegracja: losuje się co turę, a po trafieniu zabiera część maks. HP do końca walki, także przy ogłuszeniu.
+ const melt=a.kiTree?.kiDisintegrate;
+ if(melt&&!d.disintegrate&&roll(melt.extra))d.disintegrate=melt.value;
+ if(d.disintegrate){
+  const damage=mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,(d.maxHp??d.hp)*d.disintegrate/100);
+  events.push({kind:'technique',tree:'disintegrate',damage});if(d.hp<=0)return finish();
+ }
  // [42a] Koszt utrzymania formy; ogłuszenie nie zużywa jej tur, więc i KI.
  if(a.stunTurns<=0&&(a.buffTurns??0)>0&&a.buffEffects?.kiUpkeep?.pct){
   const kiCost=payUpkeep(a,a.buffEffects);
@@ -237,6 +247,24 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
    events.push({kind:'transformation',buffPct:a.buffPct,kiCost,hpCost});return finish();
   }
  }
+ // [T-009] Umiejętność drzewka zabiera turę; bez odnowienia, KI albo węzła zostaje zwykły atak.
+ if(!fired&&move.kind==='tree'){
+  const node=a.kiTree?.[kiSkillIds[move.id]],key='tree:'+move.id,last=a.lastTechniqueRound[key];
+  if(node&&!(move.id==='overload'&&a.kiOverload)&&(last===undefined||round-last>node.cooldown)){
+   const cost=kiSkillCost(kiSkillIds[move.id],node,a.ki,a.maxKi??a.ki);
+   if(a.ki>=cost){
+    a.ki-=cost;a.lastTechniqueRound[key]=round;
+    if(!roll(node.value))events.push({kind:'treeMiss',tree:move.id});
+    else if(move.id==='zap'){
+     const raw=a.kiStat*(1+(a.formStats?.ki??0)/100)*node.extra/100;
+     events.push({kind:'technique',tree:'zap',damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,raw)});
+    }else if(move.id==='drain'){
+     const amount=d.ki*node.extra/100;d.ki-=amount;a.ki=Math.max(a.ki,Math.min(a.maxKi??a.ki,a.ki+amount));events.push({kind:'kiDrain',tree:'drain',amount});
+    }else{a.kiOverload=node.extra;events.push({kind:'overload',tree:'overload'});}
+    return finish();
+   }
+  }
+ }
  if(!fired&&move.kind==='guard'&&move.rank>0){a.guardTurns=active.guardRounds;a.guardReduction=move.rank*active.guardPerRankPct/100;events.push({kind:'guard'});return finish();}
  let tech=fired;
  if(fired)a.charge=undefined;
@@ -267,9 +295,9 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const basicExtra=strike>0;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage,mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
+ let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage+(shot.baseDamage>0?a.kiBase??0:0),mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
- if(shot)attack*=(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
+ if(shot)attack*=(1+(a.kiOverload??0)/100)*(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
  const shotPierce=shot?fx?.pierce?.pct??0:0,formPierce=mine?.pierce?.pct??0;
  // [46b] PvP: przebicie techniki i formy mnoży się jak inne źródła; poza PvP liczy się wyższe.
  const pierce=a.normal.stacked?shotPierce+(100-shotPierce)*formPierce/100:Math.max(shotPierce,formPierce);
@@ -297,7 +325,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  for(const factor of factors){
  if(d.hp<=0||rose)break;
  if(perHit&&roll(evadePct)){events.push({kind:'dodge'});continue;}
- const base=shot?a.technique:a.normal;
+ const ignore=shot?a.kiTree?.kiIgnore?.value:undefined,base=shot?{...a.technique,...ignore&&{techniqueIgnorePct:ignore}}:a.normal;
  const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,
   ...(crit?{criticalChancePct:base.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
   bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,

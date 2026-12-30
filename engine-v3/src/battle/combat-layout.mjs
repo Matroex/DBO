@@ -5,7 +5,7 @@ export function validateCombatLayout(moves){
  if(!Array.isArray(moves)||moves.length!==21)throw Error('invalid_combat_layout');
  return Array.from(moves,m=>{
   if(m===null||m==='normal')return null;
-  if(typeof m!=='string'||!( /^(?:tech|gather):[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
+  if(typeof m!=='string'||!( /^(?:tech|gather):[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||/^tree:(?:zap|drain|overload)$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
   return m;
  });
 }
@@ -20,6 +20,8 @@ export function resolveCombatLayout(moves,ranks,owned){
  const ids=techniqueIds(owned);
  return validateCombatLayout(moves).map(m=>{
   if(m===null)return {kind:'normal'};
+  // [T-009] Umiejętność drzewka; bez kupionego węzła silnik robi z niej zwykły atak.
+  if(m.startsWith('tree:'))return {kind:'tree',id:m.slice(5)};
   if(!m.startsWith('skill:')){
    if(isLocked(m,ids))throw Error('technique_locked');
    const [prefix,...rest]=m.split(':');

@@ -1,5 +1,6 @@
 import type {CombatRules} from './combat.js';
 import type {TechniqueRules} from './techniques.js';
+import {kiSelf,kiFoe,type KiStats} from './ki-tree.js';
 import {resolveTurn,startEffects,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
 interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
@@ -49,11 +50,26 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
  if(foe.enemyDefensePct)f.armor*=Math.max(0,1-foe.enemyDefensePct/100);
  return f;
 }
+// [T-009] Bierne Energii KI: raz na początku walki, obie strony od statystyk sprzed biernych.
+const kiStats=(f:Fighter):KiStats=>({strength:f.strength??0,speed:f.speed,endurance:f.endurance??0,intelligence:f.intelligence,ki:f.kiStat});
+const awaken=(f:Fighter,random:()=>number):Fighter=>{const n=f.kiTree?.kiAwaken;return n&&random()*100<n.value?{...f,kiStat:f.kiStat*(1+n.extra/100)}:f;};
+function kiStart(f:Fighter,foe:Fighter):Fighter{
+ if(!f.kiTree&&!foe.kiTree)return f;
+ const own=f.kiTree?kiSelf(f.kiTree,kiStats(f)):null,mine=f.kiTree?kiFoe(f.kiTree,f.kiStat,kiStats(foe)):null;
+ const theirs=foe.kiTree?kiFoe(foe.kiTree,foe.kiStat,kiStats(f)):null;
+ // Węzeł 12: to, co traci przeciwnik, dostaje właściciel.
+ const gain=mine?.gain,next=(value:number,stat:keyof KiStats,add=0)=>Math.max(0,value*(theirs?.[stat]??1)+add+(gain?.[stat]??0));
+ return {...f,attack:Math.max(0,f.attack*(theirs?.strength??1)+(own?.attack??0)+(gain?.attack??0)),armor:Math.max(0,f.armor*(theirs?.endurance??1)+(own?.armor??0)+(gain?.armor??0)),
+  ...f.strength!==undefined&&{strength:next(f.strength,'strength',own?.strength)},...f.endurance!==undefined&&{endurance:next(f.endurance,'endurance',own?.endurance)},
+  speed:next(f.speed,'speed',own?.speed),intelligence:next(f.intelligence,'intelligence',own?.intelligence),kiStat:next(f.kiStat,'ki',own?.ki),
+  ...mine?.techniqueBase&&{kiBase:mine.techniqueBase}};
+}
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
  const ready=(f:Fighter):Fighter=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
- let p=ready(prepare(player,enemy,mode,random)),e=ready(prepare(enemy,player,mode,random));
+ const first=awaken(prepare(player,enemy,mode,random),random),second=awaken(prepare(enemy,player,mode,random),random);
+ let p=ready(kiStart(first,second)),e=ready(kiStart(second,first));
  const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});
