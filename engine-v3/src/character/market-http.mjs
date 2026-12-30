@@ -42,7 +42,8 @@ export async function marketView(pool,accountId,id,page=1){
    row.name=name;row.card={color:card.color,rarity:card.rarity,holo:row.attributes.holo};
    row.definition={...row.definition,name,...card.image&&{image:card.image}};delete row.view;
   }
-  await describeBoxes(c,[...offers,...ownOffers,...history,...sellableItems]);
+  // Historia sprzedaży to sam tekst, a jej skrzynie mogą się kumulować: nie opisujemy ich.
+  await describeBoxes(c,[...offers,...ownOffers,...sellableItems],undefined,viewRules);
   await c.query('COMMIT');return {rules,offers,ownOffers,history,items:sellableItems,gold:wallet?.balance??'0',total:count.total,page,pageSize:20};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

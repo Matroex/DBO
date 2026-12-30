@@ -8,6 +8,7 @@ import {cardItemId,cardItemIds} from '../content/card-rules.mjs';
 import {addCards,takeCards,publishedCardRules} from './cards.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const validId=v=>typeof v==='string'&&uuid.test(v);
+const maxOpenOffers=100;
 export const tradeable=(id,d)=>!!d&&id!=='kapsula-cc'&&!id.startsWith('quest-')&&!['quest','questitem','fabularny'].includes(String(d.slot).toLowerCase())&&!d.questItem&&d.tradeable!==false;
 // Energie KI są handlowe od jakości epickiej (definicja ma tradeable:false, bo niższych nie wolno).
 export const sellable=(id,d,quality)=>d?.slot==='energia-ki'?kiTradeable(quality):tradeable(id,d);
@@ -36,6 +37,8 @@ export async function changeMarket(pool,accountId,characterId,input){
    const base=await loadMarketRules(c),rules={...base,commissionBps:await contractCommission(c,characterId,base.commissionBps)};
    if(input.expectedCommissionBps!==undefined&&input.expectedCommissionBps!==rules.commissionBps)throw Error('market_commission_conflict');
    if(input.quantity>rules.maxQuantity||input.price>rules.maxPrice)throw Error('market_listing_limit');
+   const {rows:[open]}=await c.query("SELECT count(*)::int AS total FROM market_offers WHERE seller_id=$1 AND status='open'",[characterId]);
+   if(open.total>=maxOpenOffers)throw Error('market_listing_limit');
    if(listCard){
     const cards=await publishedCardRules(c);
     if(!cards?.enabled)throw Error('cards_disabled');

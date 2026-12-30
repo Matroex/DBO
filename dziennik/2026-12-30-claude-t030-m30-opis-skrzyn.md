@@ -1,0 +1,4 @@
+# [M30] Opis Skrzyni Postaci to N+1
+Harness: engine-v3/test/character-box-describe-db.integration.mjs
+Nauka: `describeBoxes` czyta wszystkie zamknięte postacie zbiorczo. Nowe pole w dymku skrzyni dodawaj jako jedno zapytanie po `character_id=ANY($1)` i grupuj wynik po postaci, bez zapytań w pętli. Historia sprzedaży na targu to sam tekst, więc jej skrzyń nie opisujemy.
+Zrobione: zbiorcze odczyty, deduplikacja po tokenie, przekazane `viewRules`, historia targu bez opisu. Pomiar: 1 skrzynia 9 zapytań, 5 wierszy (3 postacie, powtórka, pusty token) 34 przed i 9 po (ten sam test); opis `box` dla tych wierszy identyczny przed i po. Sprawdzone: nowy test pada na starym kodzie, testy skrzyni, kart, gildii, poczty i znaków na bazie, `npm test`. Nie sprawdzone w przeglądarce: odpowiedź, którą czyta interfejs, się nie zmienia poza polem `box` w historii, którego interfejs nie używa.
