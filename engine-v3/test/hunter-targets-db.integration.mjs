@@ -56,5 +56,11 @@ test('hunter panel reads the world and the enemies once and draws only maps load
  assert.equal(view.quests.filter(q=>['kills','boss'].includes(q.type)&&q.available).length,2);
  await once('accept',()=>service.accept(account.id,hero,'m24',{questId:rules.quests[1].id,day:view.day}),2);
  await sql('DELETE FROM character_hunter_quests WHERE character_id=$1',[hero]);
- await once('pending',()=>{rules.quests=rules.quests.filter(q=>['kills','boss'].includes(q.type));return service.targetsFor(counted,hero)('boss');},1);
+ // pending() czyta zasady łowców z bazy: podajemy mu te z testu.
+ rules.quests=rules.quests.filter(q=>['kills','boss'].includes(q.type));
+ service.pool={connect:async()=>{const c=await counted.connect();return {release:()=>c.release(),query:(text,values)=>String(text).includes("definition_id='headhunters'")?{rows:[{data:rules}]}:c.query(text,values)};}};
+ assert.equal(await once('pending',()=>service.pending(account.id,hero),1),true);
+ // Bez odwiedzonych map nie ma celów, więc nic nie czeka.
+ await sql('DELETE FROM character_visited_maps WHERE character_id=$1',[hero]);
+ assert.equal(await service.pending(account.id,hero),false);
 });
