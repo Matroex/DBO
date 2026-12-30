@@ -1,5 +1,6 @@
 // Bulma: rozmowa w panelu po prawej, okna magazynu i ekwipunku obok siebie oraz okno kapsuły w ekwipunku.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
+import {setItemDragImage} from '/drag-image.mjs';
 import {npcBox,npcGoal,npcRewards} from '/hunter-panel.mjs';
 import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
@@ -28,7 +29,7 @@ function storeGrid({cell,rows,page,capacity,from,transfer,locked=[]}){
    node.ondragstart=e=>{
     const r=node.getBoundingClientRect();
     storeDrag={from,row,node,offset:{x:e.clientX-r.left,y:e.clientY-r.top}};
-    e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);
+    e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);setItemDragImage(e,node);
    };
    node.ondragend=()=>{storeDrag=null;clearTimeout(tabTimer);clearPreview();setDragging(false);};
    node.ondblclick=e=>{e.preventDefault();transfer(row);};
