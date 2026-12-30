@@ -9,6 +9,7 @@ import {resolveTurn} from '../dist/domain/turn.js';
 import {combatBonuses,stackedPenetration} from '../dist/domain/equipment-bonuses.js';
 import {towerCast} from '../src/battle/power-tower.mjs';
 import {worldBossStats} from '../src/battle/world-boss.mjs';
+import {refreshWorldPlayer} from '../src/battle/world-player.mjs';
 import {statisticsExtras} from '../src/character/combat-stats-http.mjs';
 import {characterState,memoryClient} from '../tools/balance-sim.mjs';
 
@@ -115,4 +116,16 @@ test('zamrożony uczestnik też mnoży; aliasy przebicia liczą się raz, a źr�
  const cut=(...pct)=>buildDuelParticipant(snap(),snap(pct.map(damageReductionPct=>({damageReductionPct}))),[]).fighter.normal.incomingRacePct;
  assert.equal(cut(-50,20),20);
  assert.equal(cut(150),100);
+});
+
+test('redukcja obrażeń od potworów i od bossów też się mnoży: dwa razy 51% to nie nietykalność',async()=>{
+ const state=characterState('atak','saiyan',500,{naked:true,pvm:true});
+ const item={definition_id:'smith-scouter-1',quality_id:'common',upgrade_level:0,attributes:{plans:[['monsterDamageReductionPct',50,0],['bossDamageReductionPct',50,0]],lost:[]},equipment_slot:'main:scouter'};
+ state.worn=[item,item];
+ const c=memoryClient(state);
+ const world=await refreshWorldPlayer(c,{hero:{}},{character_id:state.id,revision_id:'balance{}'});
+ // W jednym przedmiocie baza 1% i plan 50% to jedno źródło 51%.
+ assert.ok(Math.abs(world.monsterReductionPct-75.99)<1e-9,String(world.monsterReductionPct));
+ assert.equal(world.bossReductionPct,75);
+ assert.ok(Math.abs(statisticsExtras(world.snapshot).passive.monsterDamageReductionPct-75.99)<1e-9);
 });

@@ -49,8 +49,8 @@ critChanceReduction|Mniejsza szansa na krytyk wroga|Odejmuje od szansy przeciwni
 techCritChanceReduction|Mniejsza szansa na krytyk technik wroga|Odejmuje od szansy przeciwnika na krytyczne trafienie techniką.
 enemyAttackReductionPct|Redukcja ataku wroga|Obniża wartość ataku przeciwnika.${stacks}
 enemyTechniqueAttackReductionPct|Redukcja ataku technik wroga|Zmniejsza obrażenia technik przeciwnika.${stacks}
-monsterDamageReductionPct|Redukcja obrażeń od potworów|Zmniejsza obrażenia od potworów, także bossów. Przeciw bossom razem z redukcją od bossów zabiera najwyżej 50% obrażeń.
-bossDamageReductionPct|Redukcja obrażeń od bossów|Zmniejsza obrażenia od bossów. Razem z redukcją od potworów zabiera najwyżej 50% ich obrażeń.
+monsterDamageReductionPct|Redukcja obrażeń od potworów|Zmniejsza obrażenia od potworów, także bossów. Przeciw bossom razem z redukcją od bossów zabiera najwyżej 50% obrażeń.${stacks}
+bossDamageReductionPct|Redukcja obrażeń od bossów|Zmniejsza obrażenia od bossów. Razem z redukcją od potworów zabiera najwyżej 50% ich obrażeń.${stacks}
 enemyStatsReductionPct|Redukcja statystyk wroga|Obniża wszystkie statystyki przeciwnika na czas walki.${stacks}`),
   enemy('Strength','siły'),enemy('Speed','szybkości'),enemy('Endurance','wytrzymałości'),enemy('Intelligence','inteligencji'),enemy('Ki','KI')
  ],

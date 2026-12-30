@@ -25,7 +25,7 @@ export function statisticsExtras(p){
   criticalDamageReduction:stackedBonus([p.stats??{},...p.equipment??[]],'criticalDamageReduction'),
   stunResistance:total('stunResistance','faintResistance'),
   passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),particleDoubleChancePct:total('particleDoubleChancePct'),particleTripleChancePct:total('particleTripleChancePct'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
-   battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:total('monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
+   battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:stackedBonus([p.stats??{},...p.equipment??[]],'monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
    upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
  };
 }

@@ -12,11 +12,13 @@ Wszystko, co 0007 wymienia dla PvP, mnoży się tak samo we wszystkich walkach: 
 
 `combatBonuses` sam mnoży źródła przebicia pancerza i redukcji krytyków, więc walka i ekran Statystyki biorą tę samą liczbę. World Boss, który jest wzmocnioną kopią postaci, dostaje redukcje i przebicie liczone tak samo.
 
-Bez zmian: `monsterDamageReductionPct` i `bossDamageReductionPct` (nie istnieją w PvP, więc nie było ich na liście; nadal się sumują, z dotychczasowymi limitami), „redukcja szansy na krytyk” i „wzmocnienie pancerza” (odejmują punkty), premie, redukcja z inteligencji i łączny limit 80%. `techniqueCriticalReductionPct` nadal działa tylko w PvP.
+Tak samo mnożą się źródła `monsterDamageReductionPct` i `bossDamageReductionPct`, choć w PvP ich nie ma (właściciel 2026-12-30: „Tak, mnożyć”). Limity przeciw bossom bez zmian: od bossów najwyżej 50%, razem z redukcją od potworów najwyżej 50%.
+
+Bez zmian: „redukcja szansy na krytyk” i „wzmocnienie pancerza” (odejmują punkty), premie, redukcja z inteligencji i łączny limit 80%. `techniqueCriticalReductionPct` nadal działa tylko w PvP.
 
 ## Skutki
 
 - Postacie z dużą redukcją dostają od potworów i bossów więcej obrażeń niż dotąd; kto miał 100% i więcej, przestaje być nietykalny.
 - Redukcja i przebicie z kilku źródeł są niższe od dawnej sumy także poniżej 100%.
-- Obrażenia od mobów mogą nadal spaść do zera samą `monsterDamageReductionPct` (100% i więcej).
+- Kilka źródeł nie daje już nietykalności na moby. Daje ją tylko jeden element mający sam 100%; w treści gry takiego nie ma, ale kreator na to pozwala.
 - Dodatkowa redukcja technik (np. z butów) w PvM tnie resztę po inteligencji, zamiast dodawać punkty.
