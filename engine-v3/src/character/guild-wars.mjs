@@ -1,15 +1,14 @@
 // Wojny gildii: wypowiada się je wpisując skrót gildii, trwają godzinę, a każdy wygrany pojedynek PvP daje swojej gildii punkt.
 // Wygrywa gildia z większą liczbą punktów i dostaje EXP gildii (guild_exp); przy remisie nikt nic nie dostaje.
-import {deliverMail} from './mail.mjs';
 import {loadGuildRules} from '../content/guild-rules.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:5000n,winnerPlanetPoints:100,pointsPerWin:5});
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild\/wars$/i;
 const label=g=>g.name+' ['+g.tag+']';
+// Jeden INSERT dla całej gildii. Klucz obcy blokuje adresatów w kolejności wstawiania, stąd ORDER BY: walka też blokuje postacie po id.
 async function notifyGuild(c,guildId,subject,body){
- const {rows}=await c.query('SELECT character_id FROM guild_members WHERE guild_id=$1',[guildId]);
- for(const {character_id} of rows)await deliverMail(c,{recipientId:character_id,senderLabel:'Wojna',kind:'report',subject:subject.slice(0,200),body});
+ await c.query("INSERT INTO character_mail(recipient_id,sender_label,subject,body,kind) SELECT character_id,'Wojna',$2,$3,'report' FROM guild_members WHERE guild_id=$1 ORDER BY character_id",[guildId,subject.slice(0,200),body]);
 }
 // Kończy wojny, którym minął czas: wynik, nagroda dla zwycięzcy i raport do członków obu gildii. Wywołujący trzyma transakcję.
 export async function settleEndedWars(c){

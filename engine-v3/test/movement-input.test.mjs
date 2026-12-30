@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldInteraction,questsInRange,talkAnchor} from '../src/client/movement-input.mjs';
+import {movementTarget,nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,movementDistance,worldInteraction,questsInRange,talkAnchor,presencePace,presencePoll} from '../src/client/movement-input.mjs';
+import {PRESENCE_REFRESH_SECONDS,PRESENCE_TTL_SECONDS} from '../src/battle/world-presence.mjs';
 const map={id:'a',width:100,height:100,geometryApproved:true},p={mapId:'a',x:50,y:50};
 test('diagonal input has the same travel distance as straight movement',()=>{
  const target=movementTarget(p,map,new Set(['right','up']));
@@ -93,4 +94,48 @@ test('other players glide between presence samples and jump only through portals
  assert.equal(peerPosition(tracks.get('a'),3000).x,160);
  tracks=trackPeers(tracks,[{id:'a',x:900,y:900}],3000);
  assert.equal(peerPosition(tracks.get('a'),3000).x,900);
+});
+
+const still=(x=100)=>({peers:[{id:'p',x,y:50}],registry:[{id:'p',online:true,war:false}],bosses:[],groupBosses:[]});
+const at=(x=0)=>({mapId:'laguna',x,y:0});
+// Pyta co 100 ms jak gra i zwraca odstępy między kolejnymi odczytami.
+function gaps(pace,{reads,data=()=>still(),position=()=>at(),near=true,start=0}){
+ const sent=[];
+ for(let now=start;sent.length<=reads;now+=100){
+  if(!pace.due(position(now),now,near))continue;
+  pace.sent(now);pace.read(data(sent.length));sent.push(now);
+ }
+ return sent.slice(1).map((t,i)=>t-sent[i]);
+}
+
+test('presence polling slows down only after several reads with nobody moving',()=>{
+ assert.deepEqual(gaps(presencePace(),{reads:8}),[1000,1000,1000,1000,1000,4000,4000,4000]);
+ assert.deepEqual(gaps(presencePace(),{reads:7,data:()=>({peers:[],registry:[]}),near:false}),[2500,2500,2500,2500,2500,4000,4000]);
+});
+test('presence polling stays fast while others move, arrive, or a world boss is on the map',()=>{
+ const fast=data=>assert.deepEqual(gaps(presencePace(),{reads:8,data}),Array(8).fill(1000));
+ fast(read=>still(100+read));
+ fast(read=>({...still(),registry:read%2?[{id:'p',online:true},{id:'q',online:false}]:[{id:'p',online:true}]}));
+ fast(()=>({...still(),bosses:[{id:'b'}]}));
+ fast(()=>({...still(),groupBosses:[{id:'g',hp:5}]}));
+ fast(()=>null);
+});
+test('presence polling returns to the fast rhythm on a move seen or made',()=>{
+ assert.deepEqual(gaps(presencePace(),{reads:8,data:read=>still(read<6?100:120)}).slice(5),[4000,1000,1000]);
+ const pace=presencePace();
+ gaps(pace,{reads:8});
+ const sentAt=(()=>{for(let now=100000;;now+=100)if(pace.due(at(),now,true)){pace.sent(now);pace.read(still());return now;}})();
+ assert.equal(pace.due(at(),sentAt+1500,true),false);
+ assert.equal(pace.due(at(22),sentAt+1500,true),true);
+});
+test('the slowest presence rhythm keeps a standing player online on the server',()=>{
+ // Najstarszy możliwy wpis: tuż przed odświeżeniem plus jedna najdłuższa przerwa; zapas na opóźnienia sieci.
+ assert.ok(PRESENCE_REFRESH_SECONDS+presencePoll.idle/1000<=PRESENCE_TTL_SECONDS-5);
+});
+test('a player who walked through a long quiet gap glides instead of jumping',()=>{
+ let tracks=trackPeers(new Map(),[{id:'a',x:0,y:0}],0);
+ tracks=trackPeers(tracks,[{id:'a',x:0,y:0}],4000);
+ // 4 s marszu z bazową prędkością 145 px/s to 580 px: nadal płynnie.
+ tracks=trackPeers(tracks,[{id:'a',x:580,y:0}],8000);
+ assert.equal(peerPosition(tracks.get('a'),8000).x,0);
 });
