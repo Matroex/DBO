@@ -1,23 +1,44 @@
 // [T-009] Ścieżka Energii KI: te same liczby dla walk turowych (duel/turn) i walk na mapie (world-attacks).
 export interface KiNode {value:number;extra:number;cost:number;cooldown:number}
-export type KiSkill='kiZap'|'kiDrain'|'kiOverload'|'endWave'|'endRegen'|'endCharge';
-export type KiSkillName='zap'|'drain'|'overload'|'wave'|'regen'|'charge';
+export type KiSkill='kiZap'|'kiDrain'|'kiOverload'|'endWave'|'endRegen'|'endCharge'|'strCrush'|'strDaze'|'strRage';
+export type KiSkillName='zap'|'drain'|'overload'|'wave'|'regen'|'charge'|'crush'|'daze'|'rage';
 export type KiEffect=KiSkill|'kiAttack'|'kiShare'|'kiIgnore'|'kiEndurance'|'kiMind'|'kiAura'|'kiDisintegrate'|'kiAwaken'|'kiDominance'
  // [T-011] Ścieżka Wytrzymałości (węzły 5–15).
- |'endStrength'|'endReflect'|'endStone'|'endDrain'|'endBastion'|'endMountain'|'endWill'|'endSecond'|'endFury';
+ |'endStrength'|'endReflect'|'endStone'|'endDrain'|'endBastion'|'endMountain'|'endWill'|'endSecond'|'endFury'
+ // [T-012] Ścieżka Siły (węzły 5–15).
+ |'strVigor'|'strWeak'|'strTwin'|'strFrenzy'|'strWrath'|'strGiant'|'strSurge'|'strFinish'|'strThird';
 // manual: gracz wyłączył samoczynne odpalanie umiejętności na mapie.
-export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:KiSkillName[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat';shares?:Omit<KiStats,'ki'>};
+export type KiTree=Partial<Record<KiEffect,KiNode>>&{perStrength:number;perEndurance:number;manual?:boolean;auraOrder?:(keyof KiStats)[];skillOrder?:KiSkillName[];worldBossImmune?:boolean;drainBase?:'maxKi'|'kiStat';shares?:Omit<KiStats,'ki'>;weak?:{rolls:number;hits:number;points:number};rageAutoPct?:number};
 export interface KiStats {strength:number;speed:number;endurance:number;intelligence:number;ki:number}
-export const kiSkillIds:Readonly<Record<KiSkillName,KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge'};
+export const kiSkillIds:Readonly<Record<KiSkillName,KiSkill>>={zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge',crush:'strCrush',daze:'strDaze',rage:'strRage'};
 // Domyślne kolejności; kreator może je zmienić (tree.kiRules).
 const auraOrder:(keyof KiStats)[]=['strength','speed','endurance','intelligence','ki'];
-export const kiSkillOrder:KiSkillName[]=['overload','drain','zap','regen','wave','charge'];
+export const kiSkillOrder:KiSkillName[]=['overload','drain','zap','regen','wave','charge','rage','crush','daze'];
 
-// [T-009][T-011] Przebudzenie na starcie: węzeł 14 KI mnoży KI, węzeł 12 Wytrzymałości wytrzymałość.
-export const kiWake=(t:KiTree)=>t.kiAwaken?{stat:'ki' as const,node:t.kiAwaken}:t.endWill?{stat:'endurance' as const,node:t.endWill}:null;
-// [T-011] Węzeł 15: mnożnik ataku za każde pełne `extra`% straconego HP.
+// [T-009][T-011][T-012] Rzuty na starcie walki: `extra`% więcej w wymienionych statystykach, każdy rzut osobno.
+const allStats=['strength','speed','endurance','intelligence','ki'] as const;
+export function kiWakes(t:KiTree){
+ return ([['kiAwake',t.kiAwaken,['ki']],['kiAwake',t.endWill,['endurance']],['frenzy',t.strFrenzy,allStats],['surge',t.strSurge,['strength']]] as const)
+  .flatMap(([flag,node,stats])=>node?[{flag,node,stats}]:[]);
+}
+// [T-012] Węzeł 6: rzut 0…rolls−1; trafiony słaby punkt dostaje swoją ranę, a rana rośnie o `value`% zadanych obrażeń.
+export function kiWeak(t:KiTree|undefined,foe:{wounds?:number[]},damage:number,random:()=>number){
+ const n=t?.strWeak,w=t?.weak;
+ if(!n||!w)return {bonus:0,weak:false};
+ const rolled=Math.floor(random()*w.rolls);
+ if(rolled>=w.hits)return {bonus:0,weak:false};
+ const point=rolled%w.points,wounds=Array.from({length:w.points},(_,i)=>foe.wounds?.[i]??0),bonus=wounds[point]!;
+ wounds[point]=bonus+damage*n.value/100;foe.wounds=wounds;
+ return {bonus,weak:true};
+}
+// [T-012] Węzły 5 i 11: dodatkowe HP za przewagę siły i obrażenia krytyczne, gdy siła > wytrzymałość + inteligencja wroga.
+export function kiLead(t:KiTree|undefined,strength:number,foe:Partial<KiStats>){
+ return {extraHp:Math.max(0,strength-(foe.strength??0))*(t?.strVigor?.value??0),
+  crit:t?.strGiant&&strength>(foe.endurance??0)+(foe.intelligence??0)?t.strGiant.value:0};
+}
+// [T-011][T-012] Węzeł 15 Wytrzymałości i 9 Siły: mnożnik ataku za każde pełne `extra`% straconego HP.
 export function kiFury(t:KiTree|undefined,hp:number|undefined,maxHp:number|undefined){
- const n=t?.endFury;
+ const n=t?.endFury??t?.strWrath;
  if(!n||!(n.extra>0)||!maxHp||hp===undefined)return 1;
  return 1+Math.floor(Math.max(0,1-hp/maxHp)*100/n.extra+1e-9)*n.value/100;
 }

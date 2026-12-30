@@ -12,6 +12,7 @@ const fights=Number(process.argv[2])||4000;
 let seed=1;const random=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const hit={attack:0,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:10,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const tree=defaultRebirthRules.tree;
+const names={strength:'Siła',endurance:'Wytrzymałość',ki:'Energia KI'};
 const build=(path,pick)=>pick?{...kiTreeOf(tree,path,0,Array.from({length:16},(_,i)=>pick(i+1))),perStrength:attributes.attackPerStrength,perEndurance:attributes.defensePerEndurance}:undefined;
 // Atak z broni (ułamek siły): bez niego obrona zjada ciosy i walki kończą się remisami.
 const weapon=.2;
@@ -20,7 +21,7 @@ const spread=()=>.7+.6*random();
 // Układ ruchów: umiejętności drzewka w stałych turach, reszta zwykłe ataki; w drugim scenariuszu w 4. turze technika.
 let technique=false;
 function moves(path,stats,kiTree){
- const at=kiTree?(path==='ki'?{overload:0,zap:1,drain:2}:{wave:0,charge:1,regen:5}):{};
+ const at=kiTree?{ki:{overload:0,zap:1,drain:2},endurance:{wave:0,charge:1,regen:5},strength:{crush:0,daze:1,rage:10}}[path]:{};
  return Array.from({length:duelRules.maxRounds},(_,i)=>{
   const skill=Object.keys(at).find(k=>at[k]===i);
   if(skill)return {kind:'tree',id:skill};
@@ -51,10 +52,13 @@ for(technique of [false,true]){
  console.log('\n### Cała ścieżka, '+(technique?'z techniką w 4. turze':'bez technik')+header);
  row('bez drzewka','endurance',null);
  for(const level of [2,4,6,10])row('Wytrzymałość, poziom '+level,'endurance',()=>level);
+ for(const level of [2,4,6,10])row('Siła, poziom '+level,'strength',()=>level);
  row('Energia KI, poziom 10','ki',()=>10);
- console.log('Wytrzymałość przeciw Energii KI (oba poziom 10): wygrane Wytrzymałości '+
-  winPct(()=>side('endurance',build('endurance',()=>10),1),()=>side('ki',build('ki',()=>10),1))+'%');
+ for(const [one,two] of [['strength','endurance'],['strength','ki'],['endurance','ki']])
+  console.log(names[one]+' przeciw: '+names[two]+' (oba poziom 10): wygrane pierwszej '+winPct(()=>side(one,build(one,()=>10),1),()=>side(two,build(two,()=>10),1))+'%');
 }
 technique=false;
-console.log('\n### Pojedyncze węzły Wytrzymałości (poziom 10, bez reszty, bez technik)'+header);
-for(let n=4;n<=16;n++)if(n!==14)row(n+'. '+tree.paths.endurance[n-1].name,'endurance',i=>i===n?10:0);
+for(const path of ['strength','endurance']){
+ console.log('\n### Pojedyncze węzły: '+names[path]+' (poziom 10, bez reszty, bez technik)'+header);
+ for(let n=4;n<=16;n++)if(n!==14)row(n+'. '+tree.paths[path][n-1].name,path,i=>i===n?10:0);
+}

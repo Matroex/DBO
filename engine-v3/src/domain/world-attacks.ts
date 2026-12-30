@@ -1,15 +1,15 @@
 import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type CombatRules} from './combat.js';
-import {type KiTree,kiSkillIds,kiSkillCost,kiSkillOrder,kiFury} from './ki-tree.js';
+import {type KiTree,kiSkillIds,kiSkillCost,kiSkillOrder,kiFury,kiWeak} from './ki-tree.js';
 import {attackRules,strikeFactors,techniqueAttack,intelligenceReduction,type TechniqueRules} from './techniques.js';
 import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 import {beginTurn,heal,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPrice,basicSeriesHits,type Absorbed,type EffectState,type Effects,type TurnEvent} from './turn.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
 // Pola efektów technik [40c] są te same co w walkach turowych (EffectState). Tury liczy ten, kto ma efekt.
-export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean}|null;attack:number;attackMax?:number;strength?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[];kiTree?:KiTree|undefined;kiAwake?:boolean;kiUsed?:Record<string,number>;kiOverload?:number;windUsed?:boolean;backlash?:number;endCharge?:{turns:number;amount:number}|undefined}
+export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number;ki:number;nextWaveAt:number;waveEnabled:boolean;techniqueId?:string;waveDefinition?:{shots?:number;cost:number;baseDamage:number;cooldownMs?:number;singleTarget?:boolean;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean}|null;attack:number;attackMax?:number;strength?:number;techniquePvm:number;techniqueKi:number;techniqueIntelligence?:number;techniqueValuePct:number;techniqueDamagePct:number;stunPct:number;bleedPct:number;bossDamagePct:number;turn?:number;charge?:{turns:number;id:string}|undefined;gathered?:Record<string,number>;gatheredAt?:Record<string,number>;passiveId?:string;passiveStarted?:string[];kiTree?:KiTree|undefined;kiAwake?:boolean;kiUsed?:Record<string,number>;kiOverload?:number;windUsed?:boolean;backlash?:number;endCharge?:{turns:number;amount:number}|undefined;frenzy?:boolean;surge?:boolean;twin?:boolean;landed?:number;rage?:{turns:number;pct:number}|undefined}
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
-export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined;disintegrate?:number;quake?:number}
+export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined;disintegrate?:number;quake?:number;crush?:number;wounds?:number[]}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;minHitPct?:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined;stats?:{ki?:number}}
 export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput&{endurance?:number;enemyIntelligenceFactor?:number;techniqueBaseBonus?:number;heroIntelligenceBonus?:number;heroKiBonus?:number;heroArmor?:number;heroEndurance?:number},random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;splitBasic?:boolean|undefined;noSkills?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
  const status=opts.statusRules??legacyWorldStatusRules;
@@ -17,6 +17,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const me=h as WorldAttackHero&EffectState,events:TurnEvent[]=[];
  const half=(e:WorldAttackEnemy)=>{if(opts.guardian&&e.hp>0&&e.hp<=e.max/2&&!e.halfStrikeTriggered){e.halfStrikeTriggered=true;e.halfStrikePending=true;}};
  const turn=h.turn=(h.turn??0)+1;
+ if(h.rage)h.rage=h.rage.turns>1?{...h.rage,turns:h.rage.turns-1}:undefined;
  const released=beginTurn(me,events);
  // [41a] Wchłonięcie liczy tury postaci; po wygaśnięciu przeciwnik odzyskuje statystyki.
  if(h.absorbed){h.absorbed=tickAbsorbed(h.absorbed);if(!h.absorbed)for(const e of targets)delete e.fx?.absorbed;}
@@ -38,8 +39,9 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  for(const e of targets)if(e.hp>0&&e.fx?.quake)melted.push(flat(e,e.fx.quake));
  if(h.backlash){const e=targets.find(x=>x.hp>0);if(e)melted.push(flat(e,h.backlash));h.backlash=0;}
  if(h.endCharge)h.endCharge=h.endCharge.turns>0?{...h.endCharge,turns:h.endCharge.turns-1}:undefined;
+ // [T-012] Dobicie po wszystkim, co postać zadała w tej turze; potem Wysysanie Sił.
  // [T-011] Wysysanie Sił: leczenie od wszystkiego, co postać zadała w tej turze.
- const drained_=(results:Result[])=>{const n=h.kiTree?.endDrain;if(n&&h.hp!==undefined&&h.hp>0){heal(me,'hp',(results.reduce((sum,x)=>sum+x.actual,0)+(counter?.damage??0))*n.value/100,events);h.hp=round(h.hp);}return results;};
+ const drained_=(results:Result[])=>{const last=h.kiTree?.strFinish;if(last)for(const e of targets)if(e.hp>0&&e.hp<e.max*last.value/100)results.push(flat(e,e.hp));const n=h.kiTree?.endDrain;if(n&&h.hp!==undefined&&h.hp>0){heal(me,'hp',(results.reduce((sum,x)=>sum+x.actual,0)+(counter?.damage??0))*n.value/100,events);h.hp=round(h.hp);}return results;};
  const usable=h.waveEnabled?definition:null;
  // Ładowanie należy do jednej techniki (KI i cooldown zapłacone): po jej zmianie przepada.
  if(h.charge)h.charge=h.charge.id===id&&usable?.effects?.charge?{turns:h.charge.turns-1,id}:undefined;
@@ -49,12 +51,18 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  if(!wave&&!opts.noSkills&&!h.kiTree?.manual)for(const skill of h.kiTree?.skillOrder??kiSkillOrder){
   const node=h.kiTree?.[kiSkillIds[skill]],last=h.kiUsed?.[skill],e=targets.find(x=>x.hp>0);
   const heals=(me.maxHp??0)*(node?.value??0)/100;
-  const busy=skill==='overload'&&h.kiOverload||skill==='wave'&&e?.fx?.quake||skill==='charge'&&h.endCharge||skill==='regen'&&!(h.hp!==undefined&&(me.maxHp??0)-h.hp>=heals);
+  const busy=skill==='overload'&&h.kiOverload||skill==='wave'&&e?.fx?.quake||skill==='charge'&&h.endCharge||skill==='regen'&&!(h.hp!==undefined&&(me.maxHp??0)-h.hp>=heals)
+   ||skill==='crush'&&e?.fx?.crush||skill==='daze'&&(immune||e?.fx?.stunTurns)
+   ||skill==='rage'&&(h.rage||!(h.hp!==undefined&&h.hp<(me.maxHp??0)*(h.kiTree?.rageAutoPct??100)/100));
   if(!node||!e||busy||(last!==undefined&&turn-last<=node.cooldown))continue;
   const cost=kiSkillCost(kiSkillIds[skill],node,h.ki,me.maxKi??h.ki);
   if(h.ki<cost||cost<=0)continue;
   h.ki=round(h.ki-cost);h.kiUsed={...h.kiUsed,[skill]:turn};
-  const hit=skill==='regen'||skill==='charge'||roll(node.value,random),results=[...melted];
+  const hit=skill==='regen'||skill==='charge'||skill==='rage'||roll(node.value,random),results=[...melted];
+  const fx=()=>e.fx??={stunTurns:0,bleedTurns:0,bleedDamage:0};
+  if(skill==='rage')h.rage={turns:Math.round(node.extra),pct:node.value};
+  if(hit&&skill==='crush')fx().crush=node.extra;
+  if(hit&&skill==='daze')fx().stunTurns=Math.max(fx().stunTurns,Math.round(node.extra));
   if(skill==='regen'){heal(me as EffectState,'hp',heals,events);h.hp=round(h.hp!);}
   if(skill==='charge')h.endCharge={turns:Math.round(node.extra),amount:(hitInput(e,true).heroArmor??0)*node.value/100};
   if(skill==='wave'){
@@ -101,7 +109,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const volley=wave&&h.techniqueId==='dzialo_ki';
  // [42a] Cios tej tury i ewentualny dodatkowy zwykły atak; każdy zwykły może stać się serią pełnych ciosów.
  const extra=roll(mine?.extraAttack?.chancePct??0,random);
- const strikes=[wave,...extra?[false]:[]].map(shot=>({shot,flurry:!shot&&!!mine?.basicSeries&&roll(mine.basicSeries.chancePct,random),
+ const strikes=[wave,...extra?[false]:[],...Array<boolean>(h.twin?Math.round(h.kiTree?.strTwin?.extra??0):0).fill(false)].map(shot=>({shot,flurry:!shot&&!!mine?.basicSeries&&roll(mine.basicSeries.chancePct,random),
   factors:strikeFactors(shot?definition?.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,shot&&volley)}));
  let drained=false;
  // Ogłuszenie i krwawienie z ekwipunku: raz na pocisk techniki, raz na serię zwykłych ciosów.
@@ -132,17 +140,22 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
     if(e.hp<=0)break;
     const input=hitInput(e,shot),gain=h.absorbed,loss=e.fx?.absorbed;
     const base=(shot?shotPower(input.techniqueBaseBonus??0,input.heroKiBonus??0):(h.attackMax===undefined?h.attack:input.attack)+(gain?.attack??0))+(!shot||definition!.baseDamage>0?h.endCharge?.amount??0:0);
-    const hit=resolveHit(r,{...input,attack:base*factor*bonus,armor:Math.max(0,input.armor-(loss?.armor??0))*(1-pierce/100)*(pellets?1:factor),attackerSpeed:input.attackerSpeed+(gain?.speed??0),defenderSpeed:Math.max(0,input.defenderSpeed-(loss?.speed??0)),technique:shot,noDodge:!!own?.unavoidable,
+    const hit=resolveHit(r,{...input,attack:base*factor*bonus,armor:Math.max(0,input.armor-(loss?.armor??0))*(1-(e.fx?.crush??0)/100)*(1-pierce/100)*(pellets?1:factor),attackerSpeed:input.attackerSpeed+(gain?.speed??0),defenderSpeed:Math.max(0,input.defenderSpeed-(loss?.speed??0)),technique:shot,noDodge:!!own?.unavoidable,
      ...(crit?{criticalChancePct:input.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
      intelligenceReduction:shot?intelligenceReduction(t,Math.max(0,e.intelligence*(input.enemyIntelligenceFactor??1)-(loss?.intelligence??0)),(h.techniqueIntelligence??0)+(gain?.intelligence??0)+(input.heroIntelligenceBonus??0)):0},random);
     const whole=hit.damage*(opts.boss?1+Math.max(0,h.bossDamagePct)/100:1);
-    const actual=Math.min(e.hp,!shot&&crowd>1?Math.min(whole,Math.max(1,whole/crowd)):whole);
+    let part=!shot&&crowd>1?Math.min(whole,Math.max(1,whole/crowd)):whole;
+    if(!hit.dodged&&h.kiTree?.strWeak)part+=kiWeak(h.kiTree,e.fx??={stunTurns:0,bleedTurns:0,bleedDamage:0},part,random).bonus;
+    const actual=Math.min(e.hp,part);
     e.hp=round(Math.max(0,e.hp-actual));
     half(e);
     if(!hit.dodged){landed=true;struck=true;dealt+=actual;if(shot){shotLanded=true;shotDealt+=actual;gearProcs(e);}}
     results.push({...hit,actual,defeated:e.hp<=0,target:e,wave:shot});
    }
    if(!shot&&struck)gearProcs(e);
+   // [T-012] Trzeci Cios: co `extra`. trafiony atak (na cel) dokłada % zdrowia, które mu zostało.
+   const third=h.kiTree?.strThird;
+   if(third&&struck&&e.hp>0&&(h.landed=(h.landed??0)+1)%Math.max(1,Math.round(third.extra))===0){const blow=flat(e,e.hp*third.value/100);dealt+=blow.actual;results.push(blow);}
   }
   // Jak w turn.ts: efekty techniki wspierającej bez ciosu, efekty przemiany tylko po trafieniu.
   const applies=[[support||shotLanded?own:undefined,duration,shotDealt],[landed?passive:undefined,1,dealt]] as const;
@@ -180,7 +193,7 @@ export function enemyWorldTurn(e:{hp:number;fx?:EnemyEffects|undefined}){
  return {bleed,stunned,weaken};
 }
 export const weakenPct=(f:EnemyEffects|undefined)=>f?.weaken&&f.weaken.turns>0?f.weaken.pct:0;
-export function enemyWorldAttack(r:CombatRules,h:Partial<EffectState>&{hp:number},input:HitInput&{tough?:number},random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean;specialMultiplier?:number;technique?:boolean;lost?:Absorbed|undefined;minHitPct?:number|undefined}){
+export function enemyWorldAttack(r:CombatRules,h:Partial<EffectState>&{hp:number},input:HitInput&{tough?:number;extraHp?:number},random:()=>number,opts:{boss:boolean;monsterReductionPct:number;bossReductionPct:number;special:boolean;specialMultiplier?:number;technique?:boolean;lost?:Absorbed|undefined;minHitPct?:number|undefined}){
  if(roll(Math.max(h.evade&&h.evade.turns>0?h.evade.pct:0,h.passive?.dodge?.chancePct??0),random))return {damage:0,critical:false,dodged:true,defeated:false};
  // [41a] Wchłonięcie. Przy rzucie bossa zabraną siłę, KI i inteligencję liczy już towerCast.
  const gain=h.absorbed,loss=opts.lost;
@@ -189,7 +202,9 @@ export function enemyWorldAttack(r:CombatRules,h:Partial<EffectState>&{hp:number
  const reduction=Math.max(0,opts.monsterReductionPct);
  const multiplier=opts.boss?Math.max(.5,(1-Math.min(100,reduction)/100)*(1-Math.min(50,opts.bossReductionPct)/100)):Math.max(0,1-reduction/100);
  // [T-011] Węzeł 9: „+% życia” na mapie to tyle samo mniej obrażeń (pula HP postaci nie zależy od przeciwnika).
- const damage=hit.damage*multiplier*(opts.special?(opts.specialMultiplier??3):1)/(1+(input.tough??0)/100);
+ const damage=hit.damage*multiplier*(opts.special?(opts.specialMultiplier??3):1)/(1+(input.tough??0)/100)
+  // [T-012] Węzeł 5: dodatkowe HP na mapie to tyle samo mniej obrażeń.
+  /(1+(h.maxHp?(input.extraHp??0)/h.maxHp:0));
  // Redukcja i tarcza z technik, potem HP.
  // [55] Trafienie zabiera co najmniej procent maks. HP; tarcze nadal pochłaniają.
  hurt(h as EffectState,damage,hit.dodged?0:(h.maxHp??0)*(opts.minHitPct??0)/100);h.hp=round(Math.max(0,h.hp));

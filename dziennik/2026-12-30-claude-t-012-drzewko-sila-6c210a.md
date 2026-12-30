@@ -1,0 +1,4 @@
+# [T-012] Ścieżka Siły: efekty węzłów 1–16
+Harness: engine-v3/test/strength-tree.test.mjs, engine-v3/test/endurance-tree.test.mjs, engine-v3/test/rebirth-db.integration.mjs, docs/adr/0018-sciezka-sily.md
+Nauka: `tools/balance-sim.mjs` podmienia tekst `hurt(d,result.damage *` w `turn.ts`, więc premie do obrażeń dodawaj tak, żeby to wyrażenie zostało. Test „ścieżka jeszcze pusta” musi używać ścieżki, która naprawdę jest pusta (teraz `speed`).
+Zrobione: 16 węzłów w pojedynku, PvP i na mapie (migracja 235), ikony, trzy umiejętności w układzie, pola w kreatorze, symulacja. Dopisane testy z review PR 152. Sprawdzone: `npm test`, `npm run lint`, `npm run test:db` (188/188), mutacje zabezpieczeń, przeglądarka (zakup węzłów, komputer i telefon, układ, pojedynek na arenie, pola w kreatorze). Nie sprawdzone w przeglądarce: walka na mapie. Zostało: punkty „Interpretacja” i balans węzła Gniew (ADR 0018).

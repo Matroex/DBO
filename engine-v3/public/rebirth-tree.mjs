@@ -13,7 +13,7 @@ const paths=[
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
 const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
 // Ścieżki z własnymi ikonami węzłów (pozostałe pokazują numer).
-const icons={ki:'ki',endurance:'end'};
+const icons={ki:'ki',strength:'str',endurance:'end'};
 const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
 // [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
 const effects={
@@ -28,6 +28,20 @@ const effects={
  kiAwaken:(v,k,p)=>v+'% szansy na KI większą o '+p+'% w walce',
  kiDominance:(v,k,p)=>'+'+v+' do bazowych obrażeń technik za każdy 1% przewagi KI (liczone do '+p+'%)',
  kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur',
+ // [T-012] Siła. n: siła węzła jako liczba, level: poziom, r: reguły ścieżek z kreatora.
+ strCrush:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na zmiażdżenie: przeciwnik traci '+p+'% obrony do końca walki. Koszt '+k+' KI, odnowienie '+t+' tur',
+ strVigor:v=>'zdrowie +'+v+' za każdy punkt przewagi siły nad przeciwnikiem',
+ strWeak:(v,k,p,t,n,level,r)=>(level>=r.weakTopLevel?pl(r.weakShownTopPct)+'% szans na trafienie w słaby punkt (punkty: '+pl(r.weakTopPoints)+')':pl(r.weakShownPct)+'% szans na trafienie w słaby punkt')+', każde trafienie pogłębia ranę o '+v+'% zadanych obrażeń',
+ strTwin:(v,k,p)=>v+'% szansy, że do końca walki dodajesz do ataku ciosy: '+p,
+ strFrenzy:(v,k,p)=>v+'% szansy na wszystkie statystyki większe o '+p+'% w walce',
+ strWrath:(v,k,p)=>'za każde '+p+'% straconego HP obrażenia +'+v+'%',
+ strDaze:(v,k,p,t,n)=>Math.min(100,n)+'% szansy, że wróg nie wyprowadzi ciosu przez '+p+' tur. Koszt '+k+' KI, odnowienie '+t+' tur',
+ strGiant:v=>'obrażenia krytyczne +'+v+'%, gdy masz więcej siły niż wróg wytrzymałości i inteligencji razem',
+ strSurge:(v,k,p)=>v+'% szansy na siłę większą o '+p+'% w walce',
+ strFinish:v=>'dobijasz przeciwnika, który ma mniej niż '+v+'% HP',
+ strTraining:v=>'+'+v+'% wyniku treningu siły',
+ strThird:(v,k,p)=>'co '+p+'. trafiony atak zadaje dodatkowo '+v+'% pozostałego HP celu',
+ strRage:(v,k,p,t,n,level,r)=>'przez '+p+' tur HP nie spada poniżej '+v+'%. Koszt '+k+' KI, odnowienie '+t+' tur. Samo odpala się poniżej '+pl(r.rageAutoHpPct)+'% HP',
  // [T-011] Wytrzymałość.
  endWave:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na falę: do końca walki co turę obrażenia równe '+p+'% Twojej wytrzymałości. Koszt '+k+' KI, odnowienie '+t+' tur',
  endStrength:v=>'siła +'+v+'% Twojej wytrzymałości',endReflect:v=>'odbijasz '+v+'% otrzymanych obrażeń',
@@ -41,10 +55,10 @@ const effects={
  endFury:(v,k,p)=>'za każde '+p+'% straconego HP ataki i techniki +'+v+'%',
  endCharge:(v,k,p,t)=>'obrona spada do zera, a ataki i techniki zyskują '+v+'% jej wartości przez '+p+' tur. Koszt '+k+' KI, odnowienie '+t+' tur'
 };
-function effectText(node,level){
+function effectText(node,level,rules){
  // Węzeł 15: siła to 1. poziom, przyrost od 2.
  const value=Math.round((node.value+node.step*(node.effect==='kiDominance'?level-1:level))*1000)/1000,cost=node.kiCost+node.kiCostStep*level;
- return Object.hasOwn(effects,node.effect)?effects[node.effect](pl(value),pl(cost),pl(node.extra),node.cooldown,value):'+'+pl(value)+'% (bonus kategorii)';
+ return Object.hasOwn(effects,node.effect)?effects[node.effect](pl(value),pl(cost),pl(node.extra),node.cooldown,value,level,rules):'+'+pl(value)+'% (bonus kategorii)';
 }
 const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_locked:'Drzewko otwiera się po pierwszym odrodzeniu.',rebirth_conflict:'Stan się zmienił. Spróbuj jeszcze raz.',tree_path_locked:'Masz już wybraną inną ścieżkę.',tree_node_closed:'Tego węzła nie da się teraz kupić.',tree_points:'Masz za mało punktów odrodzenia.',insufficient_funds:'Masz za mało Zeni.'};
 
@@ -91,8 +105,8 @@ export function initRebirthTree({root,api,characterId,changed}){
   else if(!ready(selected))info.push(h('p',{},'Ten węzeł nie ma jeszcze ustawionej siły i kosztu.'));
   else{
    info.push(h('p',{},'Poziom '+level+' / '+node.levels+' · koszt poziomu: '+node.cost+' pkt'));
-   if(level)info.push(h('p',{},'Teraz: '+effectText(node,level)));
-   if(level<node.levels)info.push(h('p',{},'Następny poziom: '+effectText(node,level+1)));
+   if(level)info.push(h('p',{},'Teraz: '+effectText(node,level,tree.kiRules)));
+   if(level<node.levels)info.push(h('p',{},'Następny poziom: '+effectText(node,level+1,tree.kiRules)));
    if(level&&level<node.levels&&level>=cap(selected))info.push(h('p',{},'Kolejny poziom po następnym odrodzeniu (poziomów na odrodzenie: '+tree.levelsPerRebirth+').'));
   }
   if(open(selected)){
@@ -102,7 +116,7 @@ export function initRebirthTree({root,api,characterId,changed}){
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
   // Umiejętności drzewka odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
-  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge'].includes(n.effect))){
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge','strCrush','strDaze','strRage'].includes(n.effect))){
    const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }
