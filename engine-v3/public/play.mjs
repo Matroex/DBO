@@ -44,6 +44,7 @@ import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteractio
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh,bagReloader} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
+import {setItemDragImage} from '/drag-image.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms,createRaceSprites,createGmSprites,devilFormId} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -2207,7 +2208,7 @@ function renderInventory(){
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
      bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);markEquipTargets(item);
-     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
+     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);setItemDragImage(e,cell);
      const wishDrag=item.definition_id===WISH_ID&&currentPage==='inventory'&&!bagGuest;
      if(planSources.has(item.definition_id)||wishDrag||isMarkTool(item.definition_id)&&!bagGuest){
       if(bagCategory.value){
