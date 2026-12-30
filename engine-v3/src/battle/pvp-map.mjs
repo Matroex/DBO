@@ -8,7 +8,6 @@ import {assertFreeToFight} from './world-repository.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
-import {settleEndedWars} from '../character/guild-wars.mjs';
 import {deliverMail} from '../character/mail.mjs';
 import {battleParticipants,battleAction} from './battle-report.mjs';
 import {PRESENCE_TTL_SECONDS} from './world-presence.mjs';
@@ -40,7 +39,6 @@ export async function fightOnMap(pool,accountId,characterId,{opponentId,operatio
   }
   // Blokada tylko atakującego: trenującego albo walczącego obrońcę nadal można zaatakować.
   await assertFreeToFight(c,characterId);
-  await settleEndedWars(c);
   const {rows:people}=await c.query(`SELECT h.id,h.name,h.level,l.map_id,floor(l.position_x/$3::int)::int AS tx,floor(l.position_y/$3::int)::int AS ty,m.guild_id,
    COALESCE(p.seen_at>clock_timestamp()-($2::int*interval '1 second'),false) AS online
    FROM characters h JOIN character_world_location l ON l.character_id=h.id LEFT JOIN character_world_presence p ON p.character_id=h.id LEFT JOIN guild_members m ON m.character_id=h.id

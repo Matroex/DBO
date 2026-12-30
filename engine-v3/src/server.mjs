@@ -1,6 +1,6 @@
 import {battleSweeper} from './db/battle-retention.mjs';
 import {createHash} from 'node:crypto';
-import {customAssetHandler,readCustomAsset} from './content/custom-assets.mjs';
+import {customAssetHandler,customAssetReader} from './content/custom-assets.mjs';
 import {prepareStatements} from './db/prepared.mjs';
 import {worldPresenceHandler} from './battle/world-presence.mjs';
 import {advanceWorldBosses,worldBossHandler} from './battle/world-boss.mjs';
@@ -330,6 +330,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   return snapshot.maps.map(mapSummary);
  }}):null;
  const customAssets=editor?customAssetHandler(service,pool):null;
+ const readCustomAsset=customAssetReader(pool);
  const dragonService=service?new DragonBallService(pool,{loadMaps:worldAdapters?.loadMaps,loadMap:worldAdapters?.loadMap}):null;
  const dragonBalls=dragonService?dragonBallHandler(service,dragonService):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap,dragonBalls:worldAdapters.loadMaps?dragonService:null})):null;
@@ -390,7 +391,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
   try{
    const url=new URL(req.url??'/','http://localhost'),path=url.pathname;
    if(service&&req.method==='GET'&&/^\/(?:engine-art|world-editor-art)\/custom\/[a-f0-9]{64}\.png$/.test(path)){
-    const asset=await readCustomAsset(pool,path.split('/').at(-1).slice(0,-4));
+    const asset=await readCustomAsset(path.split('/').at(-1).slice(0,-4));
     if(!asset){res.writeHead(404,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:'asset_not_found'}));return;}
     res.writeHead(200,{'Content-Type':'image/png','Content-Length':asset.length,'X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=31536000, immutable'});res.end(asset);return;
    }
