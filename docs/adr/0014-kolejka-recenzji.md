@@ -12,7 +12,7 @@ Trzy zmiany, opisane w [orkiestracji](../agents/orchestration.md#kolejka-recenzj
 
 1. Recenzja zaczyna się dopiero, gdy `merge-gate.mjs --review` przepuszcza PR: aktualny `Enginev3` i zakończone, zielone CI.
 2. Recenzja i merge idą po jednym PR; następny dociąga bazę po scaleniu poprzedniego. Implementacja zostaje przy dwóch zadaniach.
-3. PR, który z harnessu zmienia tylko istniejące testy, po samym dociągnięciu bazy bez konfliktów dostaje powtórkę zamiast pełnej rundy.
+3. PR, który z harnessu zmienia tylko istniejące testy, po samym dociągnięciu bazy bez konfliktów i bez własnych commitów autora dostaje powtórkę zamiast pełnej rundy.
 
 Próg 8/10, wymóg zielonego CI i oceny dla obecnego head oraz pełna pierwsza runda bez zmian.
 

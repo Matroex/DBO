@@ -18,7 +18,9 @@ const trail={name:'Szlak',mapId:'centralForest',steps:[
 test('kill, boss, training and loot progress only the current step, through the last one',async t=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});t.after(()=>pool.end());
  const sql=async(text,params)=>(await pool.query(text,params)).rows;
- const tx=async run=>{const c=await pool.connect();try{await c.query('BEGIN');const out=await run(c);await c.query('COMMIT');return out;}finally{c.release();}};
+ // [M23] Walka, trening i łup nie pobierają całej definicji questa: wynik z bazy nie może nieść tablicy `steps`.
+ const lean=c=>({query:async(...args)=>{const out=await c.query(...args);assert.doesNotMatch(JSON.stringify(out.rows),/"steps":\[/,String(args[0]));return out;}});
+ const tx=async run=>{const c=await pool.connect();try{await c.query('BEGIN');const out=await run(lean(c));await c.query('COMMIT');return out;}finally{c.release();}};
  async function revision(quests){
   const [{id:base}]=await sql("SELECT id FROM content_revisions WHERE status='published'");
   const [{id}]=await sql('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[base]);

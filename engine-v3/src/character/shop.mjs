@@ -17,10 +17,9 @@ export const qualityOf=d=>d.qualityIds?.includes('common')?'common':d.qualityIds
 
 // Bonus „Ceny u handlarzy” z założonych przedmiotów; dotyczy tylko kupowania.
 export const discounted=(price,pct)=>Math.max(1,Math.ceil(price*(100-Math.min(100,Math.max(0,pct)))/100));
-async function merchantDiscount(c,characterId,revisionId){
- revisionId??=await publishedRevisionId(c);
+async function merchantDiscount(c,characterId,revisionId,rules){
  if(!revisionId)return 0;
- const rules=await loadItemViewRules(c,revisionId);
+ rules??=await loadItemViewRules(c,revisionId);
  if(!rules.item_scaling)return 0;
  const items=await loadResolvedEquipment(c,characterId,revisionId,validateItemScalingRules(rules.item_scaling),rules.sign_bonuses);
  return sumEquipment(items.map(i=>i.resolved),['merchantDiscountPct']);
@@ -57,13 +56,14 @@ export class ShopService{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  /** @returns {Promise<any>} */
- async view(c,characterId,{rules,trader}){
+ async view(c,characterId,{rules,trader},counted){
   const revisionId=await publishedRevisionId(c);
   await restackBag(c,characterId,revisionId);
   const bag=(await c.query('SELECT definition_id FROM inventory_items WHERE character_id=$1 AND bag_slot IS NOT NULL',[characterId])).rows.map(r=>r.definition_id);
   const defs=await revisionItems(c,revisionId);
   const viewRules=await loadItemViewRules(c,revisionId);
-  const discount=await merchantDiscount(c,characterId,revisionId);
+  // Rabat policzony przy kupnie jest aktualny (kupno nie rusza założonych rzeczy), chyba że w międzyczasie opublikowano nową treść.
+  const discount=counted&&counted.revisionId===revisionId?counted.discount:await merchantDiscount(c,characterId,revisionId,viewRules);
   const stock=trader.stock.flatMap(({itemId,price})=>{
    const d=defs.get(itemId);if(!d)return [];
    const item={definition_id:itemId,quality_id:qualityOf(d),upgrade_level:0,attributes:{},quantity:'1',
@@ -86,17 +86,20 @@ export class ShopService{
  read(accountId,characterId,traderId){return this.locked(accountId,characterId,traderId,(c,shop)=>this.view(c,characterId,shop));}
  buy(accountId,characterId,traderId,{itemId,quantity,price,operationId}){
   return this.locked(accountId,characterId,traderId,async(c,shop)=>{
+   let counted; // puste przy powtórzonej operacji: wtedy rabat liczy view
    await this.once(c,characterId,operationId,'shop_buy',itemId+':'+quantity,async()=>{
     const row=shop.trader.stock.find(s=>s.itemId===itemId);
     if(!row)throw Error('item_unavailable');
-    if(discounted(row.price,await merchantDiscount(c,characterId))!==price)throw Error('price_changed');
+    const revisionId=await publishedRevisionId(c);
+    counted={revisionId,discount:await merchantDiscount(c,characterId,revisionId)};
+    if(discounted(row.price,counted.discount)!==price)throw Error('price_changed');
     const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
     const {rows:[def]}=await c.query(published+"d.kind='item' AND d.definition_id=$1",[itemId]);
     if(!def)throw Error('item_unavailable');
     await changeWallet(c,{characterId,currencyId:'gold',delta:-BigInt(price)*BigInt(quantity),operationId,reason:'shop_buy:'+itemId});
     await grantItem(c,{characterId,revisionId:revision.id,definitionId:itemId,qualityId:qualityOf(def.data),quantity,capacity:defaultBagCapacity});
    });
-   return this.view(c,characterId,shop);
+   return this.view(c,characterId,shop,counted);
   });
  }
  // Sprzedaje całe stosy z plecaka; założonych przedmiotów nie rusza.

@@ -84,7 +84,7 @@ Dwa skróty ([ADR 0011](../adr/0011-recenzja-bez-powtorek.md), [ADR 0014](../adr
 | Co zmienia PR | Pierwsza runda | Po samym dociągnięciu `Enginev3` |
 |---|---|---|
 | reguły, bramki, lint, CI, skille weryfikacji, `engine-v3/tools/` | pełna | pełna |
-| istniejący test, a nic z wiersza wyżej | pełna | powtórka, gdy bez konfliktów i bez własnych commitów autora; inaczej pełna |
+| istniejący test, a nic z wiersza wyżej | pełna | powtórka, gdy bez konfliktów (`--remerge-diff` pusty) i bez własnych commitów autora; inaczej pełna |
 | reszta | skrót „Zielone CI” | powtórka; własne commity autora ocenia |
 
 **Zielone CI zamiast powtórki.** Recenzent nie powtarza lokalnie `npm test` (check `test`) ani `npm run test:db` (check `schema`), gdy przebieg tego checku jest zakończony i zielony na dokładnie ocenianym head. Gdy przebiegu nie ma, nie skończył się, jest czerwony, anulowany, pominięty albo dotyczy innego head, uruchamia ten zestaw sam. Pojedyncze testy, repro i mutacje nadal uruchamia, gdy tego wymaga ocena. Komentarz z oceną podaje head i linki do przebiegów CI, na które się powołuje.
