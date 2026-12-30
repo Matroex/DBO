@@ -3,7 +3,7 @@
 import {h} from '/guild-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 
-const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_conflict:'Stan się zmienił. Sprawdź dane i spróbuj jeszcze raz.',rebirth_locked:'Nie spełniasz wymagań odrodzenia.',activity_busy:'Najpierw zakończ trening, rozwój duchowy, lot lub Wieżę i odbierz łup.',world_battle_busy:'Najpierw zakończ walkę.'};
+const errors={rebirth_disabled:'Odrodzenie jest wyłączone.',rebirth_conflict:'Stan się zmienił. Sprawdź dane i spróbuj jeszcze raz.',rebirth_locked:'Nie spełniasz wymagań odrodzenia.',rebirth_training:'Najpierw zakończ i odbierz trening.',rebirth_spirit:'Najpierw zakończ rozwój duchowy.',rebirth_travel:'Najpierw dokończ lot.',rebirth_battle:'Najpierw zakończ walkę na mapie.',rebirth_tower_battle:'Najpierw dokończ walkę w Wieży Mocy.',rebirth_loot:'Najpierw odbierz łup z ostatniej walki.',rebirth_tower_loot:'Najpierw odbierz łup w Wieży Mocy.'};
 const axes=[['strength','Siła'],['speed','Szybkość'],['intelligence','Inteligencja'],['endurance','Wytrzymałość'],['divineKi','Boska KI'],['ki','KI']];
 const number=(n,digits=0)=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:digits});
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
