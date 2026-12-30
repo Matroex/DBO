@@ -48,12 +48,17 @@ test('batched squad reads and spirit settlement match the one-by-one path, with 
   const ids=[plain,rich,older,resting].sort();
 
   const jobs=(await q("SELECT character_id,revision_id FROM training_jobs WHERE character_id=ANY($1::uuid[]) AND status='active' ORDER BY character_id",[ids])).rows;
-  const load=await spiritModifiersLoader(pool,ids),batch=new Map();
+  // Każde źródło widać w liczbach: edukacja gildii 40, statystyki 7 i 9, znak +1, odrodzenie 12 tylko w rewizji, która je włącza.
+  const expected=new Map([
+   [plain,{signChancePct:0,earnChancePct:40,extraPointChancePct:0}],
+   [rich,{signChancePct:8,earnChancePct:61,extraPointChancePct:8}],
+   [older,{signChancePct:8,earnChancePct:49,extraPointChancePct:8}],
+  ]);
+  const load=await spiritModifiersLoader(pool,ids);
   for(const j of jobs){
-   batch.set(j.character_id,await load(pool,j.character_id,j.revision_id));
-   assert.deepStrictEqual(batch.get(j.character_id),await loadSpiritModifiers(pool,j.character_id,j.revision_id));
+   assert.deepStrictEqual(await load(pool,j.character_id,j.revision_id),expected.get(j.character_id));
+   assert.deepStrictEqual(await loadSpiritModifiers(pool,j.character_id,j.revision_id),expected.get(j.character_id));
   }
-  assert.ok(batch.get(rich).signChancePct>7&&batch.get(rich).earnChancePct>batch.get(older).earnChancePct,'sign, guild and rebirth bonuses take part');
 
   for(const mode of ['pvm','pvp']){
    const options={mode,squad:true,pve:mode==='pvm'},one=[];
