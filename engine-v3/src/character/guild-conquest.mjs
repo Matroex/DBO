@@ -3,7 +3,7 @@
 // a jeśli nikogo tam nie ma, planeta jest przejmowana bez walki. Wygrany atak daje kontrolę, remis rozstrzyga procent zadanych obrażeń, a przy równym wyniku wygrywa obrońca.
 import {resolveRecordedDuel} from '../battle/duel-service.mjs';
 import {squadParticipants,planetWinner} from '../battle/guild-squad.mjs';
-import {settleSpiritJob} from './spirit-session.mjs';
+import {settleSpiritJobs} from './spirit-session.mjs';
 import {deliverMail} from './mail.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 import {battleParticipants,battleAction} from '../battle/battle-report.mjs';
@@ -43,7 +43,7 @@ export async function attackPlanet(pool,accountId,id,planetId,random=undefined){
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
    const attackerIds=attackers.map(r=>r.character_id),defenderIds=defenders.map(r=>r.character_id);
-   for(const characterId of [...attackerIds,...defenderIds])await settleSpiritJob(c,characterId);
+   for(const ids of [attackerIds,defenderIds])await settleSpiritJobs(c,ids);
    squads=await squadParticipants(c,{attackerIds,defenderIds:control&&!guard?defenderIds:null,npcValue:guard?5*guard:control?null:planet.value,...(guard?{npcBase:planetGuardBase}:{}),revisionId:revision.id});
    const battle=await resolveRecordedDuel(c,{characterId:me.id,revisionId:revision.id,mode:'pvp',presetParticipants:{player:squads.player,enemy:squads.enemy},skipReport:true},random);
    battleId=battle.battleId;
