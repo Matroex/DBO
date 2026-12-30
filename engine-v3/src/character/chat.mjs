@@ -24,6 +24,26 @@ async function unreadCounts(pool,characterId,guildId,since){
  }
  return channels;
 }
+// Otwarty czat pyta o 50 wierszy co kilka sekund, więc widzowie kanału dzielą jeden odczyt przez chatRowsTtlMs.
+// W pamięci leżą tylko dane wspólne dla kanału: dostęp, „mine” i „characterId” liczy każde żądanie osobno.
+// Wysłanie i moderacja czyszczą pamięć; zmiany avatara, poziomu, tytułu, gildii i nazwy przez gracza
+// widać najpóźniej po tym czasie. shortcut: pamięć jednego procesu; przy wielu procesach potrzebne wspólne unieważnianie.
+export const chatRowsTtlMs=2000;
+const caches=new WeakMap();
+export function forgetChat(pool){caches.delete(pool);}
+function channelRows(pool,channel,guildId){
+ let cache=caches.get(pool);
+ if(!cache)caches.set(pool,cache=new Map());
+ const key=guildId?'guild:'+guildId:channel;
+ let entry=cache.get(key);
+ if(!entry||Date.now()-entry.at>=chatRowsTtlMs){
+  const rows=pool.query('SELECT m.id::text,m.sender_name AS name,m.body,m.created_at AS "createdAt",m.character_id AS "characterId",c.level,(SELECT sha256 FROM character_avatars WHERE character_id=c.id) AS avatar,(SELECT g.tag FROM guild_members gm JOIN guilds g ON g.id=gm.guild_id WHERE gm.character_id=c.id) AS "guildTag",COALESCE((SELECT true FROM account_roles r WHERE r.account_id=c.account_id AND r.role IN (\'gm\',\'admin\') LIMIT 1),false) AS gm,CASE WHEN EXISTS(SELECT 1 FROM account_roles r WHERE r.account_id=c.account_id AND r.role=\'admin\') THEN \'creator\' WHEN EXISTS(SELECT 1 FROM account_roles r WHERE r.account_id=c.account_id AND r.role=\'gm\') OR EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-zeno\') THEN \'zeno\' WHEN EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-bog-zniszczenia\') THEN \'destruction\' WHEN EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-bog-swiatow\') THEN \'worlds\' END AS rank FROM chat_messages m LEFT JOIN characters c ON c.id=m.character_id WHERE '+(guildId?'m.guild_id=$1':'m.guild_id IS NULL AND m.channel=$1')+' ORDER BY m.id DESC LIMIT 50',[guildId??channel]).then(result=>result.rows.reverse());
+  cache.set(key,entry={at:Date.now(),rows});
+  // Błąd nie zostaje w pamięci; dostaje go każdy, kto czekał na ten odczyt.
+  rows.catch(()=>{if(cache.get(key)===entry)cache.delete(key);});
+ }
+ return entry.rows;
+}
 export function chatHandler(auth,pool){
  // 5 wiadomości na 10 sekund z jednego konta, niezależnie od postaci i kanału.
  const sent=windowCounter(10000);
@@ -49,14 +69,14 @@ export function chatHandler(auth,pool){
   if(channel==='guild'&&!own.guild_id)return {status:403,body:{error:'chat_no_guild'}};
   const guildId=channel==='guild'?own.guild_id:null;
   if(req.method==='GET'){
-   // shortcut: zawsze 50 ostatnich wiadomości co kilka sekund; kursor albo WebSocket, gdy graczy będzie dużo.
-   const {rows}=await pool.query('SELECT m.id::text,m.sender_name AS name,m.body,m.created_at AS "createdAt",m.character_id=$1 AS mine,m.character_id AS "characterId",c.level,(SELECT sha256 FROM character_avatars WHERE character_id=c.id) AS avatar,(SELECT g.tag FROM guild_members gm JOIN guilds g ON g.id=gm.guild_id WHERE gm.character_id=c.id) AS "guildTag",COALESCE((SELECT true FROM account_roles r WHERE r.account_id=c.account_id AND r.role IN (\'gm\',\'admin\') LIMIT 1),false) AS gm,CASE WHEN EXISTS(SELECT 1 FROM account_roles r WHERE r.account_id=c.account_id AND r.role=\'admin\') THEN \'creator\' WHEN EXISTS(SELECT 1 FROM account_roles r WHERE r.account_id=c.account_id AND r.role=\'gm\') OR EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-zeno\') THEN \'zeno\' WHEN EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-bog-zniszczenia\') THEN \'destruction\' WHEN EXISTS(SELECT 1 FROM character_titles t WHERE t.character_id=c.id AND t.title_id=\'title-bog-swiatow\') THEN \'worlds\' END AS rank FROM chat_messages m LEFT JOIN characters c ON c.id=m.character_id WHERE '+(guildId?'m.guild_id=$2':'m.guild_id IS NULL AND m.channel=$2')+' ORDER BY m.id DESC LIMIT 50',[id,guildId??channel]);
+   // shortcut: zawsze 50 ostatnich wiadomości; kursor albo WebSocket, gdy graczy będzie dużo.
+   const shared=await channelRows(pool,channel,guildId);
    const fullModeration=account.roles?.some(role=>role==='gm'||role==='admin')===true;
    // Moderator czatu (Bóg Światów, Bóg Zniszczenia) też widzi autorów, ale ma tylko wyciszanie i usuwanie wiadomości.
    const canModerate=fullModeration||account.roles?.includes('moderator')===true;
    // Identyfikator autora dostaje tylko moderator.
-   if(!canModerate)for(const row of rows)delete row.characterId;
-   return {status:200,body:{messages:rows.reverse(),inGuild:!!own.guild_id,canModerate,fullModeration}};
+   const messages=shared.map(({characterId,...row})=>({...row,mine:characterId===id,...(canModerate?{characterId}:{})}));
+   return {status:200,body:{messages,inGuild:!!own.guild_id,canModerate,fullModeration}};
   }
   let text=null;
   try{
@@ -69,6 +89,7 @@ export function chatHandler(auth,pool){
   if(own.muted_until)return {status:403,body:{error:'chat_muted'}};
   if(sent.add(account.id)>5)return {status:429,body:{error:'rate_limited'}};
   const {rows:[message]}=await pool.query('INSERT INTO chat_messages(channel,guild_id,character_id,sender_name,body) VALUES($1,$2,$3,$4,$5) RETURNING id::text',[channel,guildId,id,own.name,text]);
+  forgetChat(pool);
   await addMedalProgress(pool,id,'chat_messages').catch(()=>{});
   return {status:201,body:{id:message.id}};
  };
