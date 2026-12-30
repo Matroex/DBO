@@ -11,13 +11,14 @@ const parallel=4;
 export async function settleStaleWorldBattles(pool,service,{onError=()=>{},now=Date.now}={}){
  // Postać usunięta nie ma już właściciela: jej walka zostaje w bazie, ale nie próbujemy jej liczyć.
  const at=now(),slowMs=warsawDay.format(at-idleMs)===warsawDay.format(at+idleMs)?idleMs:staleMs;
- // Częściej zostają: World Boss (wspólne HP) i postać, której przemiana sięga poza rozliczony czas (kontekst bierze ją z chwili rozliczenia).
+ // Częściej zostają: World Boss (wspólne HP), walka po limicie czasu (kończy się od razu) i postać, której przemiana sięga poza rozliczony czas (kontekst bierze ją z chwili rozliczenia).
  const {rows}=await pool.query(`SELECT b.id,b.character_id,c.account_id,i.idle FROM active_world_battles b JOIN characters c ON c.id=b.character_id
   CROSS JOIN LATERAL (SELECT jsonb_typeof(b.state->'worldBoss') IS DISTINCT FROM 'object'
    AND NOT EXISTS(SELECT 1 FROM characters o WHERE o.account_id=c.account_id AND o.last_seen_at>now()-make_interval(secs=>$3))
-   AND NOT EXISTS(SELECT 1 FROM character_transformation_state t WHERE t.character_id=c.id AND t.active_until>to_timestamp((b.state->>'processedThrough')::numeric/1000)) AS idle) i
+   AND NOT EXISTS(SELECT 1 FROM character_transformation_state t WHERE t.character_id=c.id AND t.active_until>to_timestamp((b.state->>'processedThrough')::numeric/1000))
+   AND (b.state->>'started')::numeric+COALESCE((b.state->'clockRules'->>'maxDurationMs')::numeric,43200000)>$4 AS idle) i
   WHERE c.deleted_at IS NULL AND b.status='running' AND b.state->'manualTower' IS NULL AND (b.state->>'processedThrough')::numeric<CASE WHEN i.idle THEN $2::numeric ELSE $1::numeric END
-  ORDER BY (b.state->>'processedThrough')::numeric`,[at-staleMs,at-slowMs,idleMs/1000]);
+  ORDER BY (b.state->>'processedThrough')::numeric`,[at-staleMs,at-slowMs,idleMs/1000,at]);
  let behind=0,next=0;
  // Po jednej porcji na walkę w każdym przejściu: długa zaległość jednej postaci nie blokuje pozostałych.
  await Promise.all(Array.from({length:Math.min(parallel,rows.length)},async()=>{
