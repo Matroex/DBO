@@ -4,6 +4,7 @@
 // Adres: DBO_LOAD_URL (domyślnie http://127.0.0.1:3010); kopia musi działać w trybie online z DBO_TRUST_PROXY=1.
 import {execFile,execFileSync} from 'node:child_process';
 import {promisify} from 'node:util';
+import {followUpReads,workerSummary} from './load-test-fight.mjs';
 const run_=promisify(execFile);
 const url=new URL(process.env.DBO_LOAD_URL||'http://127.0.0.1:3010');
 // shortcut: zdalny adres jest odrzucany na stałe, bo test zakłada tysiące kont; poluzuj tylko dla własnego środowiska testowego.
@@ -17,28 +18,41 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms)),players=[];
 const fight=process.env.DBO_LOAD_FIGHT||'',db=process.env.DBO_LOAD_DB||'',idleShare=Number(process.env.DBO_LOAD_IDLE??.2),warmup=+process.env.DBO_LOAD_WARMUP||(fight?30:0);
 if(fight&&(!/^[a-z0-9_-]+:mob:[0-9]+$/.test(fight)||!/^[\w.-]+$/.test(db)))throw Error('Walki wymagają DBO_LOAD_FIGHT=<mapa>:mob:<n> i DBO_LOAD_DB=<kontener bazy>');
 const idle=i=>Math.floor((i+1)*idleShare)>Math.floor(i*idleShare);
-// Stawia postacie przy namiocie mobów i daje im statystyki, z którymi nie giną. Tylko lokalna kopia.
+const sqlList=ids=>ids.map(id=>{if(!/^[0-9a-f-]{36}$/.test(id))throw Error('id '+id);return `'${id}'`;}).join(',');
+const psql=input=>execFileSync('docker',['exec','-i',db,'psql','-v','ON_ERROR_STOP=1','-U','dboidle','-d','dboidle','-q','-At'],{input,encoding:'utf8'}).trim();
+function abandonedBattles(ids){
+ if(!ids.length)return {version:0,lagMs:0};
+ const [version,lagMs]=psql(`SELECT COALESCE(sum(version),0),COALESCE(max(extract(epoch from now())*1000-(state->>'processedThrough')::numeric) FILTER (WHERE status='running'),0) FROM active_world_battles WHERE character_id IN (${sqlList(ids)});`).split('|').map(Number);
+ return {version,lagMs};
+}
+// Stawia postacie przy namiocie mobów i daje im statystyki, z którymi zabijają co kilka sekund (inaczej
+// rozliczenie nie liczy EXP ani łupu) i nie giną w krótkim oknie pomiaru. Tylko lokalna kopia.
 function placeForFight(ids){
- const map=fight.split(':')[0],list=ids.map(id=>{if(!/^[0-9a-f-]{36}$/.test(id))throw Error('id '+id);return `'${id}'`;}).join(',');
- execFileSync('docker',['exec','-i',db,'psql','-v','ON_ERROR_STOP=1','-U','dboidle','-d','dboidle','-q'],{input:`
-  UPDATE character_stats SET value=CASE stat_id WHEN 'endurance' THEN 20000 WHEN 'strength' THEN 40 ELSE value END WHERE character_id IN (${list});
+ const map=fight.split(':')[0],list=sqlList(ids);
+ psql(`
+  UPDATE character_stats SET value=CASE stat_id WHEN 'endurance' THEN 20000 WHEN 'strength' THEN 400 WHEN 'speed' THEN 2000 ELSE value END WHERE character_id IN (${list});
   UPDATE character_world_location l SET map_id='${map}',encounter_zone='mob',position_at=now(),
    position_x=(m->'mobs'->>'x')::float,position_y=(m->'mobs'->>'y')::float
   FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id,
-   jsonb_array_elements(r.snapshot->'maps') m WHERE m->>'id'='${map}' AND l.character_id IN (${list});`});
+   jsonb_array_elements(r.snapshot->'maps') m WHERE m->>'id'='${map}' AND l.character_id IN (${list});`);
 }
 async function startFight(p){
  const r=await call('/characters/'+p.id+'/world-battle/start',{m:'POST',t:p.t,ip:p.ip,b:{encounterId:fight}});
  if(!r.j?.battle?.id)throw Error('start '+r.s+' '+JSON.stringify(r.j));
  p.battle=r.j.battle.id;
+ p.seen={battle:r.j.battle,level:p.seen?.level??1,full:Date.now(),inventory:Date.now(),orbStale:false};
 }
-// Jak przeglądarka: następne rozliczenie najwcześniej 1 s po poprzednim, nigdy dwa naraz.
+// Jak przeglądarka: następne rozliczenie najwcześniej 1 s po poprzednim, nigdy dwa naraz; dociągane po nim odczyty wstrzymują następne.
 async function settle(p,stop){
  const o={t:p.t,ip:p.ip,m:'POST'},path='/characters/'+p.id+'/world-battle/';
  await sleep(Math.random()*1000);
  while(!stop.v){
   const t0=Date.now();
   const r=await call(path+'settle',{...o,b:{battleId:p.battle},k:'walka'});
+  if(r.j?.battle?.status==='running'){
+   const next=followUpReads(p.seen,r.j.battle,Date.now());p.seen=next.seen;
+   await Promise.all(next.paths.map(x=>call('/characters/'+p.id+x,{t:p.t,ip:p.ip,k:'po-walce'})));
+  }
   if(r.j?.battle?.status==='finished'&&!stop.v){rec('koniec',0,200);await call(path+'claim',{...o,b:{battleId:p.battle}});await startFight(p).catch(()=>rec('koniec',0,'start'));}
   await sleep(Math.max(0,1000-(Date.now()-t0)));
  }
@@ -105,17 +119,19 @@ for(const n of levels){
   players.push(...made);
  }
  const stop={v:false},tasks=players.slice(0,n).flatMap((p,j)=>fight&&idle(j)?[]:fight?[play(p,stop),settle(p,stop)]:[play(p,stop)]);
- await sleep(warmup*1000);stats={};
+ await sleep(warmup*1000);
+ const abandoned=fight?players.slice(0,n).filter((p,j)=>idle(j)).map(p=>p.id):[],workerBefore=fight&&abandonedBattles(abandoned);stats={};
  const t0=Date.now();
  const sampled={v:false},sampling=usage(sampled);
  await sleep(seconds*1000);
  sampled.v=true;
  // Wyniki tylko z okna pomiaru: odpowiedzi, które przyjdą później, już się nie liczą.
  const measured=stats,dt=(Date.now()-t0)/1000;stats={};
+ const worker=fight?'\n'+workerSummary(abandoned.length,workerBefore,abandonedBattles(abandoned),dt):'';
  stop.v=true;await Promise.all(tasks);const cpu=await sampling;let total=0,errs=0;
  const rows=Object.entries(measured).map(([k,x])=>{
   total+=x.lat.length;const e=Object.values(x.err).reduce((a,b)=>a+b,0);errs+=e;
   return `${k.padEnd(9)} n=${String(x.lat.length).padStart(5)} p50=${q(x.lat,.5).toFixed(0)}ms p95=${q(x.lat,.95).toFixed(0)}ms p99=${q(x.lat,.99).toFixed(0)}ms max=${Math.max(...x.lat).toFixed(0)}ms błędy=${e}${e?' '+JSON.stringify(x.err):''}`;
  });
- console.log(`\n=== ${n} graczy, ${seconds}s: ${(total/dt).toFixed(0)} zapytań/s, błędów ${errs} ===\nCPU/pamięć w trakcie: ${cpu}\n`+rows.join('\n'));
+ console.log(`\n=== ${n} graczy, ${seconds}s: ${(total/dt).toFixed(0)} zapytań/s, błędów ${errs} ===\nCPU/pamięć w trakcie: ${cpu}${worker}\n`+rows.join('\n'));
 }
