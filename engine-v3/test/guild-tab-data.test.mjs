@@ -70,38 +70,46 @@ test('zmianę składu lub uprawnień widać po liście członków, sam status je
  assert.notEqual(guildRoster([a,b]),guildRoster([a,{...b,permissions:['war']}]));
 });
 
-// [M39] Licznik wojny stoi na 00:00, dopóki serwer nie zamknie wojny; play.mjs zgłasza to co sekundę.
+// [M39] Licznik wojny stoi na 00:00, dopóki serwer nie zamknie wojny; play.mjs co sekundę podaje czasy końca z ekranu.
+const A=new Date(0).toISOString(),B=new Date(3000).toISOString();
 function warClock(refresh){
  let time=0,calls=0;
- const ended=warEndRefresh(async()=>{calls++;await refresh?.();},15000,()=>time);
- const at=async(seconds,list)=>{time=seconds*1000;await ended(list);return calls;};
- return {at,ended,calls:()=>calls};
+ const tick=warEndRefresh(async()=>{calls++;await refresh?.();},undefined,()=>time);
+ const at=async(seconds,list)=>{time=seconds*1000;await tick(list);return calls;};
+ return {at,tick,calls:()=>calls};
 }
 
-test('koniec wojny odświeża raz, a ponawia dopiero po odstępie',async()=>{
+test('koniec wojny odświeża raz, a ponawia dopiero po 10 s',async()=>{
  const {at}=warClock();
  assert.equal(await at(0,[]),0);
- for(let second=0;second<15;second++)assert.equal(await at(second,['A']),1);
- assert.equal(await at(15,['A']),2);
- assert.equal(await at(16,['A']),2);
+ for(let second=0;second<10;second++)assert.equal(await at(second,[A]),1);
+ assert.equal(await at(10,[A]),2);
+ assert.equal(await at(11,[A]),2);
+});
+
+test('trwająca wojna nie odświeża przed czasem końca',async()=>{
+ const {at}=warClock();
+ assert.equal(await at(2.5,[B]),0);
+ assert.equal(await at(3,[B]),1);
 });
 
 test('koniec drugiej wojny nie czeka na odstęp pierwszej',async()=>{
  const {at}=warClock();
- await at(0,['A']);
- assert.equal(await at(3,['A','B']),2);
- assert.equal(await at(4,['A','B']),2);
+ await at(0,[A,B]);
+ assert.equal(await at(3,[A,B]),2);
+ assert.equal(await at(4,[A,B]),2);
 });
 
 test('wolna odpowiedź nie jest ponawiana, póki trwa, a po błędzie odświeżanie działa dalej',async()=>{
  let finish;
- const {at,ended,calls}=warClock(()=>new Promise((resolve,reject)=>{finish={resolve,reject};}));
- const slow=at(0,['A']);
- await ended(['A','B']);
+ const {at,tick,calls}=warClock(()=>new Promise((resolve,reject)=>{finish={resolve,reject};}));
+ const slow=at(0,[A]);
+ await tick([A,B]);
+ await at(30,[A,B]);
  assert.equal(calls(),1);
  finish.reject(Error('sieć'));
  await assert.rejects(slow,/sieć/);
- const next=at(16,['A']);
+ const next=at(31,[A]);
  assert.equal(calls(),2);
  finish.resolve();await next;
 });

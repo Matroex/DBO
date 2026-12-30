@@ -362,6 +362,19 @@ export async function loadGuildData(api,character,tab){
 export const mergeGuildData=(previous,fresh)=>fresh.guild&&previous?.guild?.id===fresh.guild.id?{...previous,...fresh}:fresh;
 // Skład i uprawnienia: ich zmiana dotyczy też nagłówka i przycisków, nie samej listy.
 export const guildRoster=members=>members.map(m=>m.id+':'+[...m.permissions??[]].sort()).sort().join();
+// Licznik stoi na 00:00, dopóki serwer nie zamknie wojny (wolna odpowiedź, zegar klienta przed serwerem). Na każde minione
+// endsAt odświeżamy raz, ponawiamy po odstępie i nigdy w trakcie poprzedniego, bo nowe pobranie unieważniłoby tamto.
+export function warEndRefresh(refresh,retryMs=10000,now=Date.now){
+ const asked=new Map();let running=false;
+ return async ends=>{
+  // Dopiero po czasie końca: licznik pokazuje 00:00 już sekundę wcześniej, a wtedy wojna jeszcze trwa.
+  const time=now(),ended=ends.filter(endsAt=>Date.parse(endsAt)<=time);
+  if(running||!ended.some(endsAt=>!(time-asked.get(endsAt)<retryMs)))return;
+  for(const endsAt of ended)asked.set(endsAt,time);
+  running=true;
+  try{await refresh();}finally{running=false;}
+ };
+}
 export function guildTabView(tab,data,self,act){
  if(!tabParts[tab].every(part=>part in data))return [h('p',{role:'status'},'Pobieranie danych gildii…')];
  return [views[tab](data,self,act)].flat(2);
