@@ -9,7 +9,12 @@ import {queryHandled} from './tools/query-rule.mjs';
 // the revision makes it wait there, and a publication's LOCK TABLE ... NOWAIT then fails (M44).
 const revisionLock = {
   message: 'Lock content_revisions rows with FOR NO KEY UPDATE: FOR UPDATE stalls player inserts that reference the revision.',
-  selector: ':matches(Literal[value=/content_revisions[^;]*FOR UPDATE(?! OF)/], TemplateElement[value.raw=/content_revisions[^;]*FOR UPDATE(?! OF)/])',
+  // Without OF every joined row is locked; with OF only the named ones, so look for the revision or its alias there.
+  selector: `:matches(${[
+    'content_revisions[^;]*FOR\\s+UPDATE(?!\\s+OF)',
+    'FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*content_revisions\\b',
+    'content_revisions(?:\\s+AS)?\\s+(\\w+)\\b[^;]*FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*\\1\\b',
+  ].flatMap(sql => [`Literal[value=/${sql}/i]`, `TemplateElement[value.raw=/${sql}/i]`]).join(', ')})`,
 };
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},
