@@ -1,5 +1,5 @@
 import {readZenEffects,activeZenExpiry,purpleMoveSpeedPct} from '../character/zen-effects.mjs';
-import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {loadMoveSpeedSources} from './player-snapshot.mjs';
 import {hasEffect,bootsTravelPct} from '../character/premium-effects.mjs';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 
@@ -9,9 +9,9 @@ export const mapSpeedCapPct=100,bootsMapPct=40;
 async function moveSpeed(c,characterId,bootsPct){
  const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
  if(!revision)throw Error('No published content');
- const snapshot=await loadPlayerSnapshot(c,characterId,revision.id);
+ const {stats,equipment}=await loadMoveSpeedSources(c,characterId,revision.id);
  const effects=await readZenEffects(c,characterId);
- return characterBonus([snapshot.stats],snapshot.equipment,['moveSpeedPct'])+(activeZenExpiry(effects,'purple',Date.now())?purpleMoveSpeedPct:0)
+ return characterBonus([stats],equipment,['moveSpeedPct'])+(activeZenExpiry(effects,'purple',Date.now())?purpleMoveSpeedPct:0)
   +(await hasEffect(c,characterId,'buty-odrzutowe')?bootsPct:0);
 }
 // Czas podróży.

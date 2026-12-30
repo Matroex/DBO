@@ -66,6 +66,14 @@ export function storageRefresh(action,input){
  return 'full';
 }
 
+// Okno zasłania resztę gry: dopóki jest otwarte, pełne odświeżenie czeka, a po zamknięciu idzie raz.
+// request() zgłasza zmianę, flush() woła się przy zamknięciu okna.
+export function deferredRefresh({covered,refresh}){
+ let due=false;
+ const flush=()=>{if(due&&!covered()){due=false;void refresh();}};
+ return {request(){due=true;flush();},flush};
+}
+
 // Przeniesienie rzeczy między magazynem a plecakiem zmienia tylko plecak, więc pobieramy ekwipunek
 // i katalog misji (serwer liczy z plecaka postęp i możliwość oddania).
 // current() oddaje {character,version,view,world}; wynik spóźniony wobec nowszego stanu przepada.
@@ -79,4 +87,27 @@ export function bagReloader({api,current,apply}){
   if(request!==latest||now.version!==before.version||now.character!==before.character||!now.view)return;
   apply(inventory,quests?quests.catalog??[]:null);
  };
+}
+
+// Magazyn energii KI to nawet tysiące wierszy o tych samych definicjach i liniach bonusów, więc w odpowiedzi
+// ekwipunku idą one raz (kiStore), a energia to [id, wzór, poziom, atrybuty, numery linii].
+// player-api rozpakowuje to od razu, więc reszta klienta widzi zwykłe wiersze w items.
+export function packKiStore(items){
+ const rest=[],rows=[],templates=new Map(),lines=new Map();
+ const indexOf=(map,key)=>{if(!map.has(key))map.set(key,map.size);return map.get(key);};
+ for(const item of items){
+  if(!item.definition?.ki||item.bag_slot!==null||item.equipment_slot!==null){rest.push(item);continue;}
+  // level i timeMs wynikają z poziomu i atrybutów wiersza.
+  const {id,upgrade_level,attributes,definition:{ki:{level,lines:own,timeMs,...ki},...definition},...row}=item;
+  rows.push([id,indexOf(templates,JSON.stringify({...row,definition:{...definition,ki}})),upgrade_level,attributes,own.map(line=>indexOf(lines,line))]);
+ }
+ return rows.length?{items:rest,kiStore:{templates:[...templates.keys()].map(key=>JSON.parse(key)),lines:[...lines.keys()],rows}}:{items:rest};
+}
+export function unpackKiStore({kiStore,...inventory}){
+ const {templates,lines,rows}=kiStore;
+ // Na końcu listy, tak jak w kolejności z bazy (bez pola w plecaku i bez slotu).
+ return {...inventory,items:inventory.items.concat(rows.map(([id,template,upgrade_level,attributes,own])=>{
+  const {definition,...row}=templates[template];
+  return {...row,id,upgrade_level,attributes,definition:{...definition,ki:{...definition.ki,level:Number(upgrade_level??0),lines:own.map(i=>lines[i]),timeMs:attributes?.timeMs??null}}};
+ }))};
 }
