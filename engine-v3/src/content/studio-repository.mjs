@@ -30,7 +30,7 @@ export class ContentStudioRepository{
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(21472040)');
-   const {rows:[base]}=await c.query("SELECT id,schema_version FROM content_revisions WHERE status='published' FOR UPDATE");
+   const {rows:[base]}=await c.query("SELECT id,schema_version FROM content_revisions WHERE status='published' FOR NO KEY UPDATE");
    if(!base||base.id!==expectedPublishedId)throw Error('content_revision_conflict');
    const {rows:[draft]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id,revision,schema_version',[base.schema_version,base.id]);
    await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[draft.id,base.id]);
@@ -65,7 +65,7 @@ export class ContentStudioRepository{
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
-   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR NO KEY UPDATE',[revisionId]);
    if(draft?.status!=='draft')throw Error('content_not_draft');
    const {rows}=await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1',[revisionId]);
    if(findReferences(rows,maps,{kind,id}).length)throw Error('content_definition_referenced');
@@ -86,7 +86,7 @@ export class ContentStudioRepository{
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
-   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR NO KEY UPDATE',[revisionId]);
    if(draft?.status!=='draft')throw Error('content_not_draft');
    const {rows:[row]}=await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING RETURNING kind,definition_id AS id,data',[revisionId,kind,id,JSON.stringify(value)]);
    if(!row)throw Error('content_definition_conflict');
@@ -105,7 +105,7 @@ export class ContentStudioRepository{
   const c=await this.pool.connect();
   try{
    await c.query('BEGIN');
-   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   const {rows:[draft]}=await c.query('SELECT status FROM content_revisions WHERE id=$1 FOR NO KEY UPDATE',[revisionId]);
    if(draft?.status!=='draft')throw Error('content_not_draft');
    // Treść sprzed Bazy wiedzy nie ma tej definicji: powstaje przy pierwszym zapisie z domyślnych, które widzi formularz.
    if(kind==='combat_rules'&&id===knowledgeRuleId)await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'combat_rules',$2,$3::jsonb) ON CONFLICT DO NOTHING",[revisionId,id,JSON.stringify(defaultKnowledgeRules())]);

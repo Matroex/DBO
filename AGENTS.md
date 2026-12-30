@@ -8,19 +8,19 @@ Pracują agenci OpenBota: orkiestrator nie implementuje, najwyżej dwa zadania i
 - Lint, typy, build i testy: `npm test`
 - Sam lint: `npm run lint`. Same typy: `npm run typecheck`
 - Testy bazy na jednorazowym PostgreSQL (Docker), każdy plik na własnej bazie: `npm run test:db` albo `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test uruchom przed oddaniem. Pliki z `tools/db-tests.mjs` (`ownStack`) działają tylko w CI.
-- Testy bazy i przeglądarki uruchamia CI na pull requeście (`.github/workflows/engine-v3-db.yml`).
+- Testy bazy i przeglądarki uruchamia CI na PR (`.github/workflows/engine-v3-db.yml`).
 - CI trwa ok. 2× dłużej niż zwykle (`gh run list`)? Zobacz, na którym kroku stoi job. Zwis GitHuba przed testem: anuluj i puść ten sam head. Zwis na teście: zbadaj, nie ponawiaj w ciemno.
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
 - Przed zmianą plików przeczytaj, czego nauczyły poprzednie zadania: `node engine-v3/tools/lessons.mjs <ścieżki>`.
 
-Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`).
+Gałęzie wychodzą z `Enginev3` i tam idą pull requesty (`gh`).
 
 ## Reguły i co je wymusza
 
 | Reguła | Wymusza |
 |---|---|
 | Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
-| `src/` nie woła `loadMap` w pętli (N+1) | `npm run lint`; stare w `eslint-suppressions.json` |
+| `src/`: bez `loadMap` w pętli i `FOR UPDATE` na `content_revisions` | `npm run lint`; stare w `eslint-suppressions.json` |
 | Walka, trening i łup czytają z questa tylko bieżący etap | `engine-v3/test/quest-step-db.integration.mjs` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |

@@ -61,3 +61,32 @@ test('publication lets players write until its table locks and still audits that
   assert.equal(await published(),draft);
  }finally{await pool.end();}
 });
+
+test('players write rows that reference the published revision while a draft is being created from it',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),suffix=randomUUID().replaceAll('-','').slice(0,10),password='test-'+randomUUID();
+  await auth.register('szk'+suffix,password);
+  const account=await auth.authenticate(await auth.login('szk'+suffix,password));
+  const hero=(await new CharacterService(pool).create(account.id,{name:'Szkic '+suffix.slice(0,6),raceId:'saiyan'})).id;
+  const base=(await pool.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
+  const {rows:[{quest}]}=await pool.query("SELECT definition_id AS quest FROM content_definitions WHERE revision_id=$1 AND kind='quest' ORDER BY definition_id LIMIT 1",[base]);
+  let written=false;
+  const hooked={query:(...a)=>pool.query(...a),connect:async()=>{
+   const c=await pool.connect();
+   return {query:async(sql,args)=>{
+    if(String(sql).startsWith('INSERT INTO content_revisions')){
+     const player=await pool.connect();
+     try{
+      await player.query('BEGIN');await player.query("SET LOCAL lock_timeout='500ms'");
+      await player.query('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3)',[hero,quest,base]);
+      await player.query('COMMIT');written=true;
+     }catch(e){await player.query('ROLLBACK');throw e;}finally{player.release();}
+    }
+    return c.query(sql,args);
+   },release:()=>c.release()};
+  }};
+  await new ContentStudioRepository(hooked).createDraft(base);
+  assert.equal(written,true);
+ }finally{await pool.end();}
+});
