@@ -57,3 +57,11 @@ export function canEquip(item,profile,set,slot,items){
  const d=item?.definition;
  return !!(d&&item.bag_slot!==null&&d.stackable===false&&Number(item.quantity)===1&&d.slot===slot&&profile.level>=d.requiredLevel&&fitsItemRace(d,profile.race_id)&&fitsEquipmentSet(item.definition_id,d,set)&&!items.some(i=>i.equipment_slot===wornKey(set,slot)));
 }
+
+// Co odświeżyć po udanej akcji magazynu: 'none', 'inventory' albo 'full'.
+// Przestawienie rzeczy w samym magazynie zmienia tylko jego okno, które dostało już nowy stan z serwera.
+// Przeniesienie między magazynem a plecakiem zmienia tylko plecak, a płatne akcje (odblokowanie, kapsuła, ulepszenie) całą grę.
+export function storageRefresh(action,input){
+ if(action==='move'&&input)return input.from==='warehouse'&&input.to==='warehouse'?'none':'inventory';
+ return 'full';
+}
