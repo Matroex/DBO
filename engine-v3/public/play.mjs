@@ -24,6 +24,7 @@ import {initCards} from '/cards-panel.mjs';
 import {initCardTable} from '/card-table.mjs';
 import {cardTile} from '/card-view.mjs';
 import {initCharacterBox} from '/character-box.mjs';
+import {pollWhileVisible} from '/guild-view.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -354,8 +355,8 @@ async function refreshGuildTraining(){
   guildData.training=training;renderGuild();
  }catch{}
 }
-setInterval(()=>void refreshGuildTraining(),5000);
-// Panel Ekonomia odświeża się sam co 2,5 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
+pollWhileVisible(refreshGuildTraining,5000);
+// Panel Ekonomia odświeża się sam co 10 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
 async function refreshTeleport(){
  const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='economy'||!guildData?.guild)return;
  try{
@@ -365,7 +366,7 @@ async function refreshTeleport(){
   guildData.teleport=teleport;renderGuild();
  }catch{}
 }
-setInterval(()=>void refreshTeleport(),2500);
+pollWhileVisible(refreshTeleport,10000);
 const warEnded=warEndRefresh(()=>refreshGuild(true));
 setInterval(()=>{
  const ends=[];

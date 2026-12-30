@@ -243,6 +243,13 @@ const eco={planet:null,capsule:[]};
 const clockFormat=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clockNow=()=>clockFormat.format(new Date());
 setInterval(()=>{for(const el of document.querySelectorAll('.dbi-clock'))el.textContent=clockNow();},1000);
+// Odpytywanie w tle: nic w ukrytej karcie i nic, póki trwa poprzednie żądanie; po powrocie do karty od razu.
+export function pollWhileVisible(poll,ms){
+ let pending=false;
+ const tick=async()=>{if(document.hidden||pending)return;pending=true;try{await poll();}finally{pending=false;}};
+ setInterval(()=>void tick(),ms);
+ document.addEventListener('visibilitychange',()=>void tick());
+}
 function ecoView(data,self,act){
  const t=data.teleport;
  if(!t?.guild)return text('Ekonomia','Ładowanie danych ekonomii…');
