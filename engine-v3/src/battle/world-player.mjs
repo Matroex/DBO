@@ -3,7 +3,7 @@ import {ownedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerState} from './player-snapshot.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
-import {kiSelf} from '../../dist/domain/ki-tree.js';
+import {kiSelf,kiWake} from '../../dist/domain/ki-tree.js';
 import {startEffects} from '../../dist/domain/turn.js';
 import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 // [40c] Efekty włączonej przemiany w PvM działają przez całą walkę. Tarcza dostaje pulę tylko raz na walkę.
@@ -27,10 +27,16 @@ export function waveDefinitionFor(wave,p){
 export function applyKiTree(h,p,random){
  h.kiTree=p.kiTree;
  if(!p.kiTree){delete h.kiTree;return;}
- const awaken=p.kiTree.kiAwaken;
- if(awaken)h.kiAwake??=random()*100<awaken.value;
- const a=p.attributes,start={...a,ki:a.ki*(h.kiAwake?2:1)},add=kiSelf(p.kiTree,start);
- p.kiFight=start.ki;
+ const wake=kiWake(p.kiTree);
+ if(wake)h.kiAwake??=random()*100<wake.node.value;
+ const a=p.attributes,start={...a};
+ if(wake&&h.kiAwake){
+  const added=a[wake.stat]*wake.node.extra/100;
+  start[wake.stat]+=added;
+  if(wake.stat==='endurance')p.armor+=added*p.kiTree.perEndurance;
+ }
+ const add=kiSelf(p.kiTree,start);
+ p.kiFight=start.ki;p.endFight=start.endurance;
  for(const key of ['strength','speed','endurance','intelligence','ki'])a[key]=Math.max(0,start[key]+add[key]);
  p.attack={...p.attack,min:p.attack.min+add.attack,max:p.attack.max+add.attack};
  p.armor+=add.armor;

@@ -2360,11 +2360,11 @@ function renderActivityClock(){
 }
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
-// [T-009] Umiejętności drzewka Energii KI: nazwa i ikona węzła.
-const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16']};
+// [T-009][T-011] Umiejętności drzewka: nazwa i ikona węzła.
+const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end']};
 function combatArt(action){
  if(action.startsWith('tree:')){
-  const img=document.createElement('img');img.alt='';img.draggable=false;img.src='/engine-art/ui/rebirth/ki-'+treeSkillArt[action.slice(5)][1]+'.webp';
+  const img=document.createElement('img');img.alt='';img.draggable=false;const [,node,path='ki']=treeSkillArt[action.slice(5)];img.src='/engine-art/ui/rebirth/'+path+'-'+node+'.webp';
   img.onerror=()=>img.remove();return img;
  }
   if(action.startsWith('gather:'))action='tech:'+action.slice(7);

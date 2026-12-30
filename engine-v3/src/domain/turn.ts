@@ -1,6 +1,6 @@
 import {type CombatRules} from './combat.js';
 import {resolveHit,stunChance,type HitInput} from './hit.js';
-import {type KiTree,kiSkillIds,kiSkillCost} from './ki-tree.js';
+import {type KiTree,kiSkillIds,kiSkillCost,kiFury} from './ki-tree.js';
 import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
 export type ActiveSkillRules={guardRounds:number;guardPerRankPct:number;stunRounds:number;stunPerRankPct:number;bleedRounds:number;bleedPerRankPct:number;bleedDamagePct:number;kiStrikeBasePct:number;kiStrikePerRankPct:number};
@@ -44,6 +44,8 @@ export interface Fighter {
  revived?:boolean;
  // [T-009] Ścieżka Energii KI: parametry, premia do bazy technik, przeładowanie i dezintegracja na tej postaci.
  kiTree?:KiTree|undefined;kiBase?:number;kiOverload?:number;disintegrate?:number;
+ // [T-011] Wytrzymałość: obrażenia do oddania (odbicie, Drugi Oddech), zużyty Drugi Oddech, Fala na tej postaci (na turę) i Ostatni Szturm.
+ backlash?:number;windUsed?:boolean;quake?:number;endCharge?:{turns:number;amount:number}|undefined;
  // [43b] Tury włączonej formy (premia rosnąca) i obrażenia przyjęte, oddawane na jej koniec.
  formTurns?:number;formDamage?:number|undefined;
 }
@@ -96,7 +98,7 @@ export const tickAbsorbed=(a:Absorbed|undefined)=>a&&a.turns>0?{...a,turns:a.tur
 // Koszt w % aktualnego HP nie zabija.
 export const hpPrice=(hp:number,pct:number)=>Math.min(Math.max(0,hp-1),Math.floor(hp*pct/100));
 // Pola efektów wspólne dla walk turowych i mapy (tam postać nie jest całym Fighter).
-export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'>;
+export type EffectState=Pick<Fighter,'hp'|'ki'|'maxHp'|'maxKi'|'formDamage'|'passive'|'buffEffects'|'buffTurns'|'regenHp'|'regenKi'|'reduce'|'evade'|'shield'|'shieldTurns'|'techShield'|'techShieldTurns'|'counter'|'absorbed'|'revived'|'kiTree'|'backlash'|'windUsed'|'endCharge'>;
 export type EffectTarget=Pick<Fighter,'hp'|'ki'|'maxKi'|'stunTurns'|'stunResistancePct'|'bleedTurns'|'bleedDamage'|'weaken'>;
 export type TechniqueMove={kind:'technique';id:string;cost:number;baseDamage:number;shots?:number;cooldownRounds?:number;kiAttackFactor?:number;effects?:Effects;durationRounds?:number;divine?:boolean};
 export type Move={kind:'normal'}|{kind:'tree';id:keyof typeof kiSkillIds}|{kind:'guard'|'stun'|'bleed'|'kiStrike';rank:number}|TechniqueMove|{kind:'gather';id:string;bonusPct:number;cooldownRounds:number}|{kind:'transformation';id:string;costKi:number;costHpPct:number;damagePct:number;durationTurns:number;cooldownRounds:number;backlash:number;effects?:Effects};
@@ -110,7 +112,7 @@ export function startEffects<F extends EffectState>(f:F,fx:Effects|undefined,tur
  return f;
 }
 // Obrażenia po redukcji i tarczy; zwraca, ile HP zeszło.
-export function hurt(f:EffectState,amount:number,floor=0){
+export function hurt(f:EffectState,amount:number,floor=0,reflected=false){
  const reduction=f.reduce&&f.reduce.turns>0?f.reduce.pct:0,form=passiveOf(f);
  let damage=Math.max(floor,amount*(1-reduction/100)*(1-(form?.guard?.pct??0)/100)*(1+(form?.vulnerable?.pct??0)/100));
  for(const pool of ['techShield','shield'] as const){
@@ -122,11 +124,18 @@ export function hurt(f:EffectState,amount:number,floor=0){
  if(form?.endRelease)f.formDamage=(f.formDamage??0)+damage;
  // [42a] Raz na walkę, gdy forma jest aktywna w chwili śmierci.
  if(f.hp<=0&&form?.revive&&!f.revived){f.revived=true;f.hp=(f.maxHp??0)*form.revive.pct/100;}
+ // [T-011] Odbicie (odbite obrażenia nie odbijają się drugi raz) i Drugi Oddech (raz na walkę). Oddaje je silnik (`backlash`).
+ const reflect=f.kiTree?.endReflect,wind=f.kiTree?.endSecond;
+ if(reflect&&!reflected&&damage>0)f.backlash=(f.backlash??0)+damage*reflect.value/100;
+ if(wind&&!f.windUsed&&f.hp>0&&f.hp<(f.maxHp??0)*wind.extra/100){
+  const gain=(f.maxHp??0)*wind.value/100;
+  f.windUsed=true;f.hp=Math.min(f.maxHp??f.hp,f.hp+gain);f.backlash=(f.backlash??0)+gain;
+ }
  return damage;
 }
 export const tick=(t:Timed|undefined)=>t&&t.turns>0?{...t,turns:t.turns-1}:undefined;
 const share=(max:number|undefined,pct:number|undefined)=>(max??0)*(pct??0)/100;
-function heal(a:EffectState,key:'hp'|'ki',amount:number,events:TurnEvent[]){
+export function heal(a:EffectState,key:'hp'|'ki',amount:number,events:TurnEvent[]){
  const gain=Math.max(0,Math.min(amount,((key==='hp'?a.maxHp:a.maxKi)??a[key])-a[key]));
  if(gain>0){a[key]+=gain;events.push({kind:key==='hp'?'heal':'kiRegen',amount:gain});}
 }
@@ -195,6 +204,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if(!a.buffTurns)releaseForm();
   if(d.guardTurns>0)d.guardTurns--;
   if(!a.buffTurns)endForm(a);
+  // [T-011] Wysysanie Sił od zadanych w tej turze obrażeń, potem oddane obrażenia obu stron. Powalony nie odbija.
+  const drain=a.kiTree?.endDrain;
+  if(drain&&a.hp>0)heal(a,'hp',events.reduce((n,e)=>n+(e.kind==='hit'||e.kind==='technique'?e.damage??0:0),0)*drain.value/100,events);
+  for(const [from,to] of [[d,a],[a,d]] as const){
+   const back=from.backlash??0;from.backlash=0;
+   if(back>0&&from.hp>0&&to.hp>0)events.push({kind:to===a?'reflect':'technique',tree:'reflect',damage:hurt(to,back,0,true)});
+  }
   if(a.revived&&!actor.revived)events.push({kind:'revive'});
   if(d.revived&&!target.revived)events.push({kind:'reviveTarget'});
   return {actor:a,target:d,events};
@@ -214,6 +230,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if(kiCost===null){a.buffTurns=0;endForm(a);events.push({kind:'formEnd'});}
   else events.push({kind:'formUpkeep',kiCost});
  }
+ // [T-011] Fala Uderzeniowa: po trafieniu obrażenia w każdej turze tego, kto ją rzucił, do końca walki.
+ if(d.quake){
+  const damage=mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,d.quake);
+  events.push({kind:'technique',tree:'wave',damage});if(d.hp<=0)return finish();
+ }
+ // [T-011] Ostatni Szturm trwa określoną liczbę własnych tur po włączeniu.
+ if(a.endCharge)a.endCharge=a.endCharge.turns>0?{...a.endCharge,turns:a.endCharge.turns-1}:undefined;
  const mine=passiveOf(a);
  a.absorbed=tickAbsorbed(a.absorbed);
  const released=beginTurn(a,events);
@@ -250,11 +273,19 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  // [T-009] Umiejętność drzewka zabiera turę; bez odnowienia, KI albo węzła zostaje zwykły atak.
  if(!fired&&move.kind==='tree'){
   const node=a.kiTree?.[kiSkillIds[move.id]],key='tree:'+move.id,last=a.lastTechniqueRound[key];
-  if(node&&!(move.id==='overload'&&a.kiOverload)&&(last===undefined||round-last>node.cooldown)){
+  const busy=move.id==='overload'&&a.kiOverload||move.id==='wave'&&d.quake||move.id==='charge'&&a.endCharge||move.id==='regen'&&a.hp>=(a.maxHp??a.hp);
+  if(node&&!busy&&(last===undefined||round-last>node.cooldown)){
    const cost=kiSkillCost(kiSkillIds[move.id],node,a.ki,a.maxKi??a.ki);
    if(a.ki>=cost){
     a.ki-=cost;a.lastTechniqueRound[key]=round;
-    if(!roll(node.value))events.push({kind:'treeMiss',tree:move.id});
+    // Regeneracja i Ostatni Szturm zawsze się udają: ich siła to procent, nie szansa.
+    if(move.id==='regen'){heal(a,'hp',(a.maxHp??a.hp)*node.value/100,events);const e=events.at(-1);if(e)e.tree='regen';}
+    else if(move.id==='charge'){a.endCharge={turns:Math.round(node.extra),amount:a.armor*node.value/100};events.push({kind:'charge',tree:'charge'});}
+    else if(!roll(node.value))events.push({kind:'treeMiss',tree:move.id});
+    else if(move.id==='wave'){
+     d.quake=(a.endurance??0)*node.extra/100;
+     events.push({kind:'technique',tree:'wave',damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,d.quake)});
+    }
     else if(move.id==='zap'){
      const raw=a.kiStat*(1+(a.formStats?.ki??0)/100)*node.extra/100;
      events.push({kind:'technique',tree:'zap',damage:blocked(mine?.divine)||mode==='pvp'&&(d.protectedUntil??0)>=round?0:hurt(d,raw)});
@@ -295,7 +326,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const basicExtra=strike>0;
  if(basicExtra)events.push({kind:'doubleAttack'});
  const shot=basicExtra?undefined:tech;
- let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage+(shot.baseDamage>0?a.kiBase??0:0),mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered:net(a.attack,'attack',a,d))*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
+ let attack=(shot?techniqueAttack(attackRules(t,shot.id,shot.kiAttackFactor),shot.baseDamage+(shot.baseDamage>0?a.kiBase??0:0),mode==='pvp'?a.techniquePvp:a.techniquePvm,net(a.kiStat,'ki',a,d),a.techniqueValuePct,a.techniqueDamagePct)*gathered+(shot.baseDamage>0?a.endCharge?.amount??0:0):net(a.attack,'attack',a,d)+(a.endCharge?.amount??0))*kiFury(a.kiTree,a.hp,a.maxHp)*(1+(buffActive?(a.buffPct??0):0)/100)*(1+ramp/100)*(1-weakened/100)*(1+((shot?mine?.damageBoost?.techniquePct:mine?.damageBoost?.attackPct)??0)/100);
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=(1+(a.kiOverload??0)/100)*(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
  const shotPierce=shot?fx?.pierce?.pct??0:0,formPierce=mine?.pierce?.pct??0;
@@ -329,7 +360,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  const result=resolveHit(r,{...base,attack:attack*factor,noDodge:sure,
   ...(crit?{criticalChancePct:base.criticalChancePct+crit.chancePct,minCriticalMultiplier:crit.multiplier}:{}),
   bypassPct:mode==='pvp'?a.criticalAttackPct??0:0,
-  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:net(d.armor,'armor',d,a)*(1-pierce/100)*(volley?1:factor),attackerSpeed:net(a.speed,'speed',a,d),defenderSpeed:net(d.speed,'speed',d,a),technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,net(d.intelligence,'intelligence',d,a),net(a.intelligence,'intelligence',a,d))-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
+  firstDefensePct:mode==='pvp'&&!d.firstHitTaken?d.criticalDefensePct??0:0,armor:(d.endCharge?0:net(d.armor,'armor',d,a))*(1-pierce/100)*(volley?1:factor),attackerSpeed:net(a.speed,'speed',a,d),defenderSpeed:net(d.speed,'speed',d,a),technique:!!shot,intelligenceReduction:shot?Math.max(0,intelligenceReduction(t,net(d.intelligence,'intelligence',d,a),net(a.intelligence,'intelligence',a,d))-(mode==='pvp'?(a.kiPiercePct??0)/100:0)):0,guardReduction:d.guardTurns>0?d.guardReduction:0,forcedCriticalMultiplier:!shot&&!basicExtra&&move.kind==='kiStrike'&&move.rank>0?active.kiStrikeBasePct/100+(move.rank-1)*active.kiStrikePerRankPct/100:0},random);
  if(result.dodged){events.push({kind:'dodge'});continue;}
  if(mode==='pvp'&&d.criticalDefensePct)d.firstHitTaken=true;
  const revived=d.revived,damage=hurt(d,result.damage*(mode==='pvp'&&a.destroyed ? 0.9:1));rose=!!d.revived&&!revived;events.push({kind:shot?'technique':'hit',damage,critical:result.critical});

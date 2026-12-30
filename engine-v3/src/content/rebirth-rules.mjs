@@ -32,12 +32,14 @@ export const treePaths=Object.freeze([['intelligence','Inteligencja'],['ki','Ene
 export const treeNodeCount=16;
 // [T-009] Efekty ścieżki Energii KI (węzły 4–16; 11 działa w treningu).
 export const kiEffects=Object.freeze([['kiZap','Porażenie KI (siła: szansa %; dodatkowa: % KI obrażeń; koszt: % maks. KI)'],['kiAttack','Ataki + % KI'],['kiShare','% KI rozdzielony na pozostałe statystyki'],['kiIgnore','% obrażeń technik pomija redukcję technik'],['kiEndurance','Wytrzymałość + % KI'],['kiMind','Inteligencja przeciwnika − % KI'],['kiDrain','Wyssanie KI (siła: szansa %; dodatkowa: % wyssanej KI; koszt: punkty KI)'],['kiTraining','Trening KI + %'],['kiAura','Przewaga KI odbiera statystyki (siła: ile statystyk; dodatkowa: limit % statystyki)'],['kiDisintegrate','Dezintegracja (siła: % maks. HP na turę; dodatkowa: szansa %)'],['kiAwaken','Zwiększone KI na start (siła: szansa %; dodatkowa: o ile % rośnie KI)'],['kiDominance','Baza technik za 1% przewagi KI (siła: 1. poziom; dodatkowa: limit % przewagi)'],['kiOverload','Przeładowanie KI (siła: szansa %; dodatkowa: premia % technik; koszt: % aktualnej KI)']]);
-export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)']),...kiEffects]);
+// [T-011] Efekty ścieżki Wytrzymałości (węzły 4–16; 14 działa w treningu).
+export const endEffects=Object.freeze([['endWave','Fala Uderzeniowa (siła: szansa %; dodatkowa: % wytrzymałości jako obrażenia na turę; koszt: punkty KI)'],['endStrength','Siła + % wytrzymałości'],['endReflect','% otrzymanych obrażeń odbity'],['endStone','% pozostałych statystyk przechodzi w wytrzymałość'],['endDrain','Leczenie % zadanych obrażeń'],['endBastion','Obrona i HP za 1% przewagi wytrzymałości (siła: % za 1%; dodatkowa: limit % przewagi)'],['endRegen','Regeneracja (siła: % maks. HP; koszt: punkty KI)'],['endMountain','% różnicy wytrzymałości do wszystkich statystyk'],['endWill','Zwiększona wytrzymałość na start (siła: szansa %; dodatkowa: o ile % rośnie)'],['endSecond','Drugi Oddech (siła: % maks. HP; dodatkowa: próg % HP)'],['endTraining','Trening wytrzymałości + %'],['endFury','Furia (siła: % ataku; dodatkowa: za każde tyle % straconego HP)'],['endCharge','Ostatni Szturm (siła: % obrony w atak; dodatkowa: liczba tur; koszt: punkty KI)']]);
+export const treeEffects=Object.freeze([['zenkaiPvm','Szansa na Zenkai Power po walce PvM (%)'],...rebirthCategories.map(c=>[c.id,'Bonus do '+c.bonus+' (%)']),...kiEffects,...endEffects]);
 // Domyślne nazwy węzłów 2–16 (właściciel, task 6jGxM8rRHJvfQ9hH); edytowalne w kreatorze.
 const nodeNames={
  strength:'Twarde Pięści,Mocny Zamach,Miażdżący Cios,Łamacz Pancerzy,Żelazne Mięśnie,Pogromca Bossów,Furia Wojownika,Cios w Punkt,Rozbicie Gardy,Siła Olbrzyma,Duch Areny,Dziki Gniew,Łowca Tytanów,Niszczycielski Szał,Tytan',
  speed:'Lekki Krok,Zwinne Ręce,Szybki Atak,Celne Oko,Wiatr w Nogach,Sokoli Wzrok,Rytm Treningu,Ostre Cięcie,Seria Ciosów,Pęd Komety,Taniec na Arenie,Instynkt,Fart Łowcy,Nieuchwytny,Błysk',
- endurance:'Twarda Skóra,Wielkie Serce,Tarcza Łowcy,Mocna Garda,Kamienne Ciało,Zapora,Niezłomne Zdrowie,Chłodna Głowa,Skorupa,Niewzruszona Góra,Bastion Areny,Drugi Oddech,Obrońca,Żelazna Twierdza,Mur',
+ endurance:'Lekcje Bólu,Twardy Trening,Fala Uderzeniowa,Siła z Hartu,Odbicie,Kamienne Ciało,Wysysanie Sił,Bastion,Regeneracja,Niewzruszona Góra,Żelazna Wola,Drugi Oddech,Hartowanie Ciała,Furia Rannego,Ostatni Szturm',
  intelligence:'Bystry Umysł,Szybka Nauka,Nos Łowcy,Smykałka Kupca,Skupienie,Oświecenie,Oszczędny Kowal,Pewna Ręka,Mądrość Walki,Geniusz,Kryształowy Wzrok,Skarbnik,Mistrz Rzemiosła,Wielka Wiedza,Mędrzec',
  ki:'Pamięć KI,Dyscyplina KI,Porażenie KI,Naładowany Cios,Obieg Energii,Przebijający Promień,Pancerz Aury,Mącenie Umysłu,Wyssanie KI,Głęboka Medytacja,Przytłaczająca Aura,Dezintegracja,Przebudzenie Mocy,Dominacja KI,Przeładowanie KI'
 };
@@ -63,18 +65,40 @@ const kiNodes=[
  ['Każdy 1% przewagi KI nad przeciwnikiem zwiększa bazowe obrażenia technik.','kiDominance',1500,4500,10,100],
  ['Umiejętność: szansa na przeładowanie, po którym techniki są silniejsze do końca walki.','kiOverload',1,.5,10,100,50,0,21]
 ];
-const kiNode=(name,i)=>{const [description,effect,value,step,levels=10,extra=0,kiCost=0,kiCostStep=0,cooldown=0]=kiNodes[i];return node(name,description,effect,value,step,levels,1,extra,kiCost,kiCostStep,cooldown);};
+// [T-011] Opis właściciela (task 6jGxqxrm6RqXhHcq z komentarzami): węzły 1–16 ścieżki Wytrzymałości.
+/** @type {typeof kiNodes} */
+const endNodes=[
+ ['Szansa na Zenkai Power po walce PvM.','zenkaiPvm',.1,.4],
+ ['Więcej zdobywanego doświadczenia.','overLevel',0,50],
+ ['Większa bazowa wartość treningu.','trainings',0,10],
+ ['Umiejętność: szansa na falę, która do końca walki zadaje co turę część Twojej wytrzymałości.','endWave',1,1,10,1,4000,0,21],
+ ['Twoja siła rośnie o część Twojej wytrzymałości.','endStrength',1,2.9],
+ ['Odbijasz część otrzymanych obrażeń.','endReflect',1,.9],
+ ['Część siły, szybkości, inteligencji i KI przechodzi w wytrzymałość.','endStone',10,1],
+ ['Leczysz się o część zadanych obrażeń.','endDrain',.1,.1],
+ ['Za każdy 1% przewagi wytrzymałości nad przeciwnikiem rośnie Twoja obrona i życie.','endBastion',.01,.01,10,100],
+ ['Umiejętność: leczysz część maksymalnego HP.','endRegen',20,1.1,10,0,10000,0,15],
+ ['Gdy masz więcej wytrzymałości, część różnicy dodaje się do wszystkich Twoich statystyk.','endMountain',100,10],
+ ['Szansa zacząć walkę z podwojoną wytrzymałością.','endWill',1,.4,10,100],
+ ['Raz na walkę, gdy HP spadnie poniżej progu: leczysz się i tyle samo obrażeń zadajesz przeciwnikowi.','endSecond',10,2,10,5],
+ ['Mocniejszy trening wytrzymałości.','endTraining',1,.5],
+ ['Im mniej masz HP, tym silniejsze są Twoje ataki i techniki.','endFury',2,2,10,10],
+ ['Umiejętność: cała obrona na kilka tur przechodzi w atak i atak technik.','endCharge',100,.1,10,5,6000,0,10]
+];
+const pathNode=rows=>(name,i)=>{const [description,effect,value,step,levels=10,extra=0,kiCost=0,kiCostStep=0,cooldown=0]=rows[i];return node(name,description,effect,value,step,levels,1,extra,kiCost,kiCostStep,cooldown);};
 const defaultNode=path=>(_,i)=>{
  const name=i?nodeNames[path].split(',')[i-1]:'Iskra Zenkai';
- if(path==='ki')return kiNode(name,i);
+ if(path==='ki')return pathNode(kiNodes)(name,i);
+ if(path==='endurance')return pathNode(endNodes)(name,i);
  return i?node(name,''):node(name,'Szansa na Zenkai Power po walce PvM.','zenkaiPvm');
 };
 // Reguły ścieżki KI wspólne dla węzłów: kolejność statystyk węzła 12 i umiejętności na mapie, World Bossy, podstawa wyssania na mapie.
 export const kiAuraStats=Object.freeze(['strength','speed','endurance','intelligence','ki']);
 export const kiSkillNames=Object.freeze(['overload','drain','zap']);
+export const endSkillNames=Object.freeze(['regen','wave','charge']);
 export const kiShareStats=Object.freeze(['strength','speed','endurance','intelligence']);
 export const kiDrainBases=Object.freeze(['maxKi','kiStat']);
-const defaultKiRules=Object.freeze({...Object.fromEntries(kiAuraStats.map((s,i)=>['aura'+(i+1),s])),...Object.fromEntries(kiSkillNames.map((s,i)=>['skill'+(i+1),s])),worldBossImmune:true,drainBase:'maxKi',shareStrength:25,shareSpeed:25,shareEndurance:25,shareIntelligence:25});
+const defaultKiRules=Object.freeze({...Object.fromEntries(kiAuraStats.map((s,i)=>['aura'+(i+1),s])),...Object.fromEntries(kiSkillNames.map((s,i)=>['skill'+(i+1),s])),...Object.fromEntries(endSkillNames.map((s,i)=>['endSkill'+(i+1),s])),worldBossImmune:true,drainBase:'maxKi',shareStrength:25,shareSpeed:25,shareEndurance:25,shareIntelligence:25});
 const nodeDefaults=Object.freeze({step:0,levels:1,extra:0,kiCost:0,kiCostStep:0,cooldown:0});
 // Rewizje sprzed poziomów węzłów (trzymają je trwające walki) nie mają nowych pól: brakujące dostają wartości domyślne.
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -96,11 +120,11 @@ export function withTree(bonuses,tree,path,nodes,levels){
 }
 // Parametry walki ścieżki Energii KI; null, gdy żaden kupiony węzeł nie działa w walce.
 export function kiTreeOf(tree,path,nodes,levels){
- const out=Object.fromEntries(bought(tree,path,nodes,levels).filter(x=>x.node.effect.startsWith('ki')&&x.node.effect!=='kiTraining')
+ const out=Object.fromEntries(bought(tree,path,nodes,levels).filter(x=>/^(?:ki|end)/.test(x.node.effect)&&!x.node.effect.endsWith('Training'))
   .map(({node:n,level})=>[n.effect,{value:treeValue(n,level),extra:n.extra,cost:n.kiCost+n.kiCostStep*level,cooldown:n.cooldown}]));
  if(!Object.keys(out).length)return null;
  const rules=fillTree(tree).kiRules,shareKey=s=>'share'+s[0].toUpperCase()+s.slice(1);
- return {...out,auraOrder:kiAuraStats.map((_,i)=>rules['aura'+(i+1)]),skillOrder:kiSkillNames.map((_,i)=>rules['skill'+(i+1)]),worldBossImmune:rules.worldBossImmune,drainBase:rules.drainBase,shares:Object.fromEntries(kiShareStats.map(s=>[s,rules[shareKey(s)]]))};
+ return {...out,auraOrder:kiAuraStats.map((_,i)=>rules['aura'+(i+1)]),skillOrder:[...kiSkillNames.map((_,i)=>rules['skill'+(i+1)]),...endSkillNames.map((_,i)=>rules['endSkill'+(i+1)])],worldBossImmune:rules.worldBossImmune,drainBase:rules.drainBase,shares:Object.fromEntries(kiShareStats.map(s=>[s,rules[shareKey(s)]]))};
 }
 
 export const defaultRebirthRules=Object.freeze({
@@ -131,7 +155,7 @@ export function validateRebirthRules(input){
  if(!keyed(tree,['resetZeni','levelsPerRebirth','kiRules','paths'])||!number(tree.resetZeni,0,1000000000,true)||!number(tree.levelsPerRebirth,1,100,true)||!keyed(tree.paths,treePaths.map(([id])=>id)))fail();
  for(const nodes of Object.values(tree.paths))if(!Array.isArray(nodes)||nodes.length!==treeNodeCount||!nodes.every((n,i)=>keyed(n,['name','description','effect','value','step','levels','cost','extra','kiCost','kiCostStep','cooldown'])&&text(n.name,60)&&text(n.description,300)&&(i?n.effect===''||treeEffects.some(([id])=>id===n.effect):n.effect==='zenkaiPvm')&&number(n.value,0,1000000)&&number(n.step,0,1000000)&&number(n.levels,1,100,true)&&number(n.cost,0,1000000,true)&&number(n.extra,0,1000000)&&number(n.kiCost,0,1000000000,true)&&number(n.kiCostStep,0,1000000000,true)&&number(n.cooldown,0,10000,true)))fail();
  const rules=tree.kiRules,permutation=(prefix,values)=>new Set(values.map((_,i)=>rules[prefix+(i+1)])).size===values.length&&values.every((_,i)=>values.includes(rules[prefix+(i+1)]));
- if(!keyed(rules,Object.keys(defaultKiRules))||!permutation('aura',kiAuraStats)||!permutation('skill',kiSkillNames)||typeof rules.worldBossImmune!=='boolean'||!kiDrainBases.includes(rules.drainBase))fail();
+ if(!keyed(rules,Object.keys(defaultKiRules))||!permutation('aura',kiAuraStats)||!permutation('skill',kiSkillNames)||!permutation('endSkill',endSkillNames)||typeof rules.worldBossImmune!=='boolean'||!kiDrainBases.includes(rules.drainBase))fail();
  const shares=kiShareStats.map(s=>rules['share'+s[0].toUpperCase()+s.slice(1)]);
  if(shares.some(v=>typeof v!=='number'||!(v>=0))||shares.reduce((a,b)=>a+b,0)!==100)fail();
  return structuredClone(data);
