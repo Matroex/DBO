@@ -1,8 +1,9 @@
 import {starterWorldPosition} from './battle/world-starter-position.mjs';
 import {isIP} from 'node:net';
-import {readActiveWorldPublication} from './battle/world-published-catalog.mjs';
+import {createPublishedWorldCatalog} from './battle/world-published-catalog.mjs';
+import {boundedQuery} from './db/bounded-query.mjs';
+import {shareInFlight} from './db/share-in-flight.mjs';
 import {validateWorldStep} from './battle/world-movement.mjs';
-import {validateEditableWorld} from './battle/world-map-editor.mjs';
 export function readRuntimeOptions(env){
  const host=env.DBO_BIND_HOST??'127.0.0.1',local=['127.0.0.1','::1'].includes(host);
  const privateTest=local||(host==='0.0.0.0'&&env.DBO_LOCAL_DOCKER==='1');
@@ -19,14 +20,18 @@ export function requestClientIp(req,trustProxy=false){
  if(trustProxy){const value=req.headers['x-real-ip'];if(typeof value==='string'&&isIP(value))return value;}
  return req.socket.remoteAddress??'unknown';
 }
-export async function onlineWorldReady(pool){
+// Katalog przy każdym sprawdzeniu pyta bazę o id aktywnej publikacji i zatwierdzone mapy, a cały świat
+// (setki KB) pobiera i waliduje dopiero, gdy się zmieniły. Błędów nie pamięta.
+const worlds=new WeakMap();
+const noPublication=async()=>{throw Error('No active world publication');};
+export const onlineWorldReady=shareInFlight(async pool=>{
  if(!pool)return false;
  try{
-  const row=await readActiveWorldPublication(pool);
-  if(!row?.approved_map_ids?.includes(starterWorldPosition.mapId))return false;
-  const map=validateEditableWorld(row.snapshot).maps.find(m=>m.id===starterWorldPosition.mapId);
-  if(!map?.geometry)return false;
-  validateWorldStep(map.geometry,starterWorldPosition,starterWorldPosition,1);
+  let world=worlds.get(pool);
+  if(!world)worlds.set(pool,world=createPublishedWorldCatalog(boundedQuery(pool),noPublication));
+  const geometry=await world.loadGeometry(null,starterWorldPosition.mapId);
+  if(!geometry?.complete)return false;
+  validateWorldStep(geometry,starterWorldPosition,starterWorldPosition,1);
   return true;
  }catch{return false;}
-}
+});
