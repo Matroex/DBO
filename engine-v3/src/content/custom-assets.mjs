@@ -27,9 +27,26 @@ export function sanitizeGamePng(base64,size){
  if(bytes.length>MAX_OUTPUT)throw Error('invalid_asset');
  return {sha256:createHash('sha256').update(bytes).digest('hex'),width,height,bytes};
 }
-export async function readCustomAsset(pool,sha){
- if(!/^[a-f0-9]{64}$/.test(sha))return null;
- return (await pool.query('SELECT bytes FROM custom_game_assets WHERE sha256=$1',[sha])).rows[0]?.bytes??null;
+// Wgrana grafika się nie zmienia (klucz to sha256 jej bajtów, wiersze są tylko dodawane), więc proces trzyma ostatnio
+// używane w pamięci (LRU z limitem bajtów), a równoległe żądania o tę samą czekają na jeden odczyt. Braku nie zapamiętujemy.
+export function customAssetReader(pool,maxBytes=64*1024*1024){
+ const cache=new Map(),pending=new Map();let total=0;
+ const load=async sha=>{
+  const bytes=(await pool.query('SELECT bytes FROM custom_game_assets WHERE sha256=$1',[sha])).rows[0]?.bytes??null;
+  if(bytes&&bytes.length<=maxBytes){
+   cache.set(sha,bytes);total+=bytes.length;
+   for(const [key,old] of cache){if(total<=maxBytes)break;cache.delete(key);total-=old.length;}
+  }
+  return bytes;
+ };
+ return async sha=>{
+  if(!/^[a-f0-9]{64}$/.test(sha))return null;
+  const hit=cache.get(sha);
+  if(hit){cache.delete(sha);cache.set(sha,hit);return hit;}
+  let read=pending.get(sha);
+  if(!read){read=load(sha).finally(()=>pending.delete(sha));pending.set(sha,read);}
+  return read;
+ };
 }
 export function customAssetHandler(auth,pool){
  return async(req,path)=>{
