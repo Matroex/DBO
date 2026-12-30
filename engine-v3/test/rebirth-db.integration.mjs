@@ -143,7 +143,6 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  await assert.rejects(service.rebirth(player.id,hero.id,1),/rebirth_locked/);
  assert.equal((await publicCharacterProfile(pool,hero.id)).profile.rebirths,1);
  // Drzewko: węzły bez siły i kosztu nie są do kupienia. Ustawiamy węzły 1–2 i reset jak w kreatorze.
- await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'intelligence',node:0,level:0}),/tree_node_closed/);
  const publish=async change=>{
   const c=await pool.connect();
   try{
@@ -158,10 +157,13 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
    await c.query('COMMIT');revision=id;
   }finally{c.release();}
  };
+ await publish(data=>{data.tree.paths.intelligence[0].cost=0;});
+ await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'intelligence',node:0,level:0}),/tree_node_closed/);
  await publish(data=>{
   data.tree.resetZeni=50;
-  for(const nodes of Object.values(data.tree.paths))Object.assign(nodes[0],{value:100,cost:2});
-  Object.assign(data.tree.paths.intelligence[1],{effect:'spirit',value:3,cost:1});
+  for(const nodes of Object.values(data.tree.paths))Object.assign(nodes[0],{value:100,step:0,cost:2});
+  Object.assign(data.tree.paths.intelligence[1],{effect:'spirit',value:3,step:0,levels:1,cost:1});
+  data.tree.paths.intelligence[2].effect='';
  });
  const unlock=(node,path='intelligence',level=0)=>service.tree(player.id,hero.id,{action:'unlock',path,node,level});
  // Dwa kliknięcia naraz kupują jeden węzeł.
@@ -215,6 +217,8 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  assert.deepEqual(published.data.tree.paths.endurance.slice(1),defaultRebirthRules.tree.paths.endurance.slice(1));
  assert.deepEqual(published.data.tree.paths.strength.slice(1),defaultRebirthRules.tree.paths.strength.slice(1));
  assert.deepEqual(published.data.tree.paths.speed.slice(1),defaultRebirthRules.tree.paths.speed.slice(1));
+ // Węzeł 2 i 3 Inteligencji zmienił pierwszy test.
+ assert.deepEqual(published.data.tree.paths.intelligence.slice(3),defaultRebirthRules.tree.paths.intelligence.slice(3));
  assert.deepEqual(published.data.tree.kiRules,defaultRebirthRules.tree.kiRules);
  // Nowa rewizja z włączonym odrodzeniem.
  const c=await pool.connect();let revision;
@@ -325,3 +329,44 @@ test('[T-012] ścieżka Siły: zakup, umiejętności w układzie, trening i walk
  assert.equal(state.hero.kiTree.strRage.value,11);
  assert.equal((await service.read(player.id,hero.id)).tree.kiRules.weakShownTopPct,30);
 });
+
+test('[T-014] ścieżka Inteligencji: zakup, umiejętności w układzie, trening i walka',async t=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ t.after(()=>pool.end());
+ const suffix='in'+Date.now().toString(36),auth=new AuthService(pool),service=new RebirthService(pool);
+ const player=await auth.register('rb_'+suffix,'test-password'),hero=await new CharacterService(pool).create(player.id,{name:'Rb '+suffix,raceId:'saiyan'});
+ // Pierwszy test tego pliku podmienił węzły 2 i 3: tu nowa rewizja ze ścieżką znów domyślną.
+ const c=await pool.connect();let revision;
+ try{
+  await c.query('BEGIN');
+  const {rows:[{id:previous,data}]}=await c.query("SELECT r.id,d.data FROM content_revisions r JOIN content_definitions d ON d.revision_id=r.id WHERE r.status='published' AND d.definition_id='rebirth'");
+  revision=(await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[previous])).rows[0].id;
+  await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[previous,revision]);
+  data.tree.paths.intelligence=defaultRebirthRules.tree.paths.intelligence;
+  await c.query("UPDATE content_definitions SET data=$2 WHERE revision_id=$1 AND definition_id='rebirth'",[revision,JSON.stringify(data)]);
+  await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[previous]);
+  await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[revision]);
+  await c.query('COMMIT');
+ }finally{c.release();}
+ await pool.query("INSERT INTO character_rebirth(character_id,count,points,bonuses,baselines) VALUES($1,5,200,'{}','{}')",[hero.id]);
+ for(let node=0;node<16;node++)for(let level=0;level<10;level++)await service.tree(player.id,hero.id,{action:'unlock',path:'intelligence',node,level});
+ const {snapshot}=await loadPlayerState(pool,hero.id,revision,{mode:'pvp'});
+ assert.deepEqual(Object.keys(snapshot.kiTree).filter(k=>k.startsWith('int')).sort(),['intBonus','intDuel','intFirst','intGenius','intInsight','intLast','intMirror','intParalyze','intRead','intShield','intStance','intSteal']);
+ const layout=await combatLayoutHandler({authenticate:async()=>({id:player.id})},pool)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+hero.id+'/combat-layout/pvp');
+ assert.deepEqual(layout.body.tree,[{id:'mirror'},{id:'stance'},{id:'paralyze'}]);
+ const moves=[...Array(21).fill(null)];moves[0]='tree:paralyze';
+ await saveCombatLayout(pool,hero.id,revision,'pvp',moves);
+ assert.deepEqual((await loadCombatLayoutMoves(pool,hero.id,revision,'pvp'))[0],{kind:'tree',id:'paralyze'});
+ assert.equal((await loadTrainingModifiers(pool,hero.id,revision)).intTrainingPct,6);
+ const state={hero:{hp:1,ki:1,waveEnabled:false}};
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.intParalyze.value,70);assert.equal(state.hero.kiTree.intDuel.value,11);assert.equal(state.hero.insight,false);
+ // Boss grupowy to nie „sam na sam”.
+ state.shared=true;
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.intDuel,undefined);
+ assert.equal((await service.tree(player.id,hero.id,{action:'auto',path:'intelligence',node:0,level:0})).tree.auto,false);
+ await refreshWorldPlayer(pool,state,{character_id:hero.id,revision_id:revision},{random:()=>.999});
+ assert.equal(state.hero.kiTree.manual,true);
+});
+

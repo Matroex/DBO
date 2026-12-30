@@ -5,7 +5,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {guildTeleportView,lastPayout,planetMapId} from '../src/character/guild-planets.mjs';
 import {attackPlanet,settlePlanetPayout} from '../src/character/guild-conquest.mjs';
-import {planetWinner,npcSnapshot} from '../src/battle/guild-squad.mjs';
+import {planetWinner,npcSnapshot,loadSquad} from '../src/battle/guild-squad.mjs';
 test('a drawn planet fight goes to whoever dealt more percentage damage, and to the defender when equal',()=>{
  const draw=(player,enemy)=>({outcome:'draw',log:[{side:'player',events:[{kind:'hit',damage:player}]},{side:'enemy',events:[{kind:'hit',damage:enemy}]}]});
  const hp={attackerHp:1000,defenderHp:1000};
@@ -36,6 +36,9 @@ test('guilds attack planets: NPC defender, control, defenders by guild, takeover
   // Atakowanie planet wymaga ulepszenia „Podróże planetarne” z kwatery.
   for(const guildId of [ga,gb,gc])await pool.query("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[guildId]);
   await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[gb,weakB2.hero.id]);
+  // [T-014] Oddział to nie „sam na sam”: rozmiar trafia do walki, która wtedy wyłącza Pojedynek Umysłów.
+  const {rows:[published]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
+  assert.equal((await loadSquad(pool,[strongA.hero.id,strongA2.hero.id],published.id)).snapshot.squadSize,2);
   const present=async(who,guildId,planet)=>{
    await pool.query("UPDATE character_world_location SET map_id=$2,position_x=128,position_y=128 WHERE character_id=$1",[who.hero.id,planetMapId(planet)]);
    await pool.query("INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,$2,$3,'laguna',100,120) ON CONFLICT(character_id) DO UPDATE SET planet_id=$2,guild_id=$3",[who.hero.id,planet,guildId]);

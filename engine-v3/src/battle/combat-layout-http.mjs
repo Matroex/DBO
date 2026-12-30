@@ -33,7 +33,7 @@ export function combatLayoutHandler(auth,pool){
    const techniques=await loadOwnedTechniques(c,id,rev,{all:mode==='pvp'});
    const skills=(await c.query("SELECT skill_id,level FROM character_skills WHERE character_id=$1 AND skill_id IN ('ogluszenie','bron','uderzenie','krwawe') AND level BETWEEN 1 AND 10 ORDER BY skill_id",[id])).rows.map(r=>({id:r.skill_id,rank:r.level}));
    // [T-009] Umiejętności kupionych węzłów drzewka.
-   const reborn=await rebirthBonuses(c,id,rev),tree=Object.entries({zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge',crush:'strCrush',daze:'strDaze',rage:'strRage',strike:'spdStrike',confuse:'spdConfuse',perfect:'spdPerfect'}).flatMap(([skill,effect])=>reborn[effect]?[{id:skill}]:[]);
+   const reborn=await rebirthBonuses(c,id,rev),tree=Object.entries({zap:'kiZap',drain:'kiDrain',overload:'kiOverload',wave:'endWave',regen:'endRegen',charge:'endCharge',crush:'strCrush',daze:'strDaze',rage:'strRage',strike:'spdStrike',confuse:'spdConfuse',perfect:'spdPerfect',mirror:'intMirror',stance:'intStance',paralyze:'intParalyze'}).flatMap(([skill,effect])=>reborn[effect]?[{id:skill}]:[]);
    await c.query('COMMIT');return reply(200,{mode,moves:dropLockedTechniques(moves,techniques),techniques,skills,tree});
   }catch(e){
    await c.query('ROLLBACK');

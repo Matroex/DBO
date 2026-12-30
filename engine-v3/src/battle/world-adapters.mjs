@@ -76,6 +76,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  // World Boss atakuje w tempie postaci (szybkość i szybkość ataku), a nie w tempie zwykłego bossa.
  if(worldBoss)for(const x of state.enemies){x.intervalMs=heroInterval(x.speed,state.worldBoss.stats.attackSpeedPct,false,clockRules);x.nextAttack=now+x.intervalMs;}
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
+ // [T-014] Pierwszy Ruch: przeciwnik nie uderza przed pierwszym atakiem postaci.
+ if(snapshot.kiTree?.intFirst)for(const x of state.enemies)x.nextAttack=Math.max(x.nextAttack,state.nextHeroAttack+1);
  state.settings=settings;
  return {revisionId,state};
 }

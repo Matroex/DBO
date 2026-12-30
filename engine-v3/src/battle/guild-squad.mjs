@@ -28,6 +28,8 @@ export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
   baseHp:sum(s=>s.baseHp??s.maxHp),baseKi:sum(s=>s.baseKi??s.maxKi),competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
  // The leader's proc must never replace the squad's totals with one player's stats.
  if(snapshot.doubled)for(const k of ['competitiveAttack','armor','maxHp','maxKi'])snapshot.doubled[k]=sum(s=>s.doubled[k]);
+ // [T-014] Drużyna to nie „sam na sam” (Pojedynek Umysłów).
+ snapshot.squadSize=members.length;
  return {leadId:lead.id,snapshot,size:members.length};
 }
 const movesOf=async(c,squad,revisionId,mode='pvp')=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,mode==='pvm'?'story':'pvp'));

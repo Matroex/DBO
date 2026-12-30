@@ -17,16 +17,16 @@ export function validateTrainingRules(r){
 export function trainingReward(attribute,hours,level,modifiers={},rules=legacyTrainingRules){
  rules=validateTrainingRules(rules);
  if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours)||!Number.isSafeInteger(level)||level<1)throw Error('invalid_training');
- const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0,kiTrainingPct=0,enduranceTrainingPct=0,strengthTrainingPct=0,speedTrainingPct=0,orbAttribute=null}=modifiers;
- if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase,kiTrainingPct,enduranceTrainingPct,strengthTrainingPct,speedTrainingPct].every(Number.isFinite))throw Error('invalid_training_modifiers');
+ const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0,kiTrainingPct=0,enduranceTrainingPct=0,strengthTrainingPct=0,speedTrainingPct=0,intTrainingPct=0,orbAttribute=null}=modifiers;
+ if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase,kiTrainingPct,enduranceTrainingPct,strengthTrainingPct,speedTrainingPct,intTrainingPct].every(Number.isFinite))throw Error('invalid_training_modifiers');
  let value=level*rules.levelFactor+trainingKeyValue(level)+(trainingAttributes.indexOf(attribute)<3?rules.bodyBase:rules.soulBase)+flatBase;
  // Kula Energii KI: +20% do wartości bazowej treningu swojego atrybutu.
  value*=1+(skillBase+smithBase+(orbAttribute===attribute?20:0))/100;
  // 1e-9: błąd zmiennoprzecinkowy (4800.000000000001) nie może podbić zaokrąglenia w górę.
  if(hours>1)value=Math.ceil(value*(1+rules.hourMultiplier*(hours-1))-1e-9);
  const subtotal=Math.max(1,Math.floor(value*(1+.01*(spirit+gearBase+chipBase))*(1+(guild+skillResult+smithResult+gearResult)/100)));
- // [T-009][T-011][T-012][T-013] Węzeł 14 każdej ścieżki: mocniejszy tylko trening KI, wytrzymałości, siły albo szybkości.
- const nodePct={ki:kiTrainingPct,endurance:enduranceTrainingPct,strength:strengthTrainingPct,speed:speedTrainingPct}[attribute]??0;
+ // [T-009][T-011][T-012][T-013][T-014] Węzeł 14 każdej ścieżki: mocniejszy tylko trening jej statystyki.
+ const nodePct={ki:kiTrainingPct,endurance:enduranceTrainingPct,strength:strengthTrainingPct,speed:speedTrainingPct,intelligence:intTrainingPct}[attribute]??0;
  const reward=subtotal+Math.floor(subtotal*bootResult/100)+Math.floor(subtotal*nodePct/100);
  if(!Number.isSafeInteger(reward))throw Error('training_reward_overflow');
  return reward;

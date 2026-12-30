@@ -13,7 +13,7 @@ const paths=[
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
 const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
 // Ścieżki z własnymi ikonami węzłów (pozostałe pokazują numer).
-const icons={ki:'ki',strength:'str',speed:'spd',endurance:'end'};
+const icons={intelligence:'int',ki:'ki',strength:'str',speed:'spd',endurance:'end'};
 const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
 // [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
 const effects={
@@ -56,6 +56,20 @@ const effects={
  spdTraining:v=>'+'+v+'% wyniku treningu szybkości',
  spdBlade:v=>'+'+v+'% Twojej szybkości do obrażeń i obrażeń technik',
  spdPerfect:(v,k,p,t,n)=>Math.min(100,n)+'% szansy, że przez '+p+' tur omijasz każdy cios, także nieuchronny. Koszt '+k+' KI, odnowienie '+t+' tur',
+ // [T-014] Inteligencja.
+ intMirror:(v,k,p,t,n,level,r)=>'za każde '+p+'% przewagi inteligencji następny atak wroga rani też jego za '+v+'% zadanych obrażeń (najwyżej ataków: '+r.mirrorMaxAttacks+'). Koszt '+k+' KI, odnowienie '+t+' tur',
+ intShield:v=>'zdrowie i obrona +'+v+' za każdy punkt przewagi inteligencji nad przeciwnikiem',
+ intBonus:v=>'Twoje bonusy w walce (np. szansa na krytyk) +'+v+' pkt proc.',
+ intFirst:(v,k,p)=>'zaczynasz walkę; obrażenia +'+v+'% za każdy 1% przewagi inteligencji (liczone do '+p+'%)',
+ intSteal:v=>v+'% szansy na przechwycenie techniki lub umiejętności wroga; użyjesz jej za darmo w następnym ataku',
+ intGenius:v=>'siła, szybkość, wytrzymałość i KI +'+v+' za każdy punkt przewagi inteligencji',
+ intStance:(v,k,p,t)=>'obrażenia równe '+v+'% Twojej inteligencji, wróg traci tury: '+p+'. Koszt '+k+' KI, odnowienie '+t+' tur',
+ intDuel:v=>'sam na sam: bonusy wroga −'+v+' pkt proc.',
+ intInsight:(v,k,p)=>v+'% szansy na inteligencję większą o '+p+'% w walce',
+ intRead:v=>'ataki, techniki i umiejętności przeciw Tobie chybiają dodatkowo z szansą '+v+'%',
+ intTraining:v=>'+'+v+'% wyniku treningu inteligencji',
+ intLast:v=>'raz na walkę śmiertelny cios nic Ci nie robi, a '+v+'% jego obrażeń wraca do wroga',
+ intParalyze:(v,k,p,t)=>'atak, obrona, HP i KI wroga −'+v+'% do końca walki. Koszt '+k+' KI, odnowienie '+t+' tur',
  // [T-011] Wytrzymałość.
  endWave:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na falę: do końca walki co turę obrażenia równe '+p+'% Twojej wytrzymałości. Koszt '+k+' KI, odnowienie '+t+' tur',
  endStrength:v=>'siła +'+v+'% Twojej wytrzymałości',endReflect:v=>'odbijasz '+v+'% otrzymanych obrażeń',
@@ -130,7 +144,7 @@ export function initRebirthTree({root,api,characterId,changed}){
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
   // Umiejętności drzewka odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
-  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge','strCrush','strDaze','strRage','spdStrike','spdConfuse','spdPerfect'].includes(n.effect))){
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge','strCrush','strDaze','strRage','spdStrike','spdConfuse','spdPerfect','intMirror','intStance','intParalyze'].includes(n.effect))){
    const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }
