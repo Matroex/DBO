@@ -42,7 +42,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh,bagReloader} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -189,7 +189,12 @@ const hunterPanel=initHunterPanel({api,characterId:id,icon:questItemIcon,side:$(
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const storagePanel=initStoragePanel({api,characterId:id,icon:questItemIcon,cell:bagCell,bag:npcBag,side:$('worldSide'),frame:$('worldFrame'),
- onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
+ onChange:(action,input)=>{
+  const mode=storageRefresh(action,input);
+  if(mode==='none')return;
+  if(mode==='inventory'){void refreshInventoryAfterStorage().catch(()=>void refresh().then(render).catch(()=>{}));return;}
+  void refresh().then(render).catch(()=>{});
+ },onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const markPanel=initMarkPanel({api,characterId:id,icon:questItemIcon,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
@@ -3723,6 +3728,10 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
+const refreshInventoryAfterStorage=bagReloader({api,
+ current:()=>({character:id(),version:viewVersion,view:api.authenticated()?view:null,world}),
+ apply:(inventory,catalog)=>{++viewVersion;view={...view,inventory};upgradeSelection=null;if(catalog)world={...world,catalog};render();}
+});
 async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await api.load(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){

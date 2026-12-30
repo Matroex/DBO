@@ -57,3 +57,26 @@ export function canEquip(item,profile,set,slot,items){
  const d=item?.definition;
  return !!(d&&item.bag_slot!==null&&d.stackable===false&&Number(item.quantity)===1&&d.slot===slot&&profile.level>=d.requiredLevel&&fitsItemRace(d,profile.race_id)&&fitsEquipmentSet(item.definition_id,d,set)&&!items.some(i=>i.equipment_slot===wornKey(set,slot)));
 }
+
+// Co odświeżyć po udanej akcji magazynu: 'none', 'inventory' albo 'full'.
+// Przestawienie rzeczy w samym magazynie zmienia tylko jego okno, które dostało już nowy stan z serwera.
+// Przeniesienie między magazynem a plecakiem zmienia tylko plecak, a płatne akcje (odblokowanie, kapsuła, ulepszenie) całą grę.
+export function storageRefresh(action,input){
+ if(action==='move'&&input)return input.from==='warehouse'&&input.to==='warehouse'?'none':'inventory';
+ return 'full';
+}
+
+// Przeniesienie rzeczy między magazynem a plecakiem zmienia tylko plecak, więc pobieramy ekwipunek
+// i katalog misji (serwer liczy z plecaka postęp i możliwość oddania).
+// current() oddaje {character,version,view,world}; wynik spóźniony wobec nowszego stanu przepada.
+export function bagReloader({api,current,apply}){
+ let latest=0;
+ return async function(){
+  const before=current();if(!before.character||!before.view)return;
+  const request=++latest;
+  const [inventory,quests]=await Promise.all([api.inventory(before.character),before.world?.available?api.questCatalog(before.character):null]);
+  const now=current();
+  if(request!==latest||now.version!==before.version||now.character!==before.character||!now.view)return;
+  apply(inventory,quests?quests.catalog??[]:null);
+ };
+}
