@@ -39,7 +39,8 @@ export function planetMaps(){
 }
 // Czas: wspólny reset trybu gotowości co drugi dzień (parzysty dzień epoki) o 20:00 czasu polskiego; wypłata planet codziennie o 20:00.
 const zone='Europe/Warsaw';
-const parts=t=>Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t)).filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]));
+const warsawFormat=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
+const parts=t=>Object.fromEntries(warsawFormat.formatToParts(new Date(t)).filter(x=>x.type!=='literal').map(x=>[x.type,Number(x.value)]));
 function warsawInstant(year,month,day,hour){
  for(const offset of [1,2]){const t=Date.UTC(year,month-1,day,hour-offset);if(parts(t).hour===hour)return t;}
  return Date.UTC(year,month-1,day,hour-1);
