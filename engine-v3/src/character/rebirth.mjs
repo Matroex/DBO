@@ -4,6 +4,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
 import {dashboardDefaults} from './dashboard-metrics.mjs';
 import {assertFreeToFight} from '../battle/world-repository.mjs';
+import {powerTowerEncounterId} from '../battle/power-tower.mjs';
 import {starterWorldPosition} from '../battle/world-starter-position.mjs';
 import {orbAttributes,readOrb,orbPower} from '../inventory/ki-orb.mjs';
 import {activeRebirthRules,rebirthCategories,rebirthProgress,statAfterRebirth,wallLevel,pressurePct,wallRemainder,levelsOverWall,treeNodeOpen,treePaths,treeNodeCount,treeLevels,treeLevelCap} from '../content/rebirth-rules.mjs';
@@ -55,6 +56,16 @@ async function state(c,characterId,{lock=false}={}){
   pressurePct:pressurePct(rules,count,hero.level),expPenaltyPct:(1-wallRemainder(rules,levelsOverWall(rules,count,hero.level)))*100}};
 }
 
+// Kod odmowy mówi, co konkretnie dokończyć. Blokuje tylko to, co gracz może zamknąć: sesji wspinaczek i minigier
+// z questów ani kolejki treningu bez trwającego treningu nic nie musi kasować, więc ich nie liczymy.
+async function busyReason(c,characterId,code){
+ if(code!=='activity_busy'&&code!=='world_battle_busy')return code;
+ const {rows:[x]}=await c.query(`SELECT (SELECT kind FROM training_jobs WHERE character_id=$1 AND status='active' ORDER BY kind LIMIT 1) AS job,
+  (SELECT encounter_id FROM active_world_battles WHERE character_id=$1 AND status='running') AS battle`,[characterId]);
+ if(code==='world_battle_busy')return x.battle===powerTowerEncounterId?'rebirth_tower_battle':'rebirth_battle';
+ return x.job?x.job==='spirit'?'rebirth_spirit':'rebirth_training':'rebirth_travel';
+}
+
 export class RebirthService{
  constructor(pool){this.pool=pool;}
  async run(accountId,characterId,fn){
@@ -80,14 +91,15 @@ export class RebirthService{
  // expectedCount: podwójne kliknięcie czeka na blokadę postaci i widzi już nowy licznik, więc nie odradza drugi raz.
  rebirth(accountId,characterId,expectedCount){
   return this.run(accountId,characterId,async c=>{
-   await assertFreeToFight(c,characterId);
+   try{await assertFreeToFight(c,characterId);}
+   catch(e){throw Error(await busyReason(c,characterId,e.message),{cause:e});}
    const now=await state(c,characterId,{lock:true});
    if(!now)throw Error('rebirth_disabled');
    const {view,progress,all}=now,count=view.count;
    if(count!==expectedCount)throw Error('rebirth_conflict');
    if(!view.canRebirth)throw Error('rebirth_locked');
-   const {rows:[busy]}=await c.query('SELECT EXISTS(SELECT 1 FROM training_queue WHERE character_id=$1) OR EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND loot_pending) OR EXISTS(SELECT 1 FROM character_tower_sessions WHERE character_id=$1) AS yes',[characterId]);
-   if(busy.yes)throw Error('activity_busy');
+   const {rows:[loot]}=await c.query('SELECT encounter_id FROM active_world_battles WHERE character_id=$1 AND loot_pending LIMIT 1',[characterId]);
+   if(loot)throw Error(loot.encounter_id===powerTowerEncounterId?'rebirth_tower_loot':'rebirth_loot');
    for(const key of trainedStats)if(view.stats.after[key]!==undefined)await c.query('UPDATE character_stats SET value=$3 WHERE character_id=$1 AND stat_id=$2',[characterId,key,view.stats.after[key]]);
    await c.query('UPDATE characters SET level=1,experience=0,state_version=state_version+1 WHERE id=$1',[characterId]);
    const points=progress.categories.reduce((sum,x)=>sum+x.points,0),bonuses={...view.bonuses};
@@ -136,7 +148,7 @@ export class RebirthService{
 
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/rebirth(\/tree)?$/i;
 const reply=(status,body)=>({status,body});
-const conflicts=['rebirth_disabled','rebirth_conflict','rebirth_locked','activity_busy','world_battle_busy','tree_path_locked','tree_node_closed','tree_points','insufficient_funds'];
+const conflicts=['rebirth_disabled','rebirth_conflict','rebirth_locked','rebirth_training','rebirth_spirit','rebirth_travel','rebirth_battle','rebirth_tower_battle','rebirth_loot','rebirth_tower_loot','tree_path_locked','tree_node_closed','tree_points','insufficient_funds'];
 const whole=n=>Number.isSafeInteger(n)&&n>=0;
 const validCount=x=>Object.keys(x).length===1&&whole(x.expectedCount);
 const validTree=x=>Object.keys(x).length===4&&['unlock','reset','auto'].includes(x.action)&&treePaths.some(([id])=>id===x.path)&&whole(x.node)&&x.node<treeNodeCount&&whole(x.level)&&(x.action!=='auto'||x.level<=1);
