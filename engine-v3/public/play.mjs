@@ -595,8 +595,10 @@ async function deleteMails(ids){
  const character=id();if(!ids.length||busy||currentPage!=='mail')return;
  const lost=mailMessages.filter(m=>ids.includes(m.id)&&m.attachment&&!m.claimed_at).length;
  if(lost&&mailConfirm!==ids.join()){mailConfirm=ids.join();$('mailStatus').textContent='Wśród tych wiadomości są przedmioty, których nie odebrałeś (razem '+lost+'). Skasowanie je zniszczy (przesyłki bez terminu zostaną). Kliknij Kasuj jeszcze raz, aby potwierdzić.';return;}
- let saved=false;await run(async()=>{await api.deleteMail(character,ids);saved=true;},true);
- if(saved&&id()===character&&currentPage==='mail')await refreshMail(null,mailPage);
+ let deleted=null;await run(async()=>{({deleted}=await api.deleteMail(character,ids));},true);
+ if(deleted===null||id()!==character||currentPage!=='mail')return;
+ await refreshMail(null,mailPage);
+ if(deleted<ids.length)$('mailStatus').textContent='Nie skasowano wiadomości: '+(ids.length-deleted)+'. Przesyłka bez terminu znika dopiero po odebraniu przedmiotu.';
 }
 function setMailKind(kind){
  mailKind=kind;mailPage=1;$('mailTitle').textContent=mailKindNames[kind];

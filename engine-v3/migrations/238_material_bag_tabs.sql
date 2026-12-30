@@ -42,6 +42,10 @@ BEGIN
  WHERE i.bag_slot IS NOT NULL AND d.slot IS DISTINCT FROM 'energia-ki'
  GROUP BY i.character_id,i.bag_slot,i.definition_id,i.quality_id,i.upgrade_level,i.attributes,d.slot;
 
+ -- Bez indeksu i statystyk każda postać i każdy przenoszony stos czytają całą tabelę (czas rósł kwadratowo).
+ CREATE INDEX ON bag_units(character_id);
+ ANALYZE bag_units;
+
  FOR hero IN SELECT DISTINCT character_id FROM bag_units LOOP
   anchors:=array_fill(false,ARRAY[360]);
   covered:=array_fill(false,ARRAY[360]);

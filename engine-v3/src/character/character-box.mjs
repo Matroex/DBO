@@ -105,7 +105,8 @@ export async function openCharacterBox(c,{accountId,characterId,itemId,operation
 export async function holdsPackedBox(c,characterId){
  return (await c.query(`SELECT 1 FROM inventory_items WHERE character_id=$1 AND attributes ? 'characterBox'
   UNION ALL SELECT 1 FROM stored_items WHERE character_id=$1 AND attributes ? 'characterBox'
-  UNION ALL SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open' AND attributes ? 'characterBox' LIMIT 1`,[characterId])).rowCount>0;
+  UNION ALL SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open' AND attributes ? 'characterBox'
+  UNION ALL SELECT 1 FROM character_mail WHERE recipient_id=$1 AND claimed_at IS NULL AND attachment->'attributes' ? 'characterBox' LIMIT 1`,[characterId])).rowCount>0;
 }
 
 const itemColumns='id,definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot,bag_slot,character_id';

@@ -9,6 +9,10 @@ import {grantItem,moveBagItem,restackBag,listInventory,defaultBagCapacity} from 
 import {grantOrMail,claimMailAttachment,deleteMail,characterInbox} from '../src/character/mail.mjs';
 import {grantReward} from '../src/content/quest-service.mjs';
 import {isMaterialItem} from '../src/client/inventory-view.mjs';
+import {moveStored} from '../src/character/storage.mjs';
+import {changeMarket} from '../src/character/market.mjs';
+import {changeWallet} from '../src/economy/wallet.mjs';
+import {boxItemId} from '../src/character/character-box-id.mjs';
 
 const migration=await readFile(new URL('../migrations/238_material_bag_tabs.sql',import.meta.url),'utf8');
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -137,4 +141,33 @@ test('po zmianie każda droga pilnuje zakładek i braku miejsca',async()=>{
  await claimMailAttachment(pool,account,id,waiting[0].id);
  const got=(await bag(id)).find(r=>r.bag_slot===3);
  assert.equal(got.definition_id,belt);assert.equal(got.attributes.dragonBound,true);
+});
+
+test('skrzynia z postacią wysłana na pocztę dalej blokuje usunięcie postaci',async()=>{
+ const defs=await definitions(),{id,account}=await hero(),belt=pick(defs,d=>d.slot==='pas'&&!d.stackable);
+ for(let slot=0;slot<180;slot++)await put(id,belt,slot,{attributes:{n:slot}});
+ await put(id,boxItemId,200,{quality:defs.get(boxItemId).qualityIds[0],attributes:{characterBox:randomUUID()}});
+ const {rows:[{name}]}=await pool.query('SELECT name FROM characters WHERE id=$1',[id]);
+ await pool.query(migration);
+ assert.equal((await mails(id))[0].attachment.definitionId,boxItemId);
+ await assert.rejects(new CharacterService(pool).remove(account,id,name),/holds_character_box/);
+});
+
+test('z magazynu i z targu materiał trafia tylko do swojej części',async()=>{
+ const defs=await definitions(),{id,account}=await hero(),seller=await hero();
+ const [ore]=[...defs].find(([x,d])=>isMaterialItem(x,d)&&d.stackable),quality=defs.get(ore).qualityIds[0];
+ const stored=randomUUID();
+ await pool.query("INSERT INTO stored_items(account_id,cell,id,definition_id,quality_id,upgrade_level,quantity,attributes) VALUES($1,0,$2,$3,$4,0,5,'{}'::jsonb)",[account,stored,ore,quality]);
+ const take=cell=>tx(c=>moveStored(c,{characterId:id,box:'warehouse',owner:account,capacity:240,from:'warehouse',to:'bag',itemId:stored,cell}));
+ await assert.rejects(take(5),/wrong_bag_section/);
+ for(let slot=180;slot<360;slot++)await put(id,ore,slot,{quality,attributes:{n:slot}});
+ await assert.rejects(take(null),/Inventory full/);
+ await pool.query('DELETE FROM inventory_items WHERE character_id=$1 AND bag_slot=300',[id]);
+ await take(null);
+ assert.equal((await bag(id)).find(r=>r.id===stored).bag_slot,300);
+ // Zakup identycznego stosu przy pełnej części dokłada się do niego.
+ await tx(c=>changeWallet(c,{characterId:id,currencyId:'gold',delta:10n,operationId:randomUUID(),reason:'world_loot_sale'}));
+ const {rows:[offer]}=await pool.query("INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price,commission_bps) VALUES($1,$2,$3,0,7,'{}'::jsonb,1,0) RETURNING id",[seller.id,ore,quality]);
+ await changeMarket(pool,account,id,{action:'buy',offerId:offer.id,operationId:randomUUID()});
+ assert.equal((await bag(id)).filter(r=>r.bag_slot===300).reduce((sum,r)=>sum+Number(r.quantity),0),12);
 });
