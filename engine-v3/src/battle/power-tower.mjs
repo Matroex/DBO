@@ -16,14 +16,15 @@ import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 export const powerTowerEncounterId='power-tower:climb';
 
 // Fala przeciwników: grupy mobów 0..groups-1, a po nich boss piętra.
-export function towerWave(rules,{floor,group,groups},at,clockRules,equipment){
+// kiTree: węzeł 11 Szybkości spowalnia też tempo ataków przeciwników.
+export function towerWave(rules,{floor,group,groups},at,clockRules,equipment,kiTree){
  const boss=group>=groups,weaken=enemyStatFactors(equipment);
  return Array.from({length:boss?1:rules.mobsPerGroup},(_,slot)=>{
   const stats=towerStats(rules,floor,group,boss);
   const e={id:'tower:'+floor+':'+group+':'+slot,name:boss?'Strażnik Piętra':'Strażnik Wieży Mocy',level:floor,stats};
   const state={...worldEnemyState(e,at,0),slot,stats,floor,towerBoss:boss};
   // Osłabienie przeciwników ze sprzętu, także w tempie ataków.
-  state.speed*=weaken.speed;state.intelligence*=weaken.intelligence;
+  state.speed*=weaken.speed*(1-Math.min(100,kiTree?.spdTempo?.value??0)/100);state.intelligence*=weaken.intelligence;
   state.nextAttack=at+enemyInterval(state.speed,boss,clockRules);
   if(boss){
    if(rules.bossHealPct>0)Object.assign(state,{healAmount:Math.round(stats.hp*rules.bossHealPct/100),healEveryMs:rules.bossHealSeconds*1000,nextHealAt:at+rules.bossHealSeconds*1000});
@@ -38,9 +39,11 @@ export function towerCast(techniques,hero,enemy,cast,input,equipment,definition)
  const factor=attackRules(techniques,cast.id,definition?.kiAttackFactor).kiAttackFactor;
  // [41a] Wchłonięcie: postać zabrała bossowi siłę, KI i inteligencję.
  const gain=hero.absorbed,loss=enemy.fx?.absorbed;
- const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki-(loss?.ki??0))*factor)*cast.powerPct/100;
+ // [T-013] enemyKiFactor: węzeł 11 Szybkości osłabia też KI i inteligencję bossa.
+ const tempo=input.enemyKiFactor??1;
+ const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki*enemyStatFactors(equipment).ki*tempo-(loss?.ki??0))*factor)*cast.powerPct/100;
  return {
-  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence-(loss?.intelligence??0))),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
+  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence*tempo-(loss?.intelligence??0))),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
   shots:shotFactors(definition&&techniqueLevels(definition)[cast.level-1].shots)
  };
 }
@@ -60,16 +63,16 @@ export async function buildTowerStart(c,{characterId},now=Date.now()){
   enemies:[],nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:null,settings};
  const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
  state.hero.hp=state.hero.maxHp;state.hero.ki=state.hero.maxKi;
- state.enemies=towerWave(rules,state.tower,now,clockRules,snapshot.equipment);
+ state.enemies=towerWave(rules,state.tower,now,clockRules,snapshot.equipment,snapshot.kiTree);
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
  return {revisionId,state};
 }
 // Następna grupa albo boss; po bossie kolejne piętro. Bez końca.
-export function nextTowerWave(rules,state,at,equipment){
+export function nextTowerWave(rules,state,at,equipment,kiTree){
  const t=state.tower;
  if(t.group<t.groups)t.group++;
  else{t.floor++;t.group=0;t.groups=groupsOnFloor(rules,t.floor);}
- return towerWave(rules,t,at,state.clockRules,equipment);
+ return towerWave(rules,t,at,state.clockRules,equipment,kiTree);
 }
 
 // Drop: listy z kreatora dla przedziału pięter; bez nich to, co daje mob (boss) o najbliższym poziomie.

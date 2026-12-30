@@ -79,6 +79,7 @@ import {elderKaiHandler,ElderKaiService} from './character/elder-kai.mjs';
 import {SpiritService} from './character/spirit-session.mjs';
 import {spiritHandler} from './character/spirit-http.mjs';
 import {TrainingService} from './character/training-service.mjs';
+import {RebirthService,rebirthHandler} from './character/rebirth.mjs';
 import {techniqueHandler} from './character/technique-http.mjs';
 import {combatLayoutHandler} from './battle/combat-layout-http.mjs';
 import {trainingHandler} from './character/training-http.mjs';
@@ -172,6 +173,7 @@ const playerAssets=new Map([
  ['/hud.mjs',['hud.mjs','text/javascript; charset=utf-8']],
  ['/wish.mjs',['wish.mjs','text/javascript; charset=utf-8']],
  ['/dragon-balls.mjs',['dragon-balls.mjs','text/javascript; charset=utf-8']],
+ ['/rebirth-page.mjs',['rebirth-page.mjs','text/javascript; charset=utf-8']],['/rebirth-tree.mjs',['rebirth-tree.mjs','text/javascript; charset=utf-8']],
  ['/guild-view.mjs',['guild-view.mjs','text/javascript; charset=utf-8']],
  ['/engine-guild.css',['engine-guild.css','text/css; charset=utf-8']],
  ['/cards.css',['cards.css','text/css; charset=utf-8']],
@@ -189,7 +191,9 @@ const playerAssets=new Map([
  ['/activity-clock.mjs',['../src/client/activity-clock.mjs','text/javascript; charset=utf-8']],
  ['/tower-dialog.mjs',['../src/client/tower-dialog.mjs','text/javascript; charset=utf-8']],
  ['/tower-session.mjs',['../src/client/tower-session.mjs','text/javascript; charset=utf-8']],
- ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']]
+ ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']],
+ ['/kaio-dialog.mjs',['../src/client/kaio-dialog.mjs','text/javascript; charset=utf-8']],
+ ['/battle/kaio-game.mjs',['../src/battle/kaio-game.mjs','text/javascript; charset=utf-8']]
 ]);
 const smithAssets=new Map([
  ['/item-categories.mjs',['../src/client/item-categories.mjs','text/javascript; charset=utf-8']],
@@ -348,6 +352,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  // These character services do not require world geometry adapters.
  const daily=service?dailyHandler(service,new DailyActivityService(pool)):null;
  const training=service?trainingHandler(service,new TrainingService(pool)):null;
+ const rebirth=service?rebirthHandler(service,new RebirthService(pool)):null;
  const spirit=service?spiritHandler(service,new SpiritService(pool)):null;
  // Read-only owned battle recovery is independent of map adapters.
  const worldSettings=service?worldSettingsHandler(service,pool):null;
@@ -461,7 +466,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/(?:body-[a-z0-9]+|aura-[a-z0-9]+-(?:tyl|przod))\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/wieza\/(?:tlo|przeciwnicy|animacje|hud)\/[a-z0-9-]+\.png$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^ui\/kaio\/[a-z-]+\.(?:png|webp)$/.test(relative)||/^forms\/(?:body-[a-z0-9]+|aura-[a-z0-9]+-(?:tyl|przod))\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/rebirth\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/wieza\/(?:tlo|przeciwnicy|animacje|hud)\/[a-z0-9-]+\.png$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       // Ikony przedmiotów kart: grafika spoza gita zastępuje zaślepkę z repo na tym samym adresie.
@@ -512,7 +517,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
     }
    }else if(path==='/api/v1/ready'&&req.method==='GET'){
     result=await databaseReady(pool)&&(!online||await onlineWorldReady(pool))?{status:200,body:{status:'ready'}}:{status:503,body:{status:'not_ready'}};
-   }else result=await tickKi(req,path)??(auth?await auth(req,path):null)??(premium?await premium(req,path):null)??(zeniPayments?await zeniPayments(req,path):null)??(fishing?await fishing(req,path):null)??(worldBosses?await worldBosses(req,path):null)??(groupBosses?await groupBosses(req,path):null)??(powerTower?await powerTower(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(cards?await cards(req,path):null)??(cardPlay?await cardPlay(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(elderKai?await elderKai(req,path):null)??(markTrader?await markTrader(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
+   }else result=await tickKi(req,path)??(auth?await auth(req,path):null)??(premium?await premium(req,path):null)??(zeniPayments?await zeniPayments(req,path):null)??(fishing?await fishing(req,path):null)??(worldBosses?await worldBosses(req,path):null)??(groupBosses?await groupBosses(req,path):null)??(powerTower?await powerTower(req,path):null)??(rebirth?await rebirth(req,path):null)??(characters?await characters(req,path):null)??(avatars?await avatars(req,path):null)??(guild?await guild(req,path):null)??(mail?await mail(req,path):null)??(friends?await friends(req,path):null)??(titles?await titles(req,path):null)??(rename?await rename(req,path):null)??(chat?await chat(req,path):null)??(moderation?await moderation(req,path):null)??(staffTitle?await staffTitle(req,path):null)??(guildWars?await guildWars(req,path):null)??(pvpMap?await pvpMap(req,path):null)??(dragonBalls?await dragonBalls(req,path):null)??(guildArt?await guildArt(req,path):null)??(gmCharacterTools?await gmCharacterTools(req,path):null)??(ranking?await ranking(req,path):null)??(market?await market(req,path):null)??(cards?await cards(req,path):null)??(cardPlay?await cardPlay(req,path):null)??(arena?await arena(req,path):null)??(tournament?await tournament(req,path):null)??(knowledge?await knowledge(req,path):null)??(skills?await skills(req,path):null)??(combatStats?await combatStats(req,path):null)??(inventory?await inventory(req,path):null)??(plans?await plans(req,path):null)??(upgrades?await upgrades(req,path):null)??(worldSettings?await worldSettings(req,path):null)??(worldStatus?await worldStatus(req,path):null)??(worldCommands?await worldCommands(req,path):null)??(worldPosition?await worldPosition(req,path):null)??(presence?await presence(req,path):null)??(worldMap?await worldMap(req,path):null)??(editor?await editor(req,path):null)??(quests?await quests(req,path):null)??(travel?await travel(req,path):null)??(shop?await shop(req,path):null)??(forge?await forge(req,path):null)??(hunter?await hunter(req,path):null)??(hunterStatus?await hunterStatus(req,path):null)??(storage?await storage(req,path):null)??(capsule?await capsule(req,path):null)??(elderKai?await elderKai(req,path):null)??(markTrader?await markTrader(req,path):null)??(spirit?await spirit(req,path):null)??(techniques?await techniques(req,path):null)??(combatLayouts?await combatLayouts(req,path):null)??(daily?await daily(req,path):null)??(training?await training(req,path):null)??(studio?await studio(req,path):null)??(customAssets?await customAssets(req,path):null)??route(req.method??'',path);
   }catch(error){
    // Optional trusted diagnostic hook; never expose internal errors to clients.
    // Blokady z bazy (migracja 187): postać łowi albo cel ataku łowi.

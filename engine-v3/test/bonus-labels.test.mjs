@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {baseBonusLines,bonusName,creatorBonuses} from '../src/client/bonus-labels.mjs';
+import {statChanges} from '../public/wish.mjs';
 import {spiritEquipmentModifiers} from '../src/character/spirit-modifiers.mjs';
 import {statisticsExtras} from '../src/character/combat-stats-http.mjs';
 import {resolveStoredPlans} from '../src/battle/stored-plans.mjs';
@@ -39,7 +40,7 @@ test('bonusy wpisane przedmiotowi działają jak te z planów',()=>{
 });
 test('zakresy ataku, minusy i klucze pokazane jako znaki',()=>{
  assert.deepEqual(baseBonusLines({attackMin:5,attackMax:6,bossRespawnMinutes:2,moveSpeedPct:-10,critChance:1},String,{skip:['critChance']}),
-  ['Wartość ataku 5–6 (PvM–PvP)','Czas odrodzenia bossa −2 min','Szybkość ruchu −10%']);
+  ['Wartość ataku 5–6 (PvM–PvP)','Czas odnowienia bossa −2 min','Szybkość ruchu −10%']);
 });
 test('bonusy pokazane w dymku działają na postać',()=>{
  assert.deepEqual(spiritEquipmentModifiers([{resolved:{spiritualPointChancePct:2,spiritualEarnChancePct:3}}]),{signChancePct:2,earnChancePct:3,extraPointChancePct:2});
@@ -54,4 +55,8 @@ test('dymek: bonusy przedmiotu białe, z dodań kolorowe, tytuł też je pokazuj
  const html=tooltipMarkup({definition_id:'x',quality_id:'common',definition:{name:'Pas',slot:'pas',stackable:false},view:{stats:{critChance:1},planBonuses:[['dropChancePct',1,0]]}});
  assert.match(html,/<div class="tip-base">Szansa na trafienie krytyczne \+1%<\/div><div style="color:#598cff !important">\+1% Szansa na drop/);
  assert.match(tooltipMarkup({definition_id:'t',quality_id:'common',definition:{name:'T',slot:'tytul',stackable:false},view:{stats:{strength:2}}}),/<div class="tip-base">Siła \+2<\/div>/);
+});
+
+test('[T-015] podgląd ulepszenia pokazuje „Maks. KI %” i „KI %” osobno',()=>{
+ assert.deepEqual(statChanges({kiPct:10,maxKiPct:20},{kiPct:11,maxKiPct:22}).map(x=>[x.label,x.to]),[['Maksymalne KI','22%'],['KI','11%']]);
 });

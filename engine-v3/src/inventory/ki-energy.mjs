@@ -40,7 +40,7 @@ export const kiBonuses=Object.freeze({
  mobExpPct:b('EXP z mobów',8),mobGoldPct:b('Złoto z mobów',8),trainingResultPct:b('Wynik treningu',8),
  trainingBaseBonusPercent:b('Bazowa wartość treningu',8),orbExpPct:b('EXP Kuli',8),
  dropChancePct:b('Drop',3),doubleMobDropChance:b('Podwójny łup',3),doublePvmExpPct:b('Podwójny EXP',3),kiParticlePct:b('Szansa na Uśpioną cząstkę',3),
- bossRespawnMinutes:b('Skrócenie odrodzenia bossa',2,' min'),gloryBonus:b('Punkty chwały',3,'')
+ bossRespawnMinutes:b('Skrócenie odnowienia bossa',2,' min'),gloryBonus:b('Punkty chwały',3,'')
 });
 // „Redukcja statystyki wroga” to jedno miejsce w puli; przy losowaniu wybiera jedną z pięciu statystyk.
 const enemyStat=['enemyStrengthReductionPct','enemySpeedReductionPct','enemyEnduranceReductionPct','enemyIntelligenceReductionPct','enemyKiReductionPct'];

@@ -21,6 +21,7 @@ Gałęzie robocze wychodzą z `Enginev3` i tam idą pull requesty (GitHub, `gh`)
 |---|---|
 | Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
 | `src/` nie woła `loadMap` w pętli (N+1) | `npm run lint`; stare w `eslint-suppressions.json` |
+| Walka, trening i łup czytają z questa tylko bieżący etap | `engine-v3/test/quest-step-db.integration.mjs` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |
 | Formularz kreatora z własnym „Zapisz” jest na wspólnej liście `public/creator-sections.mjs` („Zapisz wszystko”, Ctrl+S, „Opublikuj”, ostrzeżenie przy zamknięciu) | `engine-v3/test/creator-sections.test.mjs` (w `npm test`) |

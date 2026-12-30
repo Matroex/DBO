@@ -1,0 +1,4 @@
+# [T-011] Ścieżka Wytrzymałości: efekty węzłów 1–16
+Harness: engine-v3/test/endurance-tree.test.mjs, engine-v3/test/rebirth-db.integration.mjs, docs/adr/0017-sciezka-wytrzymalosci.md
+Nauka: nowa ścieżka drzewka to efekty w `rebirth-rules.mjs` i `domain/ki-tree.ts`, podpięte w obu silnikach, plus migracja z nową rewizją zasad. Symulacja bez broni i bez rozrzutu ataku daje same remisy, więc jej wyniki nic nie znaczą.
+Zrobione: 16 węzłów w pojedynku i na mapie (migracja 234), ikony, umiejętności w układzie, pola w kreatorze, symulacja `engine-v3/tools/tree-sim.mjs`. Poprawiony błąd ścieżki KI: mapa mnożyła węzeł 14 zawsze razy 2 i pomijała `extra`. Sprawdzone: `npm test`, `rebirth-db.integration.mjs`, przeglądarka (zakup 16 węzłów na komputerze i telefonie, układ, pojedynek na arenie, pola w kreatorze). Nie sprawdzone w przeglądarce: walka na mapie. Zostało: punkty „Interpretacja” w ADR 0017 do potwierdzenia.

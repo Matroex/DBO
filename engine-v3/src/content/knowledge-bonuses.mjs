@@ -100,7 +100,7 @@ upgradeChancePct|Szansa na ulepszenie|Zwiększa szansę udanego ulepszenia u kow
 qualityChancePct|Szansa na podniesienie jakości|Zwiększa szansę udanego podniesienia jakości u kowala.
 upgradeMaterialDiscount|Mniej materiału do ulepszenia|Zmniejsza liczbę materiałów potrzebnych do ulepszenia.
 merchantDiscountPct|Tańsze zakupy|Obniża ceny u handlarzy.
-bossRespawnMinutes|Krótsze odrodzenie bossa|Skraca czas, po którym można znów walczyć z bossem.
+bossRespawnMinutes|Krótsze odnowienie bossa|Skraca czas, po którym można znów walczyć z bossem.
 bossDailyLimit|Więcej walk z bossami|Zwiększa dzienny limit walk z bossami.
 battlePointsBonus|Dodatkowy punkt walki|Daje dodatkowy punkt walki za pokonanie przeciwnika.
 dungeonEntries|Dodatkowe wejście do dungeonu|Zwiększa dzienny limit wejść do dungeonu.

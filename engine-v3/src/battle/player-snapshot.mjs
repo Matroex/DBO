@@ -9,6 +9,7 @@ import {resolveStoredPlans} from './stored-plans.mjs';
 import {fitsEquipmentSet,orbSlotKey} from '../client/item-categories.mjs';
 import {setBonuses} from '../client/item-sets.mjs';
 import {orbAttributes,orbBonusPct} from '../inventory/ki-orb.mjs';
+import {activeRebirthRules,pressurePct,withTree,kiTreeOf} from '../content/rebirth-rules.mjs';
 import {wheelBonuses} from '../inventory/ki-energy.mjs';
 import {validateAttributeRules,effectiveAttribute,pvmAttackRange,pvpAttack,defense,modifiedVitals} from '../../dist/domain/attributes.js';
 import {validateVitalRules} from '../../dist/domain/vitals.js';
@@ -37,6 +38,7 @@ async function readCharacterState(c,characterId,at=null){
  (SELECT json_object_agg(skill_id,level) FROM character_skills WHERE character_id=c.id) AS skills,
  (SELECT json_build_object('level',g.level,'buildings',g.buildings,'hq_upgrades',(SELECT jsonb_object_agg(u.key,u.level) FROM guild_hq_upgrades u WHERE u.guild_id=g.id),'hq_buffs',(SELECT b.active FROM guild_hq_buffs b WHERE b.guild_id=g.id AND b.day=${warsawToday})) FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=c.id) AS guild,
  (SELECT bonuses FROM character_spirit_progress WHERE character_id=c.id) AS spirit,
+ (SELECT json_build_object('count',count,'bonuses',bonuses,'path',tree_path,'nodes',tree_nodes,'levels',tree_levels,'auto',tree_auto) FROM character_rebirth WHERE character_id=c.id) AS rebirth,
  (SELECT json_agg(json_build_object('definition_id',definition_id,'quality_id',quality_id,'upgrade_level',upgrade_level,'attributes',attributes,'equipment_slot',equipment_slot) ORDER BY equipment_slot) FROM inventory_items WHERE character_id=c.id AND equipment_slot IS NOT NULL) AS worn,
  (SELECT json_agg(title_id) FROM character_titles WHERE character_id=c.id AND active) AS titles,
  (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
@@ -103,15 +105,15 @@ function sumRolled(rows,keys){
  return out;
 }
 const playerRules=(c,revisionId)=>revisionContent(c,revisionId,'player-rules',async()=>{
- const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['attributes','vitals','item_scaling','sign_bonuses','passive_skills']));
- return {a:validateAttributeRules(rules.attributes),v:validateVitalRules(rules.vitals),scaling:validateItemScalingRules(rules.item_scaling),signs:rules.sign_bonuses,passive:rules.passive_skills};
+ const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['attributes','vitals','item_scaling','sign_bonuses','passive_skills','rebirth']));
+ return {a:validateAttributeRules(rules.attributes),v:validateVitalRules(rules.vitals),scaling:validateItemScalingRules(rules.item_scaling),signs:rules.sign_bonuses,passive:rules.passive_skills,rebirth:activeRebirthRules(rules.rebirth)};
 });
 const guildRules=(c,revisionId)=>revisionContent(c,revisionId,'guild-rules',async()=>validateGuildRules((await revisionDefinitions(c,revisionId,'combat_rules',['guild_rules'])).get('guild_rules')??legacyGuildRules()));
 export async function loadPlayerSnapshot(c,characterId,revisionId,options){
  return (await loadPlayerState(c,characterId,revisionId,options)).snapshot;
 }
 // Snapshot i wiersze posiadanych technik z tego samego odczytu.
-export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad=false,at=null}={}){
+export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad=false,at=null,pve=false}={}){
  if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
  const state=await readCharacterState(c,characterId,at);
  if(!state)throw Error('Character missing');
@@ -125,7 +127,11 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const skillRanks=state.skills??{};
  const guild=guildFrom(state.guild,await guildRules(c,revisionId));
  const spirit=spiritBonuses(state.spirit);
- const {a,v,scaling,signs,passive}=await playerRules(c,revisionId);
+ const {a,v,scaling,signs,passive,rebirth:rebirthRules}=await playerRules(c,revisionId);
+ // [T-008] Stałe bonusy z odrodzeń (klucz = kategoria, wartość = %).
+ const rebirth=rebirthRules?{...withTree(state.rebirth?.bonuses,rebirthRules.tree,state.rebirth?.path,state.rebirth?.nodes,state.rebirth?.levels),count:state.rebirth?.count??0}:null;
+ const ki=rebirthRules?kiTreeOf(rebirthRules.tree,state.rebirth?.path,state.rebirth?.nodes,state.rebirth?.levels):null;
+ const reborn=id=>Number(rebirth?.[id]??0);
  const skills=passiveSkillBonuses(skillRanks,passive);
  const loaded=await resolveEquipment(c,state,revisionId,scaling,signs,mode==='pvp'?'pvp':'main');
  // Pojedyncze atrybuty z przedmiotów dochodzą do statystyk; „ki” na sprzęcie to maks. KI, atrybut KI daje tylko tytuł.
@@ -139,6 +145,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const gear=(...keys)=>sumEquipment(items,keys);
  const attributes=Object.fromEntries(['strength','speed','endurance','intelligence','ki'].map(k=>[k,effectiveAttribute(stats[k]??0,planAttributeMultiplier(items,k),spirit.stats,gear('allStats'),skills.stats,guild.stats,guild.statsPct)]));
  for(const {orb} of loaded)if(orb)attributes[orb]*=1+orbBonusPct/100;
+ attributes.ki*=1+reborn('orbLevel')/100;
  // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
  // [42a] W walkach gildyjnych (squad) też nie.
  const active=mode==='pvm'&&!squad?state.transformation:null;
@@ -152,12 +159,12 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
   guild.mobLevel=(guild.mobLevel??0)+(formPool.mobLevel??0);
  }
  if(tf){const bonus=statBonus(tf.effects,attributes);for(const k of Object.keys(attributes))attributes[k]*=tf.statMultiplier*(1+bonus[k]/100);}
- const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
- const attackFor=strength=>mode==='pvp'?pvpAttack(a,strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack):null;
- const armorFor=endurance=>defense(a,endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct);
+ const attack=pvmAttackRange(a,attributes.strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+gear('pvmAttackPct')+reborn('power'),spirit.attack,(readBonus(stats,['attack','physicalAttack','physicalAttackPower','attackPower'])??0)+guild.attack,stats.attackMin??0,stats.attackMax??0,skills.attack,items.map(i=>({flat:readBonus(i,['attack','physicalAttack','physicalAttackPower','attackPower'])??0,min:i.attackMin,max:i.attackMax,range:i.attackRange,planPvm:i.planAttackPvm})));
+ const attackFor=strength=>mode==='pvp'?pvpAttack(a,strength,(readBonus(stats,['attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct'])??0)+gear('attackValuePct','attackBonusPct','attackPct','attackPowerPct','physicalAttackPct','bonusAttackPct')+reborn('power'),spirit.attack,gear('pvpAttack'),gear('attackMax','attackMin','attack','physicalAttack','physicalAttackPower','attackPower'),gear('attackRange'),gear('planAttackPvp'),skills.attack,guild.attack)*(1+reborn('pvpWins')/100):null;
+ const armorFor=endurance=>defense(a,endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct)*(mode==='pvp'?1+reborn('fame')/100:1);
  const rolled=key=>items.reduce((n,i)=>n+([...i.planBonuses??[],...i.lostBonuses??[]].reduce((sum,r)=>r[0]===key?sum+r[1]:sum,0)),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
- const vitalsFor=(endurance,ki)=>modifiedVitals(v,endurance,ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
+ const vitalsFor=(endurance,ki)=>modifiedVitals(v,endurance,ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')+reborn('towerFloors'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct')+gear('maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
  const competitiveAttack=attackFor(attributes.strength),armor=armorFor(attributes.endurance),vitals=vitalsFor(attributes.endurance,attributes.ki);
  if(tf?.effects?.maxHp)vitals.maxHp*=1+tf.effects.maxHp.pct/100;
  // Recalculate derived values with the same rules, leaving flat equipment bonuses unchanged.
@@ -166,8 +173,11 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
   ...vitalsFor(2*attributes.endurance,2*attributes.ki)
  }:null;
  const bonuses=combatBonuses([stats],items,skills);
- bonuses.critDamage+=formPool.critDamagePct??0;bonuses.techniqueCritDamage+=formPool.techCritDamagePct??0;
+ bonuses.critDamage+=(formPool.critDamagePct??0)+reborn('frags');bonuses.techniqueCritDamage+=(formPool.techCritDamagePct??0)+reborn('frags');
+ // [T-008] Boska presja: tylko przeciw mobom i bossom (pve), nigdy w PvP. Pula HP i KI zostaje, żeby pasek nie skakał poza walką.
+ const pressure=rebirth&&pve&&mode==='pvm'?pressurePct(rebirthRules,rebirth.count,state.level):0,left=1-pressure/100;
+ if(pressure)for(const k of Object.keys(attributes))attributes[k]*=left;
  // [b] % do bazowych obrażeń Boskiej techniki, z punktów Boskiej KI.
  const divinePct=state.techniques?.some(t=>t.ascension==='divine')?(stats.divineKi??0)*validateAscensionRules((await revisionDefinitions(c,revisionId,'combat_rules',['ascension'])).get('ascension')??defaultAscensionRules).divinePctPerPoint:0;
- return {snapshot:{...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack,competitiveAttack,stats,armor,questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
+ return {snapshot:{...divinePct&&{divinePct},...Object.keys(formPool).length&&{formPool},...mode==='pvp'&&{baseHp:v.baseHp+rawEndurance*v.hpPerEndurance,baseKi:v.baseKi+rawKi*v.kiPerKi},...doubled&&{doubled},...tf&&{transformation:tf},orbAttribute:loaded.find(i=>i.orb)?.orb??null,character,attributes,attack:pressure?{...attack,min:attack.min*left,max:attack.max*left}:attack,competitiveAttack,stats,armor:armor*left,...rebirth&&{rebirth},...ki&&{kiTree:{...ki,perStrength:a.attackPerStrength,perEndurance:a.defensePerEndurance,...state.rebirth?.auto===false&&{manual:true}}},...pressure&&{pressurePct:pressure},questBonuses:{attackSpeedPct:stats.questAttackSpeedPct??0,techniqueDamagePct:stats.questTechniqueDamagePct??0},...vitals,bonuses,skills,spirit,guild,equipment:items},techniques:state.techniques??[]};
 }

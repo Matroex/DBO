@@ -1,4 +1,5 @@
 import {rolledBonuses,loadSetBonuses} from '../battle/player-snapshot.mjs';
+import {rebirthBonuses} from '../character/rebirth-counters.mjs';
 import {bootUtilities} from './pvp-boots.mjs';
 import {streak} from '../character/streak.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
@@ -103,6 +104,8 @@ async function loadContext(db,characterId,race,bonuses){
   if((await streak(db,characterId)).days>=14)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+1;
   const boots=await bootUtilities(db,characterId,revision.id);
   if(boots.smith)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+boots.smith;
+  const reborn=await rebirthBonuses(db,characterId);
+  if(reborn.plus9)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+Number(reborn.plus9);
   const pvp=await rolledBonuses(db,characterId,revision.id,'pvp',['upgradeChancePct']);
   if(pvp.upgradeChancePct)smithStats.upgradeChancePct=(smithStats.upgradeChancePct??0)+pvp.upgradeChancePct;
   for(const bonus of await loadSetBonuses(db,characterId,revision.id,'pvm'))for(const key of ['upgradeChancePct','upgradeMaterialDiscount','qualityChancePct'])if(bonus[key])smithStats[key]=(smithStats[key]??0)+bonus[key];
@@ -113,7 +116,7 @@ async function loadContext(db,characterId,race,bonuses){
    (profession.level>=checkpoint.level?checkpoint.chance:0);
   const spiritual=spiritRewardModifiers(await loadSpiritBonuses(db,characterId)).upgradePct;
   const guild=(await loadGuildBonuses(db,characterId)).smith;
-  bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus,spiritual,guild};
+  bonuses={smithRank:progress.rank,smithChanceBonus:skill.upgrade,smithMaterialDiscount:skill.materialDiscount,smithCheckpoint:profession.upgradeBonus,...equipmentBonuses,qualityBonus,spiritual,guild,...(reborn.crafted&&{rebirthDiscountPct:Number(reborn.crafted)})};
  }
  return {revision,definitions,scaling,profession,context:{race,catalog,bonuses,overrides,qualityRecipes,smithRules,...(rules?{rules}:{})}};
 }

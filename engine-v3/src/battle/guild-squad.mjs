@@ -19,7 +19,7 @@ const power=s=>attributeKeys.reduce((sum,k)=>sum+(Number(s.attributes[k])||0),0)
 export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
  if(!characterIds.length)throw Error('empty_squad');
  const members=[];
- for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true})});
+ for(const id of characterIds)members.push({id,snapshot:await loadPlayerSnapshot(c,id,revisionId,{mode,squad:true,pve:mode==='pvm'})});
  members.sort((a,b)=>power(b.snapshot)-power(a.snapshot)||(a.id<b.id?-1:1));
  const lead=members[0],sum=pick=>members.reduce((total,m)=>total+(Number(pick(m.snapshot))||0),0);
  const snapshot={...structuredClone(lead.snapshot),
@@ -28,6 +28,8 @@ export async function loadSquad(c,characterIds,revisionId,mode='pvp'){
   baseHp:sum(s=>s.baseHp??s.maxHp),baseKi:sum(s=>s.baseKi??s.maxKi),competitiveAttack:sum(s=>s.competitiveAttack),armor:sum(s=>s.armor),maxHp:sum(s=>s.maxHp),maxKi:sum(s=>s.maxKi)};
  // The leader's proc must never replace the squad's totals with one player's stats.
  if(snapshot.doubled)for(const k of ['competitiveAttack','armor','maxHp','maxKi'])snapshot.doubled[k]=sum(s=>s.doubled[k]);
+ // [T-014] Drużyna to nie „sam na sam” (Pojedynek Umysłów).
+ snapshot.squadSize=members.length;
  return {leadId:lead.id,snapshot,size:members.length};
 }
 const movesOf=async(c,squad,revisionId,mode='pvp')=>loadDuelTechniqueMoves(c,squad.leadId,revisionId,await loadCombatLayoutMoves(c,squad.leadId,revisionId,mode==='pvm'?'story':'pvp'));

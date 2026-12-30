@@ -17,7 +17,7 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
  const adapters={loadMap,inspectMap:loadMap,loadMaps:catalog.loadMaps,movement:{loadGeometry:catalog.loadGeometry,loadMoveSpeedPct:async()=>0,maxElapsedMs:100},portals:{resolvePortal:async()=>null}};
  const server=makeServer({pool,worldRuntimeAdapters:adapters,onInternalError:error=>console.error(error.stack)}).listen(0,'127.0.0.1');
  // Opublikowana treść jest niezmienna, więc publikujemy nową wersję jak kreator.
- const setRules=async(bosses,waveLevel)=>{
+ const setRules=async(bosses,waveLevel,rebirth)=>{
   const c=await pool.connect();
   try{
    await c.query('BEGIN');
@@ -25,6 +25,7 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
    const {rows:[next]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) VALUES($1,$2) RETURNING id',[old.schema_version,old.id]);
    await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,CASE WHEN definition_id='group_bosses' AND kind='combat_rules' THEN $3::jsonb ELSE data END FROM content_definitions WHERE revision_id=$2",[next.id,old.id,JSON.stringify({bosses})]);
    if(waveLevel)await c.query("UPDATE content_definitions SET data=jsonb_set(data,'{levels}',$2::jsonb) WHERE revision_id=$1 AND kind='technique' AND definition_id='fala_uderzeniowa'",[next.id,JSON.stringify(Array(5).fill(waveLevel))]);
+   if(rebirth)await c.query("UPDATE content_definitions SET data=$2::jsonb WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='rebirth'",[next.id,JSON.stringify(rebirth)]);
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[next.id]);
    await c.query('COMMIT');
@@ -139,6 +140,29 @@ test('group boss: only the field fights, one round per tick, fallen wait, loot s
   assert.equal(fired.effects.enemy.stunTurns,0);
   assert.equal(fired.effects.enemy.bleedTurns,4,'pierwsza tura krwawienia od razu w tej rundzie');
   assert.ok(fired.effects.enemy.bleedDamage>0);
+  // [T-014] Wspólny boss: Pojedynek Umysłów nie działa (to nie „sam na sam”), a Paraliż nie zabiera wspólnego HP.
+  const {rows:[{data:rules}]}=await pool.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='rebirth'");
+  const on=structuredClone(rules);on.enabled=true;on.tree.paths.intelligence[15].kiCost=1;
+  await pool.query('UPDATE character_world_location SET position_x=0,position_y=0');
+  await pool.query('DELETE FROM group_boss_state');
+  await setRules([{...groupBossDefaults,id:'titan',name:'Tytan',image:'assets/ui/moby/buu.webp',maps:[],
+   stats:{...Object.fromEntries(groupBossStats.map(k=>[k,0])),hp:1000000,attack:200,speed:1000000000,critChance:55,critDamage:100},loot:[{itemId:'zen-bean-red',weight:1,quantity:1}]}],undefined,on);
+  const plain=await player(),duel=await player(),mind=await player();
+  const buy=(p,node)=>pool.query("INSERT INTO character_rebirth(character_id,count,points,bonuses,baselines,tree_path,tree_nodes,tree_spent,tree_levels) VALUES($1,5,200,'{}','{}','intelligence',16,10,$2)",[p.id,Array.from({length:16},(_,i)=>i===node-1?10:0)]);
+  // Wszyscy po odrodzeniu, różni ich tylko węzeł (0 = żaden).
+  await buy(plain,0);await buy(duel,11);await buy(mind,16);
+  const last=100*3600000;
+  await tick(last);
+  const fourth=await state();
+  for(const p of [plain,duel,mind])await p.move(fourth.x,fourth.y);
+  await tick(last+61000);
+  const hp=p=>pool.query('SELECT hp FROM character_current_vitals WHERE character_id=$1',[p.id]).then(r=>Number(r.rows[0].hp));
+  assert.equal(await hp(duel),await hp(plain),'krytyk bossa nie słabnie');
+  const paralyzed=(await pool.query('SELECT damage,effects FROM group_boss_damage WHERE character_id=$1',[mind.id])).rows[0];
+  assert.equal(paralyzed.effects.enemy.held,70);
+  assert.ok(paralyzed.damage<100000,String(paralyzed.damage));
+  assert.ok((await state()).hp>900000);
+  assert.ok(await hp(mind)>await hp(plain),'sparaliżowany boss bije słabiej');
   assert.deepEqual(errors,[]);
  }finally{
   try{await setRules([]);await pool.query('DELETE FROM group_boss_state');}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end();}

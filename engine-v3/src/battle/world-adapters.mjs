@@ -52,10 +52,13 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
  const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ const calm={hero:{...state.hero}};
  if(worldBoss){
   const {boss,rules}=worldBoss;
   // Siła liczona raz, przy starcie, i zapisana w walce: stara walka nie zmienia się po publikacji.
-  const stats=worldBossStats(snapshot,state.hero,rules.strengthPct,raceKey(snapshot.character.race_id));
+  // [T-008] Boss rośnie z postacią, więc liczony jest bez Boskiej presji: inaczej słabłby razem z graczem.
+  const full=await refreshWorldPlayer(c,calm,{character_id:characterId,revision_id:revisionId},{pve:false});
+  const stats=worldBossStats(full.snapshot,calm.hero,rules.strengthPct,raceKey(snapshot.character.race_id));
   state.worldBoss={id:boss.id,name:boss.name,image:boss.image,essence:boss.essence,essenceChances:rules.essenceChances,loot:boss.loot,lootRolls:rules.lootRolls,respawnMinutes:boss.respawnMinutes,lossCooldownSeconds:rules.lossCooldownSeconds,stats};
   state.enemies=[{...worldEnemyState({...e,stats},now,0),slot:0}];
  }
@@ -65,21 +68,23 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   const waves=await loadDungeonWaves(c,revisionId,clockRules,{base:hero.level,legacy:true});
   const tower={...initialManualTower(waves.rules.floors),level:hero.level};
   Object.assign(state,{manualTower:tower});
-  placeFloor(tower,weakenEnemies(waves.floor(0,now),snapshot.equipment,false,clockRules,now));
+  placeFloor(tower,weakenEnemies(waves.floor(0,now),snapshot.equipment,false,clockRules,now,snapshot.kiTree));
  }
  if(dungeon)Object.assign(state,{dungeonShape:await loadHighTowerRules(c,revisionId)});
  if(!dungeon&&e.mode==='mob'&&e.mapId!=='kwatera')for(const x of state.enemies)x.level+=snapshot.guild.mobLevel??0;
- weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now);
+ weakenEnemies(state.enemies,snapshot.equipment,e.mode==='boss',clockRules,now,snapshot.kiTree);
  // World Boss atakuje w tempie postaci (szybkość i szybkość ataku), a nie w tempie zwykłego bossa.
  if(worldBoss)for(const x of state.enemies){x.intervalMs=heroInterval(x.speed,state.worldBoss.stats.attackSpeedPct,false,clockRules);x.nextAttack=now+x.intervalMs;}
  state.nextHeroAttack=now+WORLD_CLOCK.firstHeroAttackMs;
+ // [T-014] Pierwszy Ruch: przeciwnik nie uderza przed pierwszym atakiem postaci.
+ if(snapshot.kiTree?.intFirst)for(const x of state.enemies)x.nextAttack=Math.max(x.nextAttack,state.nextHeroAttack+1);
  state.settings=settings;
  return {revisionId,state};
 }
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.
 const hqBeanRules=(rules,hq)=>({...rules,redRestorePct:Math.min(100,rules.redRestorePct+(hq?.redHealBonus??0)),greenDurationMs:Math.round(rules.greenDurationMs*(1+(hq?.timePct??0)/100))});
 export async function buildWorldContext(c,state,row,random=Math.random){
- const p=await refreshWorldPlayer(c,state,row);
+ const p=await refreshWorldPlayer(c,state,row,{random});
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map(),tower=state.mode==='tower'?await loadPowerTowerRules(c,row.revision_id):null;
  for(const e of tower?[]:dungeon?.enemies??state.enemies){
@@ -87,7 +92,7 @@ export async function buildWorldContext(c,state,row,random=Math.random){
  }
  // W Wieży Mocy przeciwnicy powstają w trakcie walki i niosą swoje statystyki.
  const hit=e=>{let h=enemies.get(e.id);if(!h&&tower&&e.stats)enemies.set(e.id,h=worldHitInputs(p.snapshot,e,random));if(!h)throw Error('Unknown battle enemy');return h;};
- const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment):undefined;
+ const nextDungeonWave=dungeon?(stage,at)=>{const wave=dungeon.wave(stage,at);return wave&&weakenEnemies(wave,p.snapshot.equipment,false,state.clockRules,at,p.snapshot.kiTree);}:tower?(stage,at)=>nextTowerWave(tower,state,at,p.snapshot.equipment,p.snapshot.kiTree):undefined;
  const {combat,techniques,statusRules,beanRules}=await battleRules(c,row.revision_id);
  const bossAttacks=await revisionDefinitions(c,row.revision_id,'technique',tower?towerAttackIds:[]);
  const enemyCast=tower?(e,cast)=>towerCast(techniques,state.hero,e,cast,hit(e).incoming(),p.snapshot.equipment,bossAttacks.get(cast.id)):undefined;
