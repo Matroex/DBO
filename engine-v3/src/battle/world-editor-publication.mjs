@@ -36,27 +36,29 @@ export class WorldEditorPublication {
    await c.query('COMMIT');return result;
   }catch(e){await c.query('ROLLBACK');if(e.code==='55P03')throw Error('editor_runtime_busy');throw e;}finally{c.release();}
  }
- async approveInTransaction(c,{publicationId,actorAccountId}){
+ // Trzeci argument jest poza `options`, żeby żądanie HTTP nie mogło podać własnego wyniku przeglądu.
+ // `geometry` to reviewWorldGeometry tej samej rewizji świata, policzony przed blokadami tabel.
+ async approveInTransaction(c,{publicationId,actorAccountId},{geometry}=/** @type {{geometry?:ReturnType<typeof reviewWorldGeometry>}} */({})){
    if(!actorAccountId)throw Error('editor_actor_required');
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
    const {rows:[row]}=await c.query('SELECT p.id,r.snapshot FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id JOIN world_editor_revisions r ON r.id=p.revision_id WHERE h.singleton=true AND p.id=$1',[publicationId]);
    if(!row)throw Error('editor_publication_conflict');
    const {rows:[existing]}=await c.query('SELECT approved_map_ids FROM world_geometry_approvals WHERE publication_id=$1',[publicationId]);
-   const review=reviewWorldGeometry(row.snapshot);
+   const review=geometry??reviewWorldGeometry(row.snapshot);
    if(existing){return {publicationId,approvedMapIds:existing.approved_map_ids,review,replayed:true};}
    // Players may have moved after candidate publication. Recheck at activation, not just staging.
    await c.query('LOCK TABLE character_map_pickup_claims, character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
    const approvedMapIds=review.maps.filter(m=>m.ok).map(m=>m.mapId);
    if(!approvedMapIds.length)throw Error('geometry_review_failed');
    const active=await readActiveWorldPublication(c);
-   const compatibility=await auditWorldDependencies(c,row.snapshot,{approvedMapIds,previouslyApprovedMapIds:active?.approved_map_ids??[]});
+   const compatibility=await auditWorldDependencies(c,row.snapshot,{geometry:review,approvedMapIds,previouslyApprovedMapIds:active?.approved_map_ids??[]});
    if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
    if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
    await c.query('INSERT INTO world_geometry_approvals(publication_id,actor_account_id,approved_map_ids) VALUES($1,$2,$3) ON CONFLICT(publication_id) DO NOTHING',[publicationId,actorAccountId,approvedMapIds]);
    return {publicationId,approvedMapIds,review,replayed:false};
  }
  // Caller owns the transaction. Keep all validation and locking identical for CLI and editor.
- async publishInTransaction(c,{revisionId,expectedPublicationId=null,actorAccountId}){
+ async publishInTransaction(c,{revisionId,expectedPublicationId=null,actorAccountId},{geometry}=/** @type {{geometry?:ReturnType<typeof reviewWorldGeometry>}} */({})){
   if(!actorAccountId)throw Error('editor_actor_required');
   await c.query('SELECT pg_advisory_xact_lock(21472038)');
   const {rows:[draft]}=await c.query('SELECT revision_id FROM world_editor_head WHERE singleton=true FOR UPDATE');
@@ -66,7 +68,7 @@ export class WorldEditorPublication {
   await c.query('LOCK TABLE character_map_pickup_claims, character_quest_progress, character_world_location IN SHARE MODE NOWAIT');
   const {rows:[candidate]}=await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[revisionId]);
   if(!candidate)throw Error('editor_revision_conflict');
-  const compatibility=await auditWorldDependencies(c,candidate.snapshot);
+  const compatibility=await auditWorldDependencies(c,candidate.snapshot,{geometry});
   if(compatibility.issues.some(i=>i.code.startsWith('occupied_')))throw Error('editor_occupied_map_conflict');
   if(compatibility.publicationBlocked)throw Error('editor_required_world_conflict');
   const id=randomUUID();

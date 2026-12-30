@@ -1,6 +1,7 @@
 import {WorldEditorRepository} from '../battle/world-editor-repository.mjs';
 import {WorldEditorPublication} from '../battle/world-editor-publication.mjs';
-import {auditWorldDependencies} from '../battle/world-publication-audit.mjs';
+import {auditWorldReferences} from '../battle/world-publication-audit.mjs';
+import {reviewWorldGeometry} from '../battle/world-geometry-review.mjs';
 import {readActiveWorldPublication} from '../battle/world-published-catalog.mjs';
 import {diffDefinitions,retiredItemIssues} from './studio-references.mjs';
 import {readPendingPickupPromises,reviewPendingPickupContent} from './pending-pickup-promises.mjs';
@@ -23,8 +24,6 @@ async function auditRuntime(c,id,definitions,maps){
  issues.push(...reviewPendingPickupContent(await readPendingPickupPromises(c),definitions,maps).issues);
  return {ok:issues.length===0,issues};
 }
-const referenceCodes=['npc_quest_missing','encounter_missing','portal_quest_missing','content_map_missing','content_point_outside'];
-const brokenReferences=async(c,snapshot)=>(await auditWorldDependencies(c,snapshot)).issues.filter(i=>referenceCodes.includes(i.code));
 const contentMaps=definitions=>{
  const ids=new Set();
  for(const d of definitions){
@@ -36,14 +35,14 @@ const contentMaps=definitions=>{
 // Wydanie z mapami: świat aktywuje się w tej samej transakcji co treść albo wcale.
 // Nowa mapa i mapa, której treść zaczyna wymagać w tym wydaniu, muszą przejść przegląd geometrii.
 // Braki istniejące już przed wydaniem nie blokują go; blokują tylko te, które wydanie wprowadza.
-async function activateWorld(pool,c,{revisionId,expectedPublicationId,actorAccountId},{definitions,previousDefinitions,previousBroken}){
+async function activateWorld(pool,c,{revisionId,expectedPublicationId,actorAccountId},{definitions,previousDefinitions,previousBroken,geometry}){
  const publication=new WorldEditorPublication(pool);
  const before=await readActiveWorldPublication(c);
- const candidate=await publication.publishInTransaction(c,{revisionId,expectedPublicationId,actorAccountId});
- const {approvedMapIds,review}=await publication.approveInTransaction(c,{publicationId:candidate.id,actorAccountId});
+ const candidate=await publication.publishInTransaction(c,{revisionId,expectedPublicationId,actorAccountId},{geometry});
+ const {approvedMapIds,review}=await publication.approveInTransaction(c,{publicationId:candidate.id,actorAccountId},{geometry});
  // Osierocone odwołania mapa ↔ treść odrzucają całe wydanie.
  const reported=new Set(previousBroken.map(i=>JSON.stringify(i)));
- const broken=(await brokenReferences(c,(await readActiveWorldPublication(c)).snapshot)).filter(i=>!reported.has(JSON.stringify(i)));
+ const broken=(await auditWorldReferences(c,(await readActiveWorldPublication(c)).snapshot)).filter(i=>!reported.has(JSON.stringify(i)));
  if(broken.length)throw Object.assign(Error('release_reference_failed'),{details:broken.slice(0,20)});
  const known=new Set((before?.snapshot.maps??[]).map(m=>m.id)),approved=new Set(approvedMapIds);
  const needed=contentMaps(definitions),alreadyNeeded=contentMaps(previousDefinitions);
@@ -110,7 +109,7 @@ export class StudioPublication{
   const retired=retiredItemIssues(rows);report.issues.push(...retired);report.ok=report.ok&&!retired.length;
   return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
  }
- async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false,world=null,restoreMaps=false}){
+ async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false,world=/** @type {any} */(null),restoreMaps=false}){
   if(!actorAccountId)throw Error('content_actor_required');
   if(typeof expectedFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(expectedFingerprint))throw Error('content_review_conflict');
   const c=await this.pool.connect();
@@ -118,32 +117,30 @@ export class StudioPublication{
    await c.query('BEGIN');
    await c.query('SELECT pg_advisory_xact_lock(21472040)');
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
-   const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR UPDATE");
+   // NO KEY: zapis gracza z FK do rewizji nie czeka na nią z zajętą tabelą (NOWAIT by odmówił).
+   const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR NO KEY UPDATE");
    // Ponowienie po utraconej odpowiedzi: to samo wydanie jest już aktywne.
    if(base&&revisionId===base.id&&expectedPublishedId!==base.id){
     const {rows:[last]}=await c.query('SELECT previous_revision_id,revision_id FROM content_studio_publication_log ORDER BY id DESC LIMIT 1');
     if(last?.revision_id===base.id&&last.previous_revision_id===expectedPublishedId){await c.query('COMMIT');return {revisionId:base.id,previousRevisionId:expectedPublishedId,replayed:true};}
    }
    if(!base||base.id!==expectedPublishedId||revisionId===base.id)throw Error('content_revision_conflict');
-   let {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   let {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR NO KEY UPDATE',[revisionId]);
    if(!target)throw Error('content_revision_missing');
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');
-   // Refuse publication while any audited gameplay table
-   // is being modified. NOWAIT avoids deadlocks with character-first transactions.
-   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_technique_books, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
+   // Do LOCK TABLE zapisy graczy idą normalnie. Wszystko przed nim czyta treść i mapy, których w tej
+   // transakcji nikt nie zmieni (blokady doradcze i wiersze rewizji); fingerprint wiąże je z recenzją.
    let rows=await readDefinitions(c,revisionId);const maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    let activatedId=revisionId,kept=[];
+   // Przedmiot zdobyty po tym odczycie, a nieznany wydaniu, odrzuci auditRuntime pod blokadą.
    if(restore){const copy=await keepOwnedItems(c,base,target,rows);if(copy){activatedId=copy.id;kept=copy.kept;rows=copy.rows;target={id:copy.id};}}
    const report=auditStudioContent(rows,maps);
    if(!report.ok||retiredItemIssues(rows).length||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
-   if(!(await auditRuntime(c,activatedId,rows,maps)).ok)throw Error('content_runtime_conflict');
    const previousWorld=await readActiveWorldPublication(c);
    const previousDefinitions=await readDefinitions(c,base.id);
-   const previousBroken=previousWorld?await brokenReferences(c,previousWorld.snapshot):[];
-   await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
-   await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
+   const previousBroken=previousWorld?await auditWorldReferences(c,previousWorld.snapshot):[];
    if(restore&&restoreMaps){
     // Świat, który był aktywny razem z przywracaną wersją.
     const {rows:[entry]}=await c.query('SELECT COALESCE((SELECT world_revision_id FROM content_studio_publication_log WHERE revision_id=$1 ORDER BY id DESC LIMIT 1),(SELECT previous_world_revision_id FROM content_studio_publication_log WHERE previous_revision_id=$1 ORDER BY id DESC LIMIT 1)) AS id',[revisionId]);
@@ -154,11 +151,20 @@ export class StudioPublication{
      world={revisionId:draft.id,expectedPublicationId:heads.publication};
     }
    }
-   if(world)await activateWorld(this.pool,c,{...world,actorAccountId},{definitions:rows,previousDefinitions,previousBroken});
+   // Rewizja świata się nie zmienia, więc jej geometrię liczymy tu raz. Brak wiersza zgłosi publikacja świata.
+   const {rows:[candidate]}=world?await c.query('SELECT snapshot FROM world_editor_revisions WHERE id=$1',[world.revisionId]):{rows:[]};
+   const geometry=candidate&&reviewWorldGeometry(candidate.snapshot);
+   // Refuse publication while any audited gameplay table
+   // is being modified. NOWAIT avoids deadlocks with character-first transactions.
+   await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_technique_books, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
+   if(!(await auditRuntime(c,activatedId,rows,maps)).ok)throw Error('content_runtime_conflict');
+   await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
+   await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
+   if(world)await activateWorld(this.pool,c,{...world,actorAccountId},{definitions:rows,previousDefinitions,previousBroken,geometry});
    else if(previousWorld){
     // Sama treść też nie może osierocić NPC, portali ani spotkań na aktywnych mapach.
     const reported=new Set(previousBroken.map(i=>JSON.stringify(i)));
-    const broken=(await brokenReferences(c,previousWorld.snapshot)).filter(i=>!reported.has(JSON.stringify(i)));
+    const broken=(await auditWorldReferences(c,previousWorld.snapshot)).filter(i=>!reported.has(JSON.stringify(i)));
     if(broken.length)throw Object.assign(Error('release_reference_failed'),{details:broken.slice(0,20)});
    }
    const nextWorld=world?await readActiveWorldPublication(c):previousWorld;

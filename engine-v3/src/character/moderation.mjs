@@ -1,5 +1,5 @@
 // Narzędzia GM i administratora wobec graczy. Każda zmiana trafia do admin_audit.
-import {chatText} from './chat.mjs';
+import {chatText,forgetChat} from './chat.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const fields={status:['characterId'],ban:['characterId','reason'],unban:['characterId'],mute:['characterId','minutes'],delete_message:['messageId'],remove_avatar:['characterId'],rename_character:['characterId','name'],rename_guild:['characterId','name','tag']};
 const named=(value,min,max)=>{const text=chatText(value);if(text===null||text.length<min||text.length>max)throw Error('invalid_name');return text;};
@@ -62,6 +62,7 @@ export async function moderate(pool,actorId,input){
    (SELECT json_build_object('name',g.name,'tag',g.tag) FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=c.id) AS guild
    FROM characters c JOIN accounts a ON a.id=$2 WHERE c.id=$1`,[characterId,target.account_id]);
   await c.query('COMMIT');
+  if(action!=='status')forgetChat(pool);
   return {characterId,...state};
  }catch(e){
   await c.query('ROLLBACK');
