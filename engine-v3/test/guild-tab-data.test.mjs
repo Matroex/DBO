@@ -12,7 +12,7 @@ globalThis.document={createElement:tag=>({tag,style:{},children:[],setAttribute(
 // Serwer podaje oba moduły obok siebie, więc test też je tak układa.
 const served=mkdtempSync(join(tmpdir(),'guild-view-'));
 for(const file of ['public/guild-view.mjs','src/client/display-number.mjs'])copyFileSync(new URL('../'+file,import.meta.url),join(served,file.split('/').pop()));
-const {loadGuildData,mergeGuildData,guildRoster,guildTabView}=await import(pathToFileURL(join(served,'guild-view.mjs')).href);
+const {loadGuildData,mergeGuildData,guildRoster,guildTabView,warEndRefresh}=await import(pathToFileURL(join(served,'guild-view.mjs')).href);
 rmSync(served,{recursive:true,force:true});
 
 const guild={id:'g1',leaderId:'me',permissions:[],capacity:10,tag:'ABC'};
@@ -68,4 +68,40 @@ test('zmianę składu lub uprawnień widać po liście członków, sam status je
  assert.equal(guildRoster([a,b]),guildRoster([b,{...a,status:'offline',permissions:['notes','war']}]));
  assert.notEqual(guildRoster([a,b]),guildRoster([a]));
  assert.notEqual(guildRoster([a,b]),guildRoster([a,{...b,permissions:['war']}]));
+});
+
+// [M39] Licznik wojny stoi na 00:00, dopóki serwer nie zamknie wojny; play.mjs zgłasza to co sekundę.
+function warClock(refresh){
+ let time=0,calls=0;
+ const ended=warEndRefresh(async()=>{calls++;await refresh?.();},15000,()=>time);
+ const at=async(seconds,list)=>{time=seconds*1000;await ended(list);return calls;};
+ return {at,ended,calls:()=>calls};
+}
+
+test('koniec wojny odświeża raz, a ponawia dopiero po odstępie',async()=>{
+ const {at}=warClock();
+ assert.equal(await at(0,[]),0);
+ for(let second=0;second<15;second++)assert.equal(await at(second,['A']),1);
+ assert.equal(await at(15,['A']),2);
+ assert.equal(await at(16,['A']),2);
+});
+
+test('koniec drugiej wojny nie czeka na odstęp pierwszej',async()=>{
+ const {at}=warClock();
+ await at(0,['A']);
+ assert.equal(await at(3,['A','B']),2);
+ assert.equal(await at(4,['A','B']),2);
+});
+
+test('wolna odpowiedź nie jest ponawiana, póki trwa, a po błędzie odświeżanie działa dalej',async()=>{
+ let finish;
+ const {at,ended,calls}=warClock(()=>new Promise((resolve,reject)=>{finish={resolve,reject};}));
+ const slow=at(0,['A']);
+ await ended(['A','B']);
+ assert.equal(calls(),1);
+ finish.reject(Error('sieć'));
+ await assert.rejects(slow,/sieć/);
+ const next=at(16,['A']);
+ assert.equal(calls(),2);
+ finish.resolve();await next;
 });
