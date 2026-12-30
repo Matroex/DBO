@@ -117,14 +117,15 @@ export class StudioPublication{
    await c.query('BEGIN');
    await c.query('SELECT pg_advisory_xact_lock(21472040)');
    await c.query('SELECT pg_advisory_xact_lock(21472038)');
-   const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR UPDATE");
+   // NO KEY: zapis gracza z FK do rewizji nie czeka na nią z zajętą tabelą (NOWAIT by odmówił).
+   const {rows:[base]}=await c.query("SELECT id FROM content_revisions WHERE status='published' FOR NO KEY UPDATE");
    // Ponowienie po utraconej odpowiedzi: to samo wydanie jest już aktywne.
    if(base&&revisionId===base.id&&expectedPublishedId!==base.id){
     const {rows:[last]}=await c.query('SELECT previous_revision_id,revision_id FROM content_studio_publication_log ORDER BY id DESC LIMIT 1');
     if(last?.revision_id===base.id&&last.previous_revision_id===expectedPublishedId){await c.query('COMMIT');return {revisionId:base.id,previousRevisionId:expectedPublishedId,replayed:true};}
    }
    if(!base||base.id!==expectedPublishedId||revisionId===base.id)throw Error('content_revision_conflict');
-   let {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR UPDATE',[revisionId]);
+   let {rows:[target]}=await c.query('SELECT id,status,parent_revision_id FROM content_revisions WHERE id=$1 FOR NO KEY UPDATE',[revisionId]);
    if(!target)throw Error('content_revision_missing');
    if(target.status!==(restore?'archived':'draft'))throw Error('content_revision_conflict');
    if(!restore&&target.parent_revision_id!==base.id)throw Error('content_revision_conflict');

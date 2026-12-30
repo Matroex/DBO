@@ -65,7 +65,7 @@ test('activation refuses incompatible persisted items before updating published 
  const queries=[];
  const client={query:async(sql,args)=>{
   queries.push(sql);
-  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes("status='published' FOR NO KEY UPDATE"))return {rows:[{id:'base'}]};
   if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
   if(sql.includes('WITH used AS'))return {rows:[{source:'inventory',definition_id:'missing-item',quality_id:'common',reason:'missing_definition',affected:'1'}]};
   return {rows:[]};
@@ -103,7 +103,7 @@ test('activation refuses missing learned techniques even when all persisted item
  const queries=[];
  const client={query:async(sql)=>{
   queries.push(sql);
-  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes("status='published' FOR NO KEY UPDATE"))return {rows:[{id:'base'}]};
   if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
   if(sql.includes('FROM character_techniques'))return {rows:[{kind:'technique',definition_id:'lost-technique',affected:'1'}]};
   return {rows:[]};
@@ -121,7 +121,7 @@ test('publication rolls back immediately when audited gameplay tables are busy',
  const queries=[];
  const client={query:async(sql)=>{
   queries.push(sql);
-  if(sql.includes("status='published' FOR UPDATE"))return {rows:[{id:'base'}]};
+  if(sql.includes("status='published' FOR NO KEY UPDATE"))return {rows:[{id:'base'}]};
   if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
   if(sql.startsWith('LOCK TABLE'))throw Object.assign(Error('lock unavailable'),{code:'55P03'});
   return {rows:[]};

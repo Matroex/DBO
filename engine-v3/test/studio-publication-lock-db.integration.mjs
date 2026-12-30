@@ -20,6 +20,7 @@ test('publication lets players write until its table locks and still audits that
   const repository=new ContentStudioRepository(pool);
   const published=async()=>(await pool.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
   const base=await published(),draft=(await repository.createDraft(base)).id;
+  const {rows:[{quest}]}=await pool.query("SELECT definition_id AS quest FROM content_definitions WHERE revision_id=$1 AND kind='quest' ORDER BY definition_id LIMIT 1",[base]);
   // Zapis gracza z osobnego połączenia; publikacja trzymająca tabelę skończyłaby go błędem 55P03.
   const playerWrite=async(sql,args)=>{
    const c=await pool.connect();
@@ -45,7 +46,10 @@ test('publication lets players write until its table locks and still audits that
    await playerWrite("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'lock-test-unknown','common',1,40)",[hero]);
   };
   await assert.rejects(activate(async()=>{
-   await playerWrite('UPDATE characters SET name=name WHERE id=$1',[hero]);writtenDuringMapRead=true;return maps;
+   await playerWrite('UPDATE characters SET name=name WHERE id=$1',[hero]);
+   // Przyjęcie misji: FK do opublikowanej rewizji nie może czekać na publikację z zajętą tabelą.
+   await playerWrite('INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,$2,$3)',[hero,quest,base]);
+   writtenDuringMapRead=true;return maps;
   }),/content_runtime_conflict/);
   assert.equal(writtenDuringMapRead,true);
   assert.equal(reachedLock,true);
