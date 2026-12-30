@@ -126,8 +126,10 @@ test('publication rolls back immediately when audited gameplay tables are busy',
   if(sql.startsWith('LOCK TABLE'))throw Object.assign(Error('lock unavailable'),{code:'55P03'});
   return {rows:[]};
  },release:()=>queries.push('RELEASE')};
- const studio=new StudioPublication({connect:async()=>client});
- await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:'a'.repeat(64),actorAccountId:'admin',loadMaps:async()=>{throw Error('unexpected map read');}}),/content_runtime_busy/);
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:[]}),connect:async()=>client});
+ const loadMaps=async()=>[];
+ const review=await studio.review('draft',loadMaps);
+ await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:review.fingerprint,actorAccountId:'admin',loadMaps}),/content_runtime_busy/);
  assert.ok(queries.some(sql=>sql.includes('IN SHARE MODE NOWAIT')));
  assert.ok(!queries.some(sql=>sql.startsWith('UPDATE content_revisions')));
  assert.deepEqual(queries.slice(-2),['ROLLBACK','RELEASE']);
