@@ -7,6 +7,8 @@ import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 import {legacyWorldClockRules} from '../dist/domain/world-clock.js';
 import {worldHitInputs} from '../src/battle/world-hit-input.mjs';
 import {applyKiTree} from '../src/battle/world-player.mjs';
+import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
+import {storyBattleView} from '../src/client/story-battle-view.mjs';
 import {keptEffects} from '../src/battle/group-boss.mjs';
 import {buildDuelParticipant} from '../src/battle/duel-participants.mjs';
 import {storyEnemySnapshot} from '../src/battle/story-participants.mjs';
@@ -235,4 +237,11 @@ test('[T-014] mapa i wieże: start walki, bonusy, trening i stan grupowego bossa
  assert.equal(reward('ki',6),reward('ki',0));
  const state={insight:true,mirrored:{left:1,pct:20},lastThought:true};assert.deepEqual(keptEffects({...state,hp:1}),state);
  const target={hp:10,maxHp:100,kiTree:int(15),lastThought:true};assert.equal(hurt(target,100),10);
+});
+
+test('[T-014] Przechwycenie widać w przebiegu walki: na mapie dociera do gracza, w PvP mówi o okradzionym',()=>{
+ const state={started:1,processedThrough:2,hero:{},enemies:[],log:[{at:2,side:'enemy',kind:'intercept',damage:0}]};
+ assert.deepEqual(publicWorldStatus({status:'running',state},3).log.map(x=>x.kind),['intercept']);
+ const view=storyBattleView({outcome:'win',rounds:1,player:{hp:1,ki:1},enemy:{hp:0,ki:1},log:[{side:'enemy',round:1,vitals:{player:{hp:1,ki:1},enemy:{hp:1,ki:1}},events:[{kind:'intercept',tree:'intercept'}]}]});
+ assert.match(JSON.stringify(view.turns),/Ruch przechwycony/);
 });

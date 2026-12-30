@@ -18,7 +18,7 @@ Decyzja właściciela: Nienaganny Unik (Szybkość, węzeł 16) omija też ciosy
 - Dumna Postawa: ogłuszenie ignoruje odporność; World Boss dostaje obrażenia, ale nie traci tury.
 - Czytanie Ruchów: nie dotyczy ataków nieuchronnych ani obrażeń okresowych.
 - Ostatnia Myśl: odbija wartość śmiertelnego ciosu, raz na walkę, i działa przed Dobiciem.
-- Paraliż: na bossie grupowym (wspólne HP) nie zabiera HP. Na mapie cięcie HP to obrażenia z obecnego HP, więc regeneracja bossa może je odrobić. KI obniża się przez ostateczne obrażenia ataku.
+- Paraliż: na bossie grupowym (wspólne HP) nie zabiera HP, ale boss bije sparaliżowanego słabiej (do tego boss grupowy liczy osłabienie ataku z tury; cukierek na niego nie działa, więc innego źródła nie ma). Na mapie cięcie HP to obrażenia z obecnego HP, więc regeneracja bossa może je odrobić. KI obniża się przez ostateczne obrażenia ataku.
 - Poprawiony błąd z T-013: Przytłaczające Tempo osłabiało też redukcje obrażeń swojego właściciela. Teraz osłabia tylko bonusy wroga.
 
 ## Siła ścieżki (symulacja `tools/tree-sim.mjs`, 2000 walk)

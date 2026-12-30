@@ -3273,7 +3273,7 @@ function renderBattlePanel(w){
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
  if(changed||!previous){
-  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie',intercept:'Przechwycenie techniki'};
+  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie',intercept:'Technika przechwycona'};
   log.replaceChildren(...(b.log??[]).map(event=>{
    const line=document.createElement('div');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
    line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge','intercept'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
