@@ -135,11 +135,11 @@ async function refreshQuickSlots(force=false){
  if(!force&&quickState.character===character&&Date.now()-quickState.at<15000)return;
  quickState={...quickState,character,at:Date.now()};
  try{
-  const [travel,known]=await Promise.all([api.travel(character),api.techniques(character)]);
+  const known=await api.quickSlots(character);
   if(character!==id())return;
-  const tfs=known.transformations??[];
+  const tfs=known.transformations;
   const running=tfs.find(t=>t.active)?.formId??'';
-  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
+  quickState={character,at:Date.now(),travel:known.travel,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
   worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t])));
   worldForms.set(running);
   worldForms.setDevil(character,known.devilForm??null);
