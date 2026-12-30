@@ -29,25 +29,27 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
  return resolveEquipment(c,await readCharacterState(c,characterId),revisionId,scaling,signRules,loadout);
 }
 // Cały stan postaci jednym zapytaniem. Niczego nie pamiętamy między rozliczeniami; treść gry bierze content-cache.
-// at: chwila, dla której liczy się przemiana (start treningu z kolejki); null = teraz.
-async function readCharacterState(c,characterId,at=null){
- const {rows:[state]}=await c.query(`SELECT c.id,c.level,c.race_id,
- (SELECT json_object_agg(stat_id,value) FROM character_stats WHERE character_id=c.id) AS stats,
+// gearColumns to część, z której powstaje ekwipunek; samą czyta też szybkość ruchu.
+const gearColumns=` (SELECT json_object_agg(stat_id,value) FROM character_stats WHERE character_id=c.id) AS stats,
  (SELECT json_object_agg(bonus_id,value) FROM character_quest_bonuses WHERE character_id=c.id) AS quest_bonuses,
- (SELECT json_build_object('zenkai_strength',zenkai_strength,'zenkai_speed',zenkai_speed,'zenkai_endurance',zenkai_endurance,'zenkai_intelligence',zenkai_intelligence,'zenkai_ki',zenkai_ki) FROM character_power_tower WHERE character_id=c.id) AS zenkai,
+ (SELECT json_agg(json_build_object('definition_id',definition_id,'quality_id',quality_id,'upgrade_level',upgrade_level,'attributes',attributes,'equipment_slot',equipment_slot) ORDER BY equipment_slot) FROM inventory_items WHERE character_id=c.id AND equipment_slot IS NOT NULL) AS worn,
+ (SELECT json_agg(title_id) FROM character_titles WHERE character_id=c.id AND active) AS titles,
+ (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
+ (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak`;
+// $2 to chwila, dla której liczy się przemiana.
+const battleColumns=` (SELECT json_build_object('zenkai_strength',zenkai_strength,'zenkai_speed',zenkai_speed,'zenkai_endurance',zenkai_endurance,'zenkai_intelligence',zenkai_intelligence,'zenkai_ki',zenkai_ki) FROM character_power_tower WHERE character_id=c.id) AS zenkai,
  (SELECT json_object_agg(skill_id,level) FROM character_skills WHERE character_id=c.id) AS skills,
  (SELECT json_build_object('level',g.level,'buildings',g.buildings,'hq_upgrades',(SELECT jsonb_object_agg(u.key,u.level) FROM guild_hq_upgrades u WHERE u.guild_id=g.id),'hq_buffs',(SELECT b.active FROM guild_hq_buffs b WHERE b.guild_id=g.id AND b.day=${warsawToday})) FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=c.id) AS guild,
  (SELECT bonuses FROM character_spirit_progress WHERE character_id=c.id) AS spirit,
  (SELECT json_build_object('count',count,'bonuses',bonuses,'path',tree_path,'nodes',tree_nodes,'levels',tree_levels,'auto',tree_auto) FROM character_rebirth WHERE character_id=c.id) AS rebirth,
- (SELECT json_agg(json_build_object('definition_id',definition_id,'quality_id',quality_id,'upgrade_level',upgrade_level,'attributes',attributes,'equipment_slot',equipment_slot) ORDER BY equipment_slot) FROM inventory_items WHERE character_id=c.id AND equipment_slot IS NOT NULL) AS worn,
- (SELECT json_agg(title_id) FROM character_titles WHERE character_id=c.id AND active) AS titles,
- (SELECT json_agg(json_build_object('medal_id',medal_id,'tier',tier)) FROM character_medals WHERE character_id=c.id) AS medals,
- (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak,
  (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id,'bonuses',(SELECT json_object_agg(b.bonus_id,b.level) FROM character_form_bonuses b WHERE b.character_id=c.id AND b.technique_id=s.technique_id)) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>COALESCE($2::timestamptz,now()) AND ($2::timestamptz IS NULL OR s.activated_at<=$2::timestamptz)) AS transformation,
- (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'from_book',t.from_book,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques
- FROM characters c WHERE c.id=$1`,[characterId,at]);
+ (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'from_book',t.from_book,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques`;
+async function readState(c,columns,params){
+ const {rows:[state]}=await c.query('SELECT c.id,c.level,c.race_id,\n'+columns+'\n FROM characters c WHERE c.id=$1',params);
  return state;
 }
+// at: chwila, dla której liczy się przemiana (start treningu z kolejki); null = teraz.
+const readCharacterState=(c,characterId,at=null)=>readState(c,gearColumns+',\n'+battleColumns,[characterId,at]);
 // Przedmioty, tytuł, medale, seria i sety z już odczytanego stanu postaci.
 async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
  const equipped=state?.worn??[];
@@ -85,6 +87,21 @@ async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
   return [{resolved,sign},...marks];
  }));
 }
+// Statystyki zapisane na postaci razem z bonusami z questów.
+function savedStats(state){
+ const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
+ const questBonuses=Object.fromEntries(Object.entries(state.quest_bonuses??{}).map(([k,v])=>[k,Number(v)]));
+ for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
+ return stats;
+}
+// [M35] Źródła szybkości ruchu: te same statystyki i ten sam ekwipunek co w snapshocie PvM, bez reszty walki.
+export async function loadMoveSpeedSources(c,characterId,revisionId){
+ const state=await readState(c,gearColumns,[characterId]);
+ if(!state)throw Error('Character missing');
+ const {scaling,signs}=await playerRules(c,revisionId);
+ const loaded=await resolveEquipment(c,state,revisionId,scaling,signs,'main');
+ return {stats:savedStats(state),equipment:loaded.map(i=>i.resolved)};
+}
 export async function loadSetBonuses(c,characterId,revisionId,mode){
  const {rows}=await c.query("SELECT i.definition_id,d.data FROM inventory_items i JOIN content_definitions d ON d.revision_id=$2 AND d.kind='combat_rules' AND d.definition_id='item_sets' WHERE i.character_id=$1 AND i.equipment_slot LIKE 'pvp:%'",[characterId,revisionId]);
  return setBonuses(rows[0]?.data,rows.map(r=>r.definition_id),mode);
@@ -118,10 +135,8 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const state=await readCharacterState(c,characterId,at);
  if(!state)throw Error('Character missing');
  const character={id:state.id,level:state.level,race_id:state.race_id};
- const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
- const rawEndurance=stats.endurance??0,rawKi=stats.ki??0;
- const questBonuses=Object.fromEntries(Object.entries(state.quest_bonuses??{}).map(([k,v])=>[k,Number(v)]));
- for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
+ const stats=savedStats(state);
+ const rawEndurance=Number(state.stats?.endurance??0),rawKi=Number(state.stats?.ki??0);
  // Zenkai Power z Wieży Mocy: trwały dodatek do pięciu statystyk.
  for(const [key,value] of Object.entries(state.zenkai??{}))stats[key.slice(7)]=(stats[key.slice(7)]??0)+Number(value);
  const skillRanks=state.skills??{};

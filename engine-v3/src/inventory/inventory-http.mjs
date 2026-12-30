@@ -12,6 +12,7 @@ import {kiInsert,kiRemove,kiMerge,kiImprove,kiBurn,kiKinds} from './ki-energy.mj
 import {readDashboardMetrics} from '../character/dashboard-metrics.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from './item-view.mjs';
 import {itemCategories} from '../client/item-categories.mjs';
+import {packKiStore} from '../client/inventory-view.mjs';
 import {parseBook,rewinderId} from '../character/technique-books.mjs';
 import {loadChestRules} from '../content/chest-rules.mjs';
 import {sellable} from '../character/market.mjs';
@@ -168,7 +169,7 @@ export function inventoryHandler(auth,pool){
    }
    await describeBoxes(db,items,revisionId,rules);
    await db.query('COMMIT');
-   return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
+   return reply(200,{capacity:defaultBagCapacity,...packKiStore(items),...(receipt?{receipt}:{})});
   }catch(error){
    await db.query('ROLLBACK');
    if(errors.has(error.message))return reply(409,{error:errors.get(error.message)});
