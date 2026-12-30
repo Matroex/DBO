@@ -2361,7 +2361,13 @@ function renderActivityClock(){
 }
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
+// [T-009] Umiejętności drzewka Energii KI: nazwa i ikona węzła.
+const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16']};
 function combatArt(action){
+ if(action.startsWith('tree:')){
+  const img=document.createElement('img');img.alt='';img.draggable=false;img.src='/engine-art/ui/rebirth/ki-'+treeSkillArt[action.slice(5)][1]+'.webp';
+  img.onerror=()=>img.remove();return img;
+ }
   if(action.startsWith('gather:'))action='tech:'+action.slice(7);
  if(action.startsWith('tech:')){
   const known=[...(techniqueCatalog?.techniques??[]),...(techniqueCatalog?.transformations??[]),...(layout?.techniques??[])];
@@ -2490,7 +2496,7 @@ function renderLayout(){
   passive.hidden=!list.length;passive.replaceChildren(...list.map(t=>transformationCard(t,knownParticles,unsaved)));}
  const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
  // Technika ze Zbieraniem energii to jeden kafel i dwa ruchy.
- const actions=[...techniques.flatMap(t=>t.effects?.gather?[{id:'gather:'+t.id,name:'Zbieranie: '+t.name,short:'Zbieranie energii',tile:t},{id:'tech:'+t.id,name:t.name,short:'Użycie',tile:t}]:[{id:'tech:'+t.id,name:t.name}]),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
+ const actions=[...techniques.flatMap(t=>t.effects?.gather?[{id:'gather:'+t.id,name:'Zbieranie: '+t.name,short:'Zbieranie energii',tile:t},{id:'tech:'+t.id,name:t.name,short:'Użycie',tile:t}]:[{id:'tech:'+t.id,name:t.name}]),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id})),...(layout.tree??[]).map(s=>({id:'tree:'+s.id,name:treeSkillArt[s.id][0]}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
  function markBlocked(action){
@@ -2514,7 +2520,7 @@ function renderLayout(){
  }
  for(const [target,skill] of [['combatTechniqueSources',false],['combatSkillSources',true]]){
   const host=$(target);host.replaceChildren();let tile=null;
-  for(const action of actions.filter(a=>a.id.startsWith('skill:')===skill)){
+  for(const action of actions.filter(a=>/^(?:skill|tree):/.test(a.id)===skill)){
    const button=document.createElement('button');button.type='button';button.className='dbi-combat-source';button.disabled=dimmed();button.draggable=!dimmed();button.setAttribute('aria-pressed',String(selectedCombatAction===action.id));
    const img=action.tile?null:combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.short??action.name;button.append(span);
    if(action.short)button.setAttribute('aria-label',action.tile.name+': '+action.short);

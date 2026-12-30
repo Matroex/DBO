@@ -51,8 +51,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
   ...(dungeon?{dungeonStage:0}:{}),
   enemies:dungeonWaves?dungeonWaves.wave(0,now):group.map(({enemy,slot})=>({...worldEnemyState(enemy,now,enemyInterval(enemy.stats.speed,enemy.mode==='boss',clockRules)),slot})),
   nextRegen:now+clockRules.regenMs,nextZenUse:now+clockRules.beanCheckMs,nextBossRegen:bossSpecial.healAmount>0?now+bossSpecial.healIntervalMs:null};
- const calm={hero:{...state.hero}};
  const {snapshot}=await refreshWorldPlayer(c,state,{character_id:characterId,revision_id:revisionId});
+ const calm={hero:{...state.hero}};
  if(worldBoss){
   const {boss,rules}=worldBoss;
   // Siła liczona raz, przy starcie, i zapisana w walce: stara walka nie zmienia się po publikacji.
@@ -82,7 +82,7 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.
 const hqBeanRules=(rules,hq)=>({...rules,redRestorePct:Math.min(100,rules.redRestorePct+(hq?.redHealBonus??0)),greenDurationMs:Math.round(rules.greenDurationMs*(1+(hq?.timePct??0)/100))});
 export async function buildWorldContext(c,state,row,random=Math.random){
- const p=await refreshWorldPlayer(c,state,row);
+ const p=await refreshWorldPlayer(c,state,row,{random});
  const dungeon=state.mode==='dungeon'?await loadDungeonWaves(c,row.revision_id,state.clockRules):null;
  const enemies=new Map(),tower=state.mode==='tower'?await loadPowerTowerRules(c,row.revision_id):null;
  for(const e of tower?[]:dungeon?.enemies??state.enemies){

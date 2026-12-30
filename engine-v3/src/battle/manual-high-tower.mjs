@@ -70,7 +70,7 @@ function strike(s,hero,def,targets,ctx){
  if(held)hero.charge=undefined;
  hero.techniqueId=def?.id;hero.waveDefinition=def;hero.waveEnabled=!!def;hero.nextWaveAt=ctx.at;
  const result=heroWorldAttack(ctx.combat,ctx.techniques,hero,targets,ctx.at,ctx.outgoing,ctx.random,
-  {boss:false,storySoldier:false,guardian:false,...ctx.statusRules&&{statusRules:ctx.statusRules},enemyAttack:e=>ctx.incoming(e).attack});
+  {boss:false,storySoldier:false,guardian:false,noSkills:!!def,...ctx.statusRules&&{statusRules:ctx.statusRules},enemyAttack:e=>ctx.incoming(e).attack});
  if(held)hero.charge=held;
  return result;
 }
