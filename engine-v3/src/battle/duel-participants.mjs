@@ -42,7 +42,7 @@ export function buildDuelParticipant(p,opponent,moves,{mode='pvp',protectedStats
  // Efekty przemiany włączonej w PvM działają przez całą walkę.
  const passive=mode==='pvm'?p.transformation?.effects:undefined;
  return {moves,...frozen&&{frozen},...opening&&{opening},enemyStatsReductionPct:cut(p,'enemyStatsReductionPct'),fighter:{
- ...passive&&{passive},
+ ...passive&&{passive},...p.kiTree&&{kiTree:p.squadSize>1||opponent.squadSize>1?{...p.kiTree,intDuel:undefined}:p.kiTree},
  ...special,...mode==='pvp'&&p.baseHp!=null&&{baseHp:p.baseHp,baseKi:p.baseKi},power, hp:p.maxHp,ki:p.maxKi,attack:attack*weak('Strength'),armor:p.armor*weak('Endurance'),strength:p.attributes.strength*weak('Strength'),endurance:p.attributes.endurance*weak('Endurance'),speed:p.attributes.speed*weak('Speed'),intelligence:p.attributes.intelligence*weak('Intelligence'),kiStat:p.attributes.ki*weak('Ki'),
  ...resolveTechniqueBonuses(p),
  normal:hit(false),technique:hit(true),bleedChancePct:b.bleedChance??0,stunChancePct:b.stunChance,stunResistancePct:b.stunResistance,

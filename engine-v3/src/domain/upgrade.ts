@@ -19,6 +19,7 @@ export interface UpgradeBonuses {
   main?: number;
   spiritual?: number;
   mainMaterialDiscount?: number;
+  rebirthDiscountPct?: number;
 }
 // Parametry edytowalne w Panelu Twórcy; brak = wartości z main.
 export interface UpgradeTuning {chances?: readonly number[]; goldPerStep?: number; endlessPenaltyPerStep?: number; endlessChanceFloor?: number; blockedSlots?: readonly string[]}
@@ -128,7 +129,8 @@ export function quoteUpgrade(itemId: string, level: number, context: UpgradeCont
     if (count) materials.push(...extras.map(id => ({id, count})));
   }
   if (requiresReforge) materials.push({id: rules.reforgerId, count: tier?.reforge?.reforger ?? 1});
-  return {...quote, materials};
+  const off = bonuses.rebirthDiscountPct ?? 0;
+  return {...quote, materials: off ? materials.map(({id, count}) => ({id, count: Math.max(1, count - Math.round(count * off / 100))})) : materials};
 }
 
 // The caller supplies the server roll and commits these costs and the item together.

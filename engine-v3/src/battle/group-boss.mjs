@@ -7,6 +7,7 @@ import {loadWorldSettings} from './world-settings.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
 import {currentVitalsNow} from '../character/vitals-regen.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
+import {addRebirthCounter} from '../character/rebirth-counters.mjs';
 import {isParticleDrop,particleIdOf,addParticles} from '../character/particles.mjs';
 import {advanceLootQuests} from '../content/quest-service.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
@@ -74,15 +75,15 @@ async function reward(c,state,random){
  await c.query('DELETE FROM group_boss_damage WHERE boss_id=$1',[state.boss_id]);
 }
 
-const effectFields=['turn','charge','gathered','gatheredAt','regenHp','regenKi','reduce','evade','shield','shieldTurns','techShield','techShieldTurns','counter','passive','passiveId','passiveStarted','revived'];
-const keptEffects=hero=>Object.fromEntries(effectFields.flatMap(k=>hero[k]===undefined?[]:[[k,hero[k]]]));
+const effectFields=['turn','charge','gathered','gatheredAt','regenHp','regenKi','reduce','evade','shield','shieldTurns','techShield','techShieldTurns','counter','passive','passiveId','passiveStarted','revived','kiAwake','kiUsed','kiOverload','windUsed','backlash','endCharge','frenzy','surge','twin','landed','rage','burst','swings','perfect','insight','mirrored','lastThought'];
+export const keptEffects=hero=>Object.fromEntries(effectFields.flatMap(k=>hero[k]===undefined?[]:[[k,hero[k]]]));
 
 // Jedna postać w rundzie: regeneracja z minionego czasu, fasolki, jeden jej cios i jeden cios bossa.
 async function fight(c,state,boss,characterId,revisionId,now,random){
  const settings=await loadWorldSettings(c,characterId);
  const {rows:[mine]}=await c.query('SELECT damage,down,next_wave_at,effects FROM group_boss_damage WHERE boss_id=$1 AND cycle=$2 AND character_id=$3',[state.boss_id,state.cycle,characterId]);
  const stats=state.spec.stats;
- const battle={mode:'boss',settings,worldBoss:{stats},
+ const battle={mode:'boss',shared:true,settings,worldBoss:{stats},
   // [40c] Efekty technik trwają przez rundy; poległy zaczyna od zera.
   hero:{...(mine?.down?null:mine?.effects?.hero),hp:0,ki:0,nextWaveAt:Number(mine?.next_wave_at??0),waveEnabled:settings.waveEnabled,techniqueId:settings.techniqueId??'fala_uderzeniowa'},
   enemies:[{id:'groupboss:'+state.boss_id,hp:boss.hp,max:state.max_hp,speed:stats.speed,intelligence:stats.intelligence,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null,fx:mine?.down?undefined:mine?.effects?.enemy}]};
@@ -102,12 +103,13 @@ async function fight(c,state,boss,characterId,revisionId,now,random){
  const beans=()=>autoBeans(hero,now,{...context.beans,green:false},consume,context.beanRules);
  beans();
  // storySoldier wyłącza ogłuszenie i krwawienie: nie miałyby kiedy działać między rundami.
- const attack=heroWorldAttack(context.combat,context.techniques,hero,[enemy],now,(e,wave)=>context.outgoing(e,wave),random,{boss:true,storySoldier:true,guardian:false,noControl:true});
+ const attack=heroWorldAttack(context.combat,context.techniques,hero,[enemy],now,(e,wave)=>context.outgoing(e,wave),random,{boss:true,storySoldier:true,guardian:false,noControl:true,sharedHp:true});
  let dealt=attack.results.reduce((n,h)=>n+h.actual,0)+(attack.counter?.damage??0);
  const turn=enemy.hp>0?enemyWorldTurn(enemy):null;
  dealt+=turn?.bleed??0;
  if(enemy.hp>0){
-  enemyWorldAttack(context.combat,hero,context.incoming(enemy),random,{boss:true,monsterReductionPct:context.monsterReductionPct,bossReductionPct:context.bossReductionPct,special:false});
+  const input=context.incoming(enemy);
+  enemyWorldAttack(context.combat,hero,{...input,attack:input.attack*(1-(turn?.weaken??0)/100)},random,{boss:true,monsterReductionPct:context.monsterReductionPct,bossReductionPct:context.bossReductionPct,special:false});
   beans();
  }
  const down=hero.hp<=0;
@@ -227,6 +229,7 @@ export async function claimGroupBossReward(pool,{characterId,accountId,bossId,cy
    taken.push(entry);
   }
   await addMedalProgress(c,characterId,'loot_items',taken.reduce((n,i)=>n+i.quantity,0));
+  await addRebirthCounter(c,characterId,'miniBalls',taken.filter(i=>i.definitionId==='miniaturowe-smocze-kule').reduce((n,i)=>n+i.quantity,0));
   await advanceLootQuests(c,characterId,taken.map(i=>i.definitionId));
  });
 }

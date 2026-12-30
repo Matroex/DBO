@@ -57,8 +57,10 @@ export async function reserveDungeonEntry(c,characterId,revisionId=null){
 }
 
 // Osłabienie przeciwników ze sprzętu dotyczy też tempa ich ataków, również w kolejnych falach dungeonu.
-export function weakenEnemies(enemies,equipment,boss,clockRules,at){
- const {speed,intelligence}=enemyStatFactors(equipment);
+// kiTree: węzeł 11 Szybkości spowalnia też tempo ataków przeciwników.
+export function weakenEnemies(enemies,equipment,boss,clockRules,at,kiTree){
+ const gear=enemyStatFactors(equipment),tempo=1-Math.min(100,kiTree?.spdTempo?.value??0)/100;
+ const speed=gear.speed*tempo,intelligence=gear.intelligence;
  if(speed<1||intelligence<1)for(const x of enemies){x.speed*=speed;x.intelligence*=intelligence;x.nextAttack=at+enemyInterval(x.speed,boss,clockRules);}
  return enemies;
 }

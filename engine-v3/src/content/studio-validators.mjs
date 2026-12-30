@@ -14,6 +14,7 @@ import {validateMarkRules} from './mark-rules.mjs';
 import {validateChestRules} from './chest-rules.mjs';
 import {validateZeniRules} from './zeni-pack-rules.mjs';
 import {validateCardRules} from './card-rules.mjs';
+import {validateRebirthRules} from './rebirth-rules.mjs';
 import {validateKnowledgeRules} from './knowledge-rules.mjs';
 import {validateAscensionRules} from './ascension-rules.mjs';
 import {validateTechniqueBookRules} from './technique-book-rules.mjs';
@@ -71,12 +72,13 @@ function quest(data){
  if(data.legacyPrerequisite!==undefined&&data.legacyPrerequisite!==null){const p=data.legacyPrerequisite;need(record(p)&&id(p.kind)&&p.kind!==data.id&&(p.stage===undefined||integer(p.stage,1,500)));}
  for(const s of data.steps){
   need(record(s)&&id(s.mapId)&&typeof s.dialog==='string'&&s.dialog.length<=20000&&label(s.button));
-  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot'].includes(s.requirement)&&integer(s.count,1));
+  need(['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot','catch-monkey','hit-grasshopper'].includes(s.requirement)&&integer(s.count,1));
   if(['item','boss','loot'].includes(s.requirement))need(id(s.target));
   if(s.requirement==='loot')need(s.drop!==undefined&&!s.additionalItems?.length&&!s.teleport);
   // Drop fabularny: zawsze jedna sztuka.
   if(s.drop!==undefined)need(['item','loot'].includes(s.requirement)&&s.count===1&&record(s.drop)&&id(s.drop.mapId)&&id(s.drop.enemyId)&&number(s.drop.chancePct,0,100));
   if(s.requirement==='climb')need(s.target==='high-tower'&&record(s.climb)&&label(s.climb.startButton)&&label(s.climb.goal)&&s.climb.rewardOnClear===true);
+  if(['catch-monkey','hit-grasshopper'].includes(s.requirement))need(s.count===1&&record(s.game)&&integer(s.game.seconds,10,600)&&integer(s.game.speed,50,150));
   if(s.requirement==='white-belt')need(s.target==='starter-white-belt'&&s.inventoryOnly===true&&s.count===1);
   if(s.requirement==='kill')need(label(s.target));
   if(s.requirement==='quest-victory')need(id(s.requiredQuestId)&&s.requiredQuestId!==data.id&&integer(s.requiredStepIndex,0,499));
@@ -170,6 +172,7 @@ export function validateStudioDefinition(kind,data,definitionId){
  else if(kind==='combat_rules'&&definitionId==='chest_rules'){validateChestRules(data);}
  else if(kind==='combat_rules'&&definitionId==='zeni_packs'){validateZeniRules(data);}
  else if(kind==='combat_rules'&&definitionId==='card_rules'){validateCardRules(data);}
+ else if(kind==='combat_rules'&&definitionId==='rebirth'){validateRebirthRules(data);}
  else if(kind==='combat_rules'&&definitionId==='knowledge'){validateKnowledgeRules(data);}
  else if(kind==='combat_rules'&&definitionId==='skills'){validateSkillRules(data);}
  else if(kind==='combat_rules'&&definitionId==='spirit'){validateSpiritRules(data);}

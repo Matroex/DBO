@@ -58,7 +58,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(typeof plan.xp!=='bigint'||plan.xp<0n||typeof plan.gold!=='bigint'||plan.gold<0n||!Array.isArray(plan.items))throw Error('Invalid world reward plan');
    // Nowy poziom zapisujemy od razu: statystyki i nagrody liczą się już z niego.
    if(plan.xp>0n&&hero.add(plan.xp)){leveled=true;await hero.save();batch.player=null;}
-   xp+=plan.xp;gold+=plan.gold;
+   xp+=plan.xp>0n?hero.last:0n;gold+=plan.gold;
    mergeWorldLoot(loot,plan.items);
   }
    if(state.mode==='boss'&&!state.worldBoss&&state.outcome==='win'){

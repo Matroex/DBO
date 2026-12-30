@@ -9,7 +9,7 @@ export interface EnemyCast {id:string;level:number;powerPct:number}
 export interface Enemy extends WorldAttackEnemy {id:string;speed:number;intervalMs?:number;nextAttack:number;rewarded:boolean;healAmount?:number;healEveryMs?:number;nextHealAt?:number;casts?:EnemyCast[];castIndex?:number;castEveryMs?:number;nextCastAt?:number}
 export interface Hero extends BeanState,Omit<WorldAttackHero,'hp'|'ki'|'maxHp'|'maxKi'> {speed:number;attackSpeedPct:number}
 export interface BossSpecial {healAmount:number;healIntervalMs:number;firstHalfHpAttackMultiplier:number}
-export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge'|'gather'|'charge';damage:number;critical?:boolean;enemy?:string}
+export interface WorldBattleEvent {at:number;side:'hero'|'enemy';kind:'attack'|'technique'|'bleed'|'dodge'|'gather'|'charge'|'intercept';damage:number;critical?:boolean;enemy?:string}
 export interface Battle extends WorldClock {splitBasic?:boolean;towerHits?:{hero:number;enemy:number};log?:WorldBattleEvent[];totalDamage?:number;damageTaken?:number;hero:Hero;enemies:Enemy[];mode:'mob'|'boss'|'dungeon'|'tower';guardian:boolean;worldBoss?:unknown;dungeonStage?:number;bossSpecial?:BossSpecial;generation:number;kills:number;outcome?:'win'|'loss'|'expired'|'stopped'}
 export interface BattleContext {
  combat:CombatRules;techniques:TechniqueRules;beans:BeanOptions;beanRules?:BeanRules;statusRules?:WorldStatusRules;regen:{hp:number;ki:number};monsterReductionPct:number;bossReductionPct:number;
@@ -99,6 +99,11 @@ export function advanceWorldBattle(s:Battle,now:number,c:BattleContext,maxEvents
    const cast=e.casts[(e.castIndex??0)%e.casts.length]!;
    e.castIndex=(e.castIndex??0)+1;
    const {input,shots}=c.enemyCast(e,cast);
+   // [T-014] Przechwycenie: technika bossa nie trafia i wraca w następnym ataku postaci.
+   const steal=s.hero.kiTree?.intSteal;
+   if(steal&&!s.hero.stolen&&c.random()*100<steal.value){
+    s.hero.stolen=input.attack*(1-weakenPct(e.fx)/100)*shots.reduce((a,b)=>a+b,0);record({at,side:'enemy',kind:'intercept',damage:0,enemy:keyOf(e)});continue;
+   }
    for(const factor of shots){
     const before=s.hero.hp;
     const hit=enemyWorldAttack(c.combat,s.hero,{...input,attack:input.attack*factor*(1-weakenPct(e.fx)/100)},c.random,{boss:true,monsterReductionPct:c.monsterReductionPct,bossReductionPct:c.bossReductionPct,special:false,technique:true,lost:e.fx?.absorbed});

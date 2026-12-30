@@ -37,7 +37,20 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
     start:boss=>call(at('world-battle/start'),{encounterId:'worldboss:'+boss}),
     command:(name,body)=>call(at('world-battle/'+name),body)};
   };
+  // [T-008] Włączone odrodzenia i postać ponad ścianą: Boska presja osłabia gracza, ale nie bossa.
+  const admin=await pool.connect();
+  try{
+   await admin.query('BEGIN');
+   const {rows:[{id:old}]}=await admin.query("SELECT id FROM content_revisions WHERE status='published'");
+   const {rows:[{id}]}=await admin.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[old]);
+   await admin.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $2,kind,definition_id,data FROM content_definitions WHERE revision_id=$1',[old,id]);
+   await admin.query("UPDATE content_definitions SET data=data||'{\"enabled\":true}'::jsonb WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='rebirth'",[id]);
+   await admin.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[old]);
+   await admin.query("UPDATE content_revisions SET status='published' WHERE id=$1",[id]);
+   await admin.query('COMMIT');
+  }finally{admin.release();}
   const first=await player(),second=await player();
+  await pool.query('UPDATE characters SET level=230 WHERE id=$1',[first.id]);
   const seen=await first.presence();
   assert.equal(seen.bosses.length,5);
   const boss=seen.bosses.find(b=>b.id==='buu');
@@ -48,6 +61,10 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
   const {rows:[rev]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
   const hero=await loadPlayerSnapshot(pool,first.id,rev.id);
   assert.equal(started.body.battle.enemies[0].maxHp,hero.maxHp*1.5);
+  const pressed=await loadPlayerSnapshot(pool,first.id,rev.id,{pve:true});
+  assert.equal(pressed.pressurePct,20);
+  const {rows:[fighting]}=await pool.query('SELECT state FROM active_world_battles WHERE id=$1',[started.body.battle.id]);
+  assert.equal(fighting.state.worldBoss.stats.strength,hero.attributes.strength*1.5);
   assert.deepEqual((await second.start('buu')).body,{error:'world_boss_busy'});
   assert.ok(!(await second.presence()).bosses.some(b=>b.id==='buu'),'boss in a fight is off the map');
   // Przerwanie walki liczy się jak przegrana.
