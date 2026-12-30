@@ -17,16 +17,16 @@ export function validateTrainingRules(r){
 export function trainingReward(attribute,hours,level,modifiers={},rules=legacyTrainingRules){
  rules=validateTrainingRules(rules);
  if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours)||!Number.isSafeInteger(level)||level<1)throw Error('invalid_training');
- const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0,kiTrainingPct=0,orbAttribute=null}=modifiers;
- if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase,kiTrainingPct].every(Number.isFinite))throw Error('invalid_training_modifiers');
+ const {skillBase=0,smithBase=0,spirit=0,gearBase=0,chipBase=0,guild=0,skillResult=0,smithResult=0,gearResult=0,bootResult=0,flatBase=0,kiTrainingPct=0,enduranceTrainingPct=0,orbAttribute=null}=modifiers;
+ if(![skillBase,smithBase,spirit,gearBase,chipBase,guild,skillResult,smithResult,gearResult,bootResult,flatBase,kiTrainingPct,enduranceTrainingPct].every(Number.isFinite))throw Error('invalid_training_modifiers');
  let value=level*rules.levelFactor+trainingKeyValue(level)+(trainingAttributes.indexOf(attribute)<3?rules.bodyBase:rules.soulBase)+flatBase;
  // Kula Energii KI: +20% do wartości bazowej treningu swojego atrybutu.
  value*=1+(skillBase+smithBase+(orbAttribute===attribute?20:0))/100;
  // 1e-9: błąd zmiennoprzecinkowy (4800.000000000001) nie może podbić zaokrąglenia w górę.
  if(hours>1)value=Math.ceil(value*(1+rules.hourMultiplier*(hours-1))-1e-9);
  const subtotal=Math.max(1,Math.floor(value*(1+.01*(spirit+gearBase+chipBase))*(1+(guild+skillResult+smithResult+gearResult)/100)));
- // [T-009] Węzeł „Głęboka Medytacja”: mocniejszy tylko trening KI.
- const reward=subtotal+Math.floor(subtotal*bootResult/100)+(attribute==='ki'?Math.floor(subtotal*kiTrainingPct/100):0);
+ // [T-009][T-011] Węzły „Głęboka Medytacja” i „Hartowanie Ciała”: mocniejszy tylko trening KI albo wytrzymałości.
+ const reward=subtotal+Math.floor(subtotal*bootResult/100)+Math.floor(subtotal*(attribute==='ki'?kiTrainingPct:attribute==='endurance'?enduranceTrainingPct:0)/100);
  if(!Number.isSafeInteger(reward))throw Error('training_reward_overflow');
  return reward;
 }

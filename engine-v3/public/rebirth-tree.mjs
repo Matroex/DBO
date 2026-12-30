@@ -12,6 +12,8 @@ const paths=[
 ];
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
 const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
+// Ścieżki z własnymi ikonami węzłów (pozostałe pokazują numer).
+const icons={ki:'ki',endurance:'end'};
 const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
 // [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
 const effects={
@@ -25,7 +27,19 @@ const effects={
  kiDisintegrate:(v,k,p)=>p+'% szansy co turę, po trafieniu przeciwnik traci '+v+'% maks. HP co turę do końca walki',
  kiAwaken:(v,k,p)=>v+'% szansy na KI większą o '+p+'% w walce',
  kiDominance:(v,k,p)=>'+'+v+' do bazowych obrażeń technik za każdy 1% przewagi KI (liczone do '+p+'%)',
- kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur'
+ kiOverload:(v,k,p,t)=>v+'% szansy na przeładowanie: techniki +'+p+'% do końca walki. Koszt '+k+'% aktualnego KI, odnowienie '+t+' tur',
+ // [T-011] Wytrzymałość.
+ endWave:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na falę: do końca walki co turę obrażenia równe '+p+'% Twojej wytrzymałości. Koszt '+k+' KI, odnowienie '+t+' tur',
+ endStrength:v=>'siła +'+v+'% Twojej wytrzymałości',endReflect:v=>'odbijasz '+v+'% otrzymanych obrażeń',
+ endStone:v=>v+'% siły, szybkości, inteligencji i KI przechodzi w wytrzymałość',endDrain:v=>'leczysz się o '+v+'% zadanych obrażeń',
+ endBastion:(v,k,p)=>'+'+v+'% obrony i życia za każdy 1% przewagi wytrzymałości (liczone do '+p+'%)',
+ endRegen:(v,k,p,t)=>'leczysz '+v+'% maks. HP. Koszt '+k+' KI, odnowienie '+t+' tur',
+ endMountain:v=>'gdy masz więcej wytrzymałości, '+v+'% różnicy dodaje się do wszystkich Twoich statystyk',
+ endWill:(v,k,p)=>v+'% szansy na wytrzymałość większą o '+p+'% w walce',
+ endSecond:(v,k,p)=>'raz na walkę, poniżej '+p+'% HP: leczysz '+v+'% maks. HP i tyle samo obrażeń dostaje przeciwnik',
+ endTraining:v=>'+'+v+'% wyniku treningu wytrzymałości',
+ endFury:(v,k,p)=>'za każde '+p+'% straconego HP ataki i techniki +'+v+'%',
+ endCharge:(v,k,p,t)=>'obrona spada do zera, a ataki i techniki zyskują '+v+'% jej wartości przez '+p+' tur. Koszt '+k+' KI, odnowienie '+t+' tur'
 };
 function effectText(node,level){
  // Węzeł 15: siła to 1. poziom, przyrost od 2.
@@ -65,7 +79,7 @@ export function initRebirthTree({root,api,characterId,changed}){
   const stage=h('div',{class:'dbi-tree-stage '+shown},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
    const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
    const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(levels[i]?'poziom '+levels[i]+', ':'')+(open(i)?'dostępny':levels[i]?'kupiony':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
-    shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},h('i',{},String(levels[i]))):'');
+    Object.hasOwn(icons,shown)?h('img',{src:art(icons[shown]+'-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},h('i',{},String(levels[i]))):'');
    button.style.left=x+'%';button.style.top=y*100/height+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
    return button;
   }));
@@ -87,8 +101,8 @@ export function initRebirthTree({root,api,characterId,changed}){
    }},level?'Ulepsz':'Odblokuj');
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
-  // Umiejętności (porażenie, wyssanie, przeładowanie) odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
-  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload'].includes(n.effect))){
+  // Umiejętności drzewka odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge'].includes(n.effect))){
    const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }
