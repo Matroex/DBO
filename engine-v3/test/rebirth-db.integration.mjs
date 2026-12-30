@@ -105,13 +105,21 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
   await assert.rejects(service.rebirth(player.id,hero.id,0),error,insert);
   await pool.query('DELETE FROM '+table+' WHERE character_id=$1',[hero.id]);
  };
- await blocked(/activity_busy/,"INSERT INTO training_queue(character_id,attribute,hours) VALUES($1,'strength',1)",[],'training_queue');
- await blocked(/activity_busy/,"INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','finished','{\"pendingLoot\":[{}]}')",[revision],'active_world_battles');
+ const battle="INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,$3,$4,$5)",loot='{"pendingLoot":[{}]}';
+ await blocked(/rebirth_loot/,battle,[revision,'x','finished',loot],'active_world_battles');
+ await blocked(/rebirth_tower_loot/,battle,[revision,'power-tower:climb','finished',loot],'active_world_battles');
+ await blocked(/rebirth_battle/,battle,[revision,'x','running','{}'],'active_world_battles');
+ await blocked(/rebirth_tower_battle/,battle,[revision,'power-tower:climb','running','{}'],'active_world_battles');
+ const job="INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status) VALUES($1,$2,now(),now()+interval '1 hour','active')";
+ await blocked(/rebirth_training/,job,['attribute'],'training_jobs');
+ await blocked(/rebirth_spirit/,job,['spirit'],'training_jobs');
+ await blocked(/rebirth_travel/,"INSERT INTO character_travel(character_id,map_id,x,y,arrives_at) VALUES($1,'x',0,0,now()+interval '1 hour')",[],'character_travel');
+ // [T-019] Wiersze, których nic nie kasuje, nie blokują: porzucona i ukończona wspinaczka z questa,
+ // zaplanowany trening bez trwającego (nie ma czego kończyć). Zostają do udanego odrodzenia niżej.
  await pool.query("INSERT INTO character_quest_progress(character_id,quest_id,revision_id) VALUES($1,'x',$2)",[hero.id,revision]);
- await blocked(/activity_busy/,"INSERT INTO character_tower_sessions(character_id,quest_id,step_index,session_id,state) VALUES($1,'x',0,$2,'{}')",[randomUUID()],'character_tower_sessions');
- await pool.query('DELETE FROM character_quest_progress WHERE character_id=$1',[hero.id]);
- await blocked(/activity_busy/,"INSERT INTO training_jobs(character_id,kind,starts_at,ends_at,status) VALUES($1,'x',now(),now()+interval '1 hour','active')",[],'training_jobs');
- await blocked(/world_battle_busy/,"INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state) VALUES($1,$2,'x','running','{}')",[revision],'active_world_battles');
+ for(const [index,state] of [[0,{tick:7}],[1,{tick:90,cleared:true}]])
+  await pool.query("INSERT INTO character_tower_sessions(character_id,quest_id,step_index,session_id,state) VALUES($1,'x',$2,$3,$4)",[hero.id,index,randomUUID(),JSON.stringify(state)]);
+ await pool.query("INSERT INTO training_queue(character_id,attribute,hours) VALUES($1,'strength',1)",[hero.id]);
 
  // „Chwała” liczy się od zera: startowe 500 i spadek poniżej nie dają postępu.
  const fame=async value=>{

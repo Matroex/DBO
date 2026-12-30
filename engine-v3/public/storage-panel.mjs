@@ -1,5 +1,6 @@
 // Bulma: rozmowa w panelu po prawej, okna magazynu i ekwipunku obok siebie oraz okno kapsuły w ekwipunku.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
+import {setItemDragImage} from '/drag-image.mjs';
 import {npcBox,npcGoal,npcRewards} from '/hunter-panel.mjs';
 import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
@@ -28,7 +29,7 @@ function storeGrid({cell,rows,page,capacity,from,transfer,locked=[]}){
    node.ondragstart=e=>{
     const r=node.getBoundingClientRect();
     storeDrag={from,row,node,offset:{x:e.clientX-r.left,y:e.clientY-r.top}};
-    e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);
+    e.dataTransfer.setData(storeType,JSON.stringify({from,id:row.id}));e.dataTransfer.effectAllowed='move';setDragging(true);setItemDragImage(e,node);
    };
    node.ondragend=()=>{storeDrag=null;clearTimeout(tabTimer);clearPreview();setDragging(false);};
    node.ondblclick=e=>{e.preventDefault();transfer(row);};
@@ -123,13 +124,13 @@ export function initStoragePanel({api,characterId,cell,bag,side,frame,icon,onCha
   try{
    state.data=await api.storageAction(state.character,state.npc.keeperId,action,input);
    after?.(state);
-   if(open===state)onChange();
+   if(open===state)onChange?.(action,input);
   }catch(e){
    state.message=explain(e);
-   try{state.data=await api.storage(state.character,state.npc.keeperId);onChange();}catch{}
+   try{state.data=await api.storage(state.character,state.npc.keeperId);onChange?.();}catch{}
   }finally{state.pending=false;if(open===state)render();}
  }
- function openWarehouse(state){state.screen='window';state.message='';if(open===state){render();onChange();}}
+ function openWarehouse(state){state.screen='window';state.message='';if(open===state)render();}
  const move=(from,to,itemId,target)=>{
   if(from===to&&target!==null&&open?.data&&!open.pending)moveNow(open.data.warehouse.items,itemId,target);
   return act('move',{from,to,itemId,cell:target});
