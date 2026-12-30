@@ -14,6 +14,7 @@ import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
 import {isolatedPage} from './browser-page.mjs';
 import {checkRebirthTree} from './rebirth-tree-browser.mjs';
+import {checkKaioRetry,checkRequirementSwitch} from './kaio-browser.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
  let element=await locator.elementHandle();
@@ -295,6 +296,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('heading',{name:'Smocze Kule',exact:true}).waitFor();
   assert.match(await page.locator('.dbi-dash-figure').evaluate(el=>getComputedStyle(el).borderImageSource),/planner-frame-clean/);
   await checkRebirthTree(page);
+  await checkKaioRetry(page);
   const worldButton=page.getByRole('button',{name:'Świat',exact:true});
   await worldButton.click();
   await page.locator('#worldOverview').waitFor({state:'visible'});
@@ -643,6 +645,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#newMap').fill('laguna');
   await page.locator('#createQuest').click();
   await page.locator('#status').getByText('Dodano misję do szkicu.',{exact:true}).waitFor();
+  await checkRequirementSwitch(page);
   await page.locator('#dialog').fill('Witaj w Lagunie.');
   await page.locator('#saveAll').click();
   await page.locator('#status').getByText(/Zapisano wszystko: misja/).waitFor();

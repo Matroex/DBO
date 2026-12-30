@@ -5,8 +5,8 @@ import {advanceKaio,kaioDelta,KAIO_RADIUS as R,KAIO_AROUND,KAIO_SWING_TICKS,KAIO
 const SIZE=360,MID=180,TICK_MS=1000/KAIO_TICKS_PER_SECOND,TAU=Math.PI*2;
 const map={w:1,arrowup:1,' ':1,a:2,arrowleft:2,d:4,arrowright:4,j:8};
 const kinds={
- 'catch-monkey':{title:'Złap małpę',help:'A / ← i D / → – bieg dookoła planety, W / ↑ / spacja – skok',prey:'monkey',won:'Małpa złapana!'},
- 'hit-grasshopper':{title:'Uderz pasikonika',help:'A / ← i D / → – bieg, W / ↑ / spacja – skok, J – młotek',prey:'grasshopper',won:'Pasikonik trafiony!'}
+ 'catch-monkey':{title:'Złap małpę',help:'Biegaj dookoła planety i skacz: przyciski pod planszą albo klawisze A / D (← →) i W / spacja.',prey:'monkey',won:'Małpa złapana!'},
+ 'hit-grasshopper':{title:'Uderz pasikonika',help:'Biegaj, skacz i bij młotkiem: przyciski pod planszą albo klawisze A / D (← →), W / spacja i J.',prey:'grasshopper',won:'Pasikonik trafiony!'}
 };
 // Dopóki pliku nie ma, rysujemy zaślepkę.
 const art=path=>{const image=new Image();image.src='/engine-art/ui/kaio/'+path;return image;};
@@ -131,7 +131,8 @@ export async function openKaioDialog(api,{kind,race='goku',drawHero,onClear,onCl
   previous=predicted=null;acc=0;clear();
   try{await session.start();}catch(e){fail(e);}
  }
- retry.onclick=()=>{if(!session.busy)void start();};
+ // start() chowa ten przycisk, a z nim fokus: bez oddania go w oknie klawisze nie docierają.
+ retry.onclick=()=>{if(session.busy)return;void start();$('[data-key]').focus();};
  dialog.showModal();
  await start();
  if(!closed){timer=setInterval(()=>{void send();},1000);frame=requestAnimationFrame(animate);}

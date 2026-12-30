@@ -342,7 +342,7 @@ el('steps').onchange=()=>{if(rawDirty&&!confirmClick('Odrzucić niezastosowany J
 for(const [id,key] of Object.entries({name:'name',mapId:'mapId',dialog:'dialog',button:'button',stepMap:'mapId',requirement:'requirement',target:'target',count:'count'}))el(id).oninput=()=>{
  if(!editable()||!working)return;
  if(rawDirty){status('Najpierw zastosuj lub odrzuć JSON etapu.');return;}
- const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;if(id==='requirement'&&!['item','loot'].includes(target.requirement))delete target.drop;changed();if(['requirement','stepMap'].includes(id)){targetOptions(working.steps[index]);renderSpecial();}
+ const target=['name','mapId'].includes(id)?working:working.steps[index];target[key]=id==='count'?Number(el(id).value):el(id).value;if(id==='requirement'){if(!['item','loot'].includes(target.requirement))delete target.drop;if(target.requirement!=='climb')delete target.climb;if(!['catch-monkey','hit-grasshopper'].includes(target.requirement))delete target.game;}changed();if(['requirement','stepMap'].includes(id)){targetOptions(working.steps[index]);renderSpecial();}
 };
 el('raw').oninput=()=>{el('auditPanel').hidden=true;rawDirty=true;controls();};
 el('applyRaw').onclick=()=>{try{const s=JSON.parse(el('raw').value);if(!s||typeof s!=='object'||Array.isArray(s))throw Error('Nieprawidłowy etap');working.steps[index]=s;dirty=true;render();}catch(e){status(e.message);}};
