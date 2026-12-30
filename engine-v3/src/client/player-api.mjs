@@ -1,3 +1,4 @@
+import {unpackKiStore} from './inventory-view.mjs';
 // Server-authoritative player transport. Never stores passwords or progression; only the session token, so F5 keeps the player logged in.
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
@@ -16,7 +17,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
    if(authenticated&&response.status===401){token=null;save();}
    throw Object.assign(Error(data.error??'request_failed'),{status:response.status,retryAfterSeconds:data.retryAfterSeconds});
   }
-  return data;
+  return data.kiStore?unpackKiStore(data):data;
  }
  const character=(id,suffix='')=>{if(typeof id!=='string'||!uuid.test(id))throw Error('invalid_character');return '/characters/'+id+suffix;};
  const post=(path,body)=>request(path,{method:'POST',body});
