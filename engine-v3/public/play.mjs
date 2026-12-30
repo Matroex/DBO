@@ -42,7 +42,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh,bagReloader} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms,createRaceSprites,createGmSprites,devilFormId} from '/world-forms.mjs';
@@ -3727,15 +3727,10 @@ function questTargetName(target){
  const item=(view?.inventory?.items??[]).find(i=>i.definition_id===target);if(item?.definition?.name)return item.definition.name;
  return target;
 }
-// Przeniesienie rzeczy między magazynem a plecakiem zmienia tylko plecak, więc pobieramy sam ekwipunek.
-let inventoryRefresh=0;
-async function refreshInventoryAfterStorage(){
- const character=id();if(!character||!api.authenticated())return;
- const request=++inventoryRefresh,version=viewVersion;
- const inventory=await api.inventory(character);
- if(request!==inventoryRefresh||version!==viewVersion||id()!==character||!view)return;
- ++viewVersion;view={...view,inventory};render();
-}
+const refreshInventoryAfterStorage=bagReloader({api,
+ current:()=>({character:id(),version:viewVersion,view:api.authenticated()?view:null,world}),
+ apply:(inventory,catalog)=>{++viewVersion;view={...view,inventory};upgradeSelection=null;if(catalog)world={...world,catalog};render();}
+});
 async function refresh(){upgradeSelection=null;ascensionPicker.reset();if(!id()){view=world=null;return;}const character=id(),version=++viewVersion;const [next,nextWorld]=await api.load(character);if(id()!==character||version!==viewVersion)return;view=next;world=nextWorld;mapStale=false;lastActivityRefresh=Date.now();lastBattleDetails=lastBattleInventory=performance.now();battleOrbStale=false;travelPanel.ensure();void refreshQuickSlots();void refreshParticles();lastBattleAttempt=performance.now();openingBattlePollAt=Number.isFinite(world.battle?.openingAttackInMs)?lastBattleAttempt+world.battle.openingAttackInMs:null;battlePollPaused=false;tabStorage?.setItem(characterKey,character);}
 let characterSlots=null;
 function updateSlotPurchase(){

@@ -65,3 +65,18 @@ export function storageRefresh(action,input){
  if(action==='move'&&input)return input.from==='warehouse'&&input.to==='warehouse'?'none':'inventory';
  return 'full';
 }
+
+// Przeniesienie rzeczy między magazynem a plecakiem zmienia tylko plecak, więc pobieramy ekwipunek
+// i katalog misji (serwer liczy z plecaka postęp i możliwość oddania).
+// current() oddaje {character,version,view,world}; wynik spóźniony wobec nowszego stanu przepada.
+export function bagReloader({api,current,apply}){
+ let latest=0;
+ return async function(){
+  const before=current();if(!before.character||!before.view)return;
+  const request=++latest;
+  const [inventory,quests]=await Promise.all([api.inventory(before.character),before.world?.available?api.questCatalog(before.character):null]);
+  const now=current();
+  if(request!==latest||now.version!==before.version||now.character!==before.character||!now.view)return;
+  apply(inventory,quests?quests.catalog??[]:null);
+ };
+}
