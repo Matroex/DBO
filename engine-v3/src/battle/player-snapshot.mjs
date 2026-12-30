@@ -30,8 +30,7 @@ export async function loadResolvedEquipment(c,characterId,revisionId,scaling,sig
 }
 // Cały stan postaci jednym zapytaniem. Niczego nie pamiętamy między rozliczeniami; treść gry bierze content-cache.
 // at: chwila, dla której liczy się przemiana (start treningu z kolejki); null = teraz.
-async function readCharacterState(c,characterId,at=null){
- const {rows:[state]}=await c.query(`SELECT c.id,c.level,c.race_id,
+const characterStateSql=`SELECT c.id,c.level,c.race_id,
  (SELECT json_object_agg(stat_id,value) FROM character_stats WHERE character_id=c.id) AS stats,
  (SELECT json_object_agg(bonus_id,value) FROM character_quest_bonuses WHERE character_id=c.id) AS quest_bonuses,
  (SELECT json_build_object('zenkai_strength',zenkai_strength,'zenkai_speed',zenkai_speed,'zenkai_endurance',zenkai_endurance,'zenkai_intelligence',zenkai_intelligence,'zenkai_ki',zenkai_ki) FROM character_power_tower WHERE character_id=c.id) AS zenkai,
@@ -45,11 +44,18 @@ async function readCharacterState(c,characterId,at=null){
  (SELECT json_build_object('days',days,'shields',shields,'missed',(now() AT TIME ZONE 'Europe/Warsaw')::date-checked_day-1) FROM character_streaks WHERE character_id=c.id) AS streak,
  (SELECT json_build_object('technique_id',s.technique_id,'active_until',s.active_until,'level',t.level,'race_id',c.race_id,'bonuses',(SELECT json_object_agg(b.bonus_id,b.level) FROM character_form_bonuses b WHERE b.character_id=c.id AND b.technique_id=s.technique_id)) FROM character_transformation_state s JOIN character_techniques t ON t.character_id=s.character_id AND t.technique_id=s.technique_id WHERE s.character_id=c.id AND s.active_until>COALESCE($2::timestamptz,now()) AND ($2::timestamptz IS NULL OR s.activated_at<=$2::timestamptz)) AS transformation,
  (SELECT json_agg(json_build_object('technique_id',t.technique_id,'level',t.level,'from_book',t.from_book,'ascension',a.kind) ORDER BY t.technique_id) FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id WHERE t.character_id=c.id) AS techniques
- FROM characters c WHERE c.id=$1`,[characterId,at]);
+ FROM characters c WHERE `;
+async function readCharacterState(c,characterId,at=null){
+ const {rows:[state]}=await c.query(characterStateSql+'c.id=$1',[characterId,at]);
  return state;
 }
+// Stan wielu postaci jednym zapytaniem (skład gildii): Map id → ten sam wiersz, co przy odczycie jednej.
+export async function readCharacterStates(c,characterIds){
+ const {rows}=await c.query(characterStateSql+'c.id=ANY($1::uuid[])',[characterIds,null]);
+ return new Map(rows.map(state=>[state.id,state]));
+}
 // Przedmioty, tytuł, medale, seria i sety z już odczytanego stanu postaci.
-async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
+export async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
  const equipped=state?.worn??[];
  const worn=equipped.filter(i=>i.equipment_slot.startsWith(loadout+':')||i.equipment_slot===orbSlotKey);
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
@@ -108,14 +114,22 @@ const playerRules=(c,revisionId)=>revisionContent(c,revisionId,'player-rules',as
  const rules=Object.fromEntries(await revisionDefinitions(c,revisionId,'combat_rules',['attributes','vitals','item_scaling','sign_bonuses','passive_skills','rebirth']));
  return {a:validateAttributeRules(rules.attributes),v:validateVitalRules(rules.vitals),scaling:validateItemScalingRules(rules.item_scaling),signs:rules.sign_bonuses,passive:rules.passive_skills,rebirth:activeRebirthRules(rules.rebirth)};
 });
-const guildRules=(c,revisionId)=>revisionContent(c,revisionId,'guild-rules',async()=>validateGuildRules((await revisionDefinitions(c,revisionId,'combat_rules',['guild_rules'])).get('guild_rules')??legacyGuildRules()));
+export const guildRules=(c,revisionId)=>revisionContent(c,revisionId,'guild-rules',async()=>validateGuildRules((await revisionDefinitions(c,revisionId,'combat_rules',['guild_rules'])).get('guild_rules')??legacyGuildRules()));
 export async function loadPlayerSnapshot(c,characterId,revisionId,options){
  return (await loadPlayerState(c,characterId,revisionId,options)).snapshot;
 }
 // Snapshot i wiersze posiadanych technik z tego samego odczytu.
-export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad=false,at=null,pve=false}={}){
+export async function loadPlayerState(c,characterId,revisionId,options={}){
+ return playerState(c,await readCharacterState(c,characterId,options.at),revisionId,options);
+}
+// Snapshoty w kolejności characterIds; stany czytane razem, reguły z pamięci treści.
+export async function loadPlayerSnapshots(c,characterIds,revisionId,options){
+ const states=await readCharacterStates(c,characterIds),snapshots=[];
+ for(const id of characterIds)snapshots.push((await playerState(c,states.get(id),revisionId,options)).snapshot);
+ return snapshots;
+}
+async function playerState(c,state,revisionId,{mode='pvm',squad=false,pve=false}={}){
  if(!['pvm','pvp'].includes(mode))throw Error('Invalid snapshot mode');
- const state=await readCharacterState(c,characterId,at);
  if(!state)throw Error('Character missing');
  const character={id:state.id,level:state.level,race_id:state.race_id};
  const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
