@@ -44,6 +44,7 @@ import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteractio
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
+import {setItemDragImage} from '/drag-image.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms,createRaceSprites,createGmSprites,devilFormId} from '/world-forms.mjs';
 let inventoryPage=1;
@@ -134,11 +135,11 @@ async function refreshQuickSlots(force=false){
  if(!force&&quickState.character===character&&Date.now()-quickState.at<15000)return;
  quickState={...quickState,character,at:Date.now()};
  try{
-  const [travel,known]=await Promise.all([api.travel(character),api.techniques(character)]);
+  const known=await api.quickSlots(character);
   if(character!==id())return;
-  const tfs=known.transformations??[];
+  const tfs=known.transformations;
   const running=tfs.find(t=>t.active)?.formId??'';
-  quickState={character,at:Date.now(),travel:!!travel.unlocked,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
+  quickState={character,at:Date.now(),travel:known.travel,forms:tfs.map(t=>t.formId),running,techByForm:Object.fromEntries(tfs.map(t=>[t.formId,t.id]))};
   worldForms.setUnlocked(character,quickState.forms,Object.fromEntries(tfs.map(t=>[t.formId,t])));
   worldForms.set(running);
   worldForms.setDevil(character,known.devilForm??null);
@@ -2202,7 +2203,7 @@ function renderInventory(){
      if(busy){e.preventDefault();return;}
      const r=cell.getBoundingClientRect();
      bagDrag={item,cell,offset:{x:e.clientX-r.left,y:e.clientY-r.top},completed:false};draggedBagItem=item.id;setDragging(true);markEquipTargets(item);
-     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);
+     e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-dbo-item',item.id);setItemDragImage(e,cell);
      const wishDrag=item.definition_id===WISH_ID&&currentPage==='inventory'&&!bagGuest;
      if(planSources.has(item.definition_id)||wishDrag||isMarkTool(item.definition_id)&&!bagGuest){
       if(bagCategory.value){

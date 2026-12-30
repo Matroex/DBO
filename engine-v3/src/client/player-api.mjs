@@ -192,6 +192,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   cancelSpirit:id=>post(character(id,'/spirit/cancel'),{}),
   techniques:id=>request(character(id,'/techniques')),
   particles:id=>request(character(id,'/particles')),
+  quickSlots:id=>request(character(id,'/quick-slots')),
   setTransformation:(id,techniqueId,action)=>post(character(id,'/transformations'),{techniqueId,action}),
   upgradeTechnique:(id,techniqueId,expectedRank,expectedRevisionId)=>post(character(id,'/techniques'),{techniqueId,expectedRank,expectedRevisionId}),
   buyFormBonus:(id,techniqueId,bonusId,expectedRank,expectedRevisionId)=>post(character(id,'/techniques'),{techniqueId,bonusId,expectedRank,expectedRevisionId}),
