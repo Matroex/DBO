@@ -10,6 +10,8 @@ export async function travelling(c,characterId){
  const result=await c.query('SELECT settle_travel($1) AS travelling',[characterId]);
  return result?.rows?.[0]?.travelling===true;
 }
+// Czas do przylotu według zegara bazy.
+const remainingMs='GREATEST(0,CEIL(EXTRACT(EPOCH FROM arrives_at-clock_timestamp())*1000))::float8 AS ms';
 async function loadRules(c){
  const {rows:[row]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='combat_rules' AND d.definition_id='travel'");
  return validateTravelRules(row?.data??legacyTravelRules());
@@ -32,7 +34,7 @@ export class TravelService{
   const rules=await loadRules(c),maps=await this.loadMaps(c),names=new Map(maps.map(m=>[m.id,m.name??m.id]));
   const order=travelOrder(rules,maps.map(m=>m.id));
   const {rows:[here]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
-  const {rows:[flight]}=await c.query('SELECT map_id,GREATEST(0,CEIL(EXTRACT(EPOCH FROM arrives_at-clock_timestamp())*1000))::float8 AS ms FROM character_travel WHERE character_id=$1',[characterId]);
+  const {rows:[flight]}=await c.query('SELECT map_id,'+remainingMs+' FROM character_travel WHERE character_id=$1',[characterId]);
   const visited=new Set((await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1',[characterId])).rows.map(r=>r.map_id));
   const quests=new Set((await c.query("SELECT COALESCE(d.data->'steps'->p.step_index->>'mapId',d.data->>'mapId') AS map_id FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId])).rows.map(r=>r.map_id));
   const unlocked=(await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=ANY($2::text[]) LIMIT 1',[characterId,travelItemIds])).rowCount>0;
@@ -61,8 +63,9 @@ export class TravelService{
    const map=await this.loadMap(c,mapId),spawn=map?.spawn;
    if(!map||map.geometry?.complete!==true||!Number.isFinite(spawn?.x)||!Number.isFinite(spawn?.y))throw Error('travel_destination_unavailable');
    let point;try{point=validateWorldStep(map.geometry,spawn,spawn,1);}catch{throw Error('travel_destination_unavailable');}
-   await c.query("INSERT INTO character_travel(character_id,map_id,x,y,arrives_at) VALUES($1,$2,$3,$4,clock_timestamp()+($5::integer*interval '1 second'))",[characterId,mapId,point.x,point.y,target.seconds]);
-   return this.view(c,characterId);
+   const {rows:[flight]}=await c.query("INSERT INTO character_travel(character_id,map_id,x,y,arrives_at) VALUES($1,$2,$3,$4,clock_timestamp()+($5::integer*interval '1 second')) RETURNING "+remainingMs,[characterId,mapId,point.x,point.y,target.seconds]);
+   // [M35] Start zmienia w widoku tylko lot, więc nie liczymy go drugi raz pod blokadą postaci.
+   return {...state,travel:{mapId,name:target.name,remainingMs:flight.ms}};
   });
  }
  // Anulowanie zostawia postać w miejscu startu; lot, który już dotarł, jest rozliczony wyżej.
