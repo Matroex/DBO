@@ -243,6 +243,13 @@ const eco={planet:null,capsule:[]};
 const clockFormat=new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const clockNow=()=>clockFormat.format(new Date());
 setInterval(()=>{for(const el of document.querySelectorAll('.dbi-clock'))el.textContent=clockNow();},1000);
+// Odpytywanie w tle: nic w ukrytej karcie i nic, póki trwa poprzednie żądanie; po powrocie do karty od razu.
+export function pollWhileVisible(poll,ms){
+ let pending=false;
+ const tick=async()=>{if(document.hidden||pending)return;pending=true;try{await poll();}finally{pending=false;}};
+ setInterval(()=>void tick(),ms);
+ document.addEventListener('visibilitychange',()=>void tick());
+}
 function ecoView(data,self,act){
  const t=data.teleport;
  if(!t?.guild)return text('Ekonomia','Ładowanie danych ekonomii…');
@@ -362,6 +369,19 @@ export async function loadGuildData(api,character,tab){
 export const mergeGuildData=(previous,fresh)=>fresh.guild&&previous?.guild?.id===fresh.guild.id?{...previous,...fresh}:fresh;
 // Skład i uprawnienia: ich zmiana dotyczy też nagłówka i przycisków, nie samej listy.
 export const guildRoster=members=>members.map(m=>m.id+':'+[...m.permissions??[]].sort()).sort().join();
+// Licznik stoi na 00:00, dopóki serwer nie zamknie wojny (wolna odpowiedź, zegar klienta przed serwerem). Na każde minione
+// endsAt odświeżamy raz, ponawiamy po odstępie i nigdy w trakcie poprzedniego, bo nowe pobranie unieważniłoby tamto.
+export function warEndRefresh(refresh,retryMs=10000,now=Date.now){
+ const asked=new Map();let running=false;
+ return async ends=>{
+  // Dopiero po czasie końca: licznik pokazuje 00:00 już sekundę wcześniej, a wtedy wojna jeszcze trwa.
+  const time=now(),ended=ends.filter(endsAt=>Date.parse(endsAt)<=time);
+  if(running||!ended.some(endsAt=>!(time-asked.get(endsAt)<retryMs)))return;
+  for(const endsAt of ended)asked.set(endsAt,time);
+  running=true;
+  try{await refresh();}finally{running=false;}
+ };
+}
 export function guildTabView(tab,data,self,act){
  if(!tabParts[tab].every(part=>part in data))return [h('p',{role:'status'},'Pobieranie danych gildii…')];
  return [views[tab](data,self,act)].flat(2);
