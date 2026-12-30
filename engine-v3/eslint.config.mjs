@@ -5,6 +5,17 @@ import {queryHandled} from './tools/query-rule.mjs';
 
 // Only rules that catch bugs, no style rules. Old violations are frozen in
 // eslint-suppressions.json; new ones fail. Fix some, then: npm run lint -- --prune-suppressions
+// A player's INSERT takes FOR KEY SHARE on the revision it references while already holding its table. FOR UPDATE on
+// the revision makes it wait there, and a publication's LOCK TABLE ... NOWAIT then fails (M44).
+const revisionLock = {
+  message: 'Lock content_revisions rows with FOR NO KEY UPDATE: FOR UPDATE stalls player inserts that reference the revision.',
+  // Without OF every joined row is locked; with OF only the named ones, so look for the revision or its alias there.
+  selector: `:matches(${[
+    'content_revisions[^;]*FOR\\s+UPDATE(?!\\s+OF)',
+    'FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*content_revisions\\b',
+    'content_revisions(?:\\s+AS)?\\s+(\\w+)\\b[^;]*FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*\\1\\b',
+  ].flatMap(sql => [`Literal[value=/${sql}/i]`, `TemplateElement[value.raw=/${sql}/i]`]).join(', ')})`,
+};
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},
   js.configs.recommended,
@@ -49,10 +60,11 @@ export default [
   },
   // loadMap asks the database about the publication and copies the map with its geometry on every call,
   // so one call per row is an N+1 (M22, M24). For names or existence use loadMapNames, which is exempt.
+  {files: ['src/battle/world-map-names.mjs', 'src/**/*.ts'], rules: {'no-restricted-syntax': ['error', revisionLock]}},
   {
     files: ['src/**/*.mjs'],
     ignores: ['src/battle/world-map-names.mjs'],
-    rules: {'no-restricted-syntax': ['error', ...[
+    rules: {'no-restricted-syntax': ['error', revisionLock, ...[
       ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement) > .body',
       'CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|find|some|every|reduce)$/] > :function',
     ].map(repeated => ({

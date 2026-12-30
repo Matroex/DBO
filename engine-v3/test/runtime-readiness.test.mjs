@@ -11,7 +11,8 @@ const unknownVersion='999_future_readiness_test';
 assert.ok(!installedVersions.includes(unknownVersion));
 function migrationPool(versions){
  return {query:async(sql,...args)=>{
-  assert.equal(sql,'SELECT version FROM schema_migrations');
+  assert.equal(sql.text,'SELECT version FROM schema_migrations');
+  assert.ok(sql.query_timeout>0,'readiness query needs a client-side time limit');
   assert.equal(args.length,0);
   return {rows:versions.map(version=>({version}))};
  }};
