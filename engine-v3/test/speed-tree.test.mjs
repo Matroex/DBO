@@ -38,7 +38,7 @@ test('[T-013] ścieżka Szybkości: maksima z opisu właściciela i komplet kupo
  const combat=kiTreeOf(tree,'speed',16,[]);
  assert.equal(combat.spdTraining,undefined);
  assert.deepEqual([combat.spdStrike.cost,combat.spdConfuse.cost,combat.spdPerfect.cost,combat.spdPerfect.extra],[10000,6000,15000,4]);
- assert.deepEqual(combat.skillOrder.slice(9),['perfect','confuse','strike']);
+ assert.deepEqual(combat.skillOrder.slice(9,12),['perfect','confuse','strike']);
  assert.throws(()=>validateRebirthRules({...defaultRebirthRules,tree:{...tree,kiRules:{...tree.kiRules,spdSkill1:'strike'}}}),'kolejność umiejętności to permutacja');
 });
 

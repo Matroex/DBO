@@ -3,7 +3,7 @@ import {ownedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerState} from './player-snapshot.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
 import {sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
-import {kiSelf,kiWakes} from '../../dist/domain/ki-tree.js';
+import {kiSelf,kiWakes,kiBonus} from '../../dist/domain/ki-tree.js';
 import {startEffects} from '../../dist/domain/turn.js';
 import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
 // [40c] Efekty włączonej przemiany w PvM działają przez całą walkę. Tarcza dostaje pulę tylko raz na walkę.
@@ -53,12 +53,15 @@ export async function refreshWorldPlayer(c,state,row,{pve=true,random=Math.rando
  const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
  const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})),{raceId:p.character.race_id});
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
+ // [T-014] „Sam na sam”: w walce ze wspólnym przeciwnikiem (boss grupowy) Pojedynek Umysłów nie działa.
+ if(state.shared&&p.kiTree)p.kiTree={...p.kiTree,intDuel:undefined};
  applyKiTree(h,p,random);
+ const buffed=n=>kiBonus(n,p.kiTree?.intBonus?.value);
  h.waveDefinition=wave?waveDefinitionFor(wave,p):null;
  Object.assign(h,{maxHp:p.maxHp,maxKi:p.maxKi,speed:p.attributes.speed,strength:p.attributes.strength,attack:p.attack.min,attackMax:p.attack.max,
   attackSpeedPct:characterBonus([p.stats],p.equipment,['attackSpeedPct','attackSpeed'])+p.questBonuses.attackSpeedPct,techniqueKi:p.attributes.ki,techniqueIntelligence:p.attributes.intelligence,
   ...resolveTechniqueBonuses(p),
-  stunPct:p.bonuses.stunChance,bleedPct:p.bonuses.bleedChance,bossDamagePct:gear('bossDamageBonusPct','bossDamagePct')+Number(p.rebirth?.worldBosses??0)});
+  stunPct:buffed(p.bonuses.stunChance),bleedPct:buffed(p.bonuses.bleedChance),bossDamagePct:buffed(gear('bossDamageBonusPct','bossDamagePct')+Number(p.rebirth?.worldBosses??0))});
  applyPassive(h,p.transformation);
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  const regenRules=await revisionContent(c,row.revision_id,'regen-rules',async()=>validateRegenRules((await revisionDefinitions(c,row.revision_id,'combat_rules',['world_regeneration'])).get('world_regeneration')??legacyRegenRules));

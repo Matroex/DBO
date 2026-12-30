@@ -2362,7 +2362,7 @@ function renderActivityClock(){
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
 // [T-009][T-011] Umiejętności drzewka: nazwa i ikona węzła.
-const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end'],crush:['Miażdżący Cios','04','str'],daze:['Przytłoczenie','10','str'],rage:['Szał','16','str'],strike:['Błyskawiczny Cios','04','spd'],confuse:['Dezorientacja','10','spd'],perfect:['Nienaganny Unik','16','spd']};
+const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end'],crush:['Miażdżący Cios','04','str'],daze:['Przytłoczenie','10','str'],rage:['Szał','16','str'],strike:['Błyskawiczny Cios','04','spd'],confuse:['Dezorientacja','10','spd'],perfect:['Nienaganny Unik','16','spd'],mirror:['Obrócona Siła','04','int'],stance:['Dumna Postawa','10','int'],paralyze:['Paraliż','16','int']};
 function combatArt(action){
  if(action.startsWith('tree:')){
   const img=document.createElement('img');img.alt='';img.draggable=false;const [,node,path='ki']=treeSkillArt[action.slice(5)];img.src='/engine-art/ui/rebirth/'+path+'-'+node+'.webp';
@@ -3273,10 +3273,10 @@ function renderBattlePanel(w){
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
  if(changed||!previous){
-  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie'};
+  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie',intercept:'Przechwycenie techniki'};
   log.replaceChildren(...(b.log??[]).map(event=>{
    const line=document.createElement('div');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
-   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
+   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge','intercept'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
    return line;
   }));
  }
