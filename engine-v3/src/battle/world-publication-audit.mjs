@@ -6,10 +6,46 @@ import {starterWorldPosition} from './world-starter-position.mjs';
 import {validateWorldStep} from './world-movement.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 
+// Odwołania mapa ↔ treść: zależą tylko od snapshotu i definicji, nie od danych graczy ani geometrii.
+function referenceIssues(snapshot,maps,definitions){
+ const issues=[],issue=(code,mapId,target=null)=>issues.push({code,mapId,target});
+ const quests=new Map(definitions.filter(d=>d.kind==='quest').map(d=>[d.id,d.data]));
+ const enemies=new Map(definitions.filter(d=>d.kind==='enemy').map(d=>[d.id,d.data]));
+ const point=(mapId,p,id)=>{
+  const m=maps.get(mapId);
+  if(!m){issue('content_map_missing',mapId,id);return;}
+  if(p&&(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32))issue('content_point_outside',mapId,id);
+ };
+ for(const d of definitions){
+  const x=d.data??{};
+  if(d.kind==='quest'){
+   point(x.mapId,null,d.id);
+   for(const [i,step] of (x.steps??[]).entries()){
+    point(step.mapId,step.point,d.id+':'+i);
+    if(step.teleport)point(step.teleport.mapId,step.teleport,d.id+':'+i);
+   }
+  }else if(d.kind==='pickup')point(x.mapId,x,d.id);
+  else if(d.kind==='enemy'&&['mob','boss'].includes(x.mode))point(x.mapId,null,d.id);
+ }
+ for(const m of snapshot.maps){
+  for(const p of m.portals){
+   if(p.requiredQuestId){
+    const q=quests.get(p.requiredQuestId);
+    if(!q||p.requiredQuestStep!==undefined&&p.requiredQuestStep>(q.steps?.length??0))issue('portal_quest_missing',m.id,p.requiredQuestId);
+   }
+  }
+  for(const n of m.npc??[])if(n.questId&&!quests.has(n.questId))issue('npc_quest_missing',m.id,n.questId);
+  for(const kind of ['mobs','boss'])for(const id of m[kind]?.encounterIds??[]){
+   const e=enemies.get(id);
+   if(!e||e.mapId!==m.id||e.mode!==(kind==='mobs'?'mob':'boss'))issue('encounter_missing',m.id,id);
+  }
+ }
+ return issues;
+}
 // Review the candidate map set against live locations and published definitions.
 // Reports contain only map and definition identities, never player/account data.
-export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[],pendingPickups=[],approvedMapIds=null,previouslyApprovedMapIds=[]}={}){
- const geometry=reviewWorldGeometry(snapshot),maps=new Map(snapshot.maps.map(m=>[m.id,m]));
+export function reviewWorldDependencies(snapshot,locations,definitions,{starter=null,pendingQuests=[],pendingPickups=[],approvedMapIds=null,previouslyApprovedMapIds=[],geometry=reviewWorldGeometry(snapshot)}={}){
+ const maps=new Map(snapshot.maps.map(m=>[m.id,m]));
  const issues=[],occupied=new Map(),approved=approvedMapIds===null?null:new Set(approvedMapIds);
  const issue=(code,mapId,target=null)=>issues.push({code,mapId,target});
  for(const loc of locations){
@@ -55,48 +91,20 @@ export function reviewWorldDependencies(snapshot,locations,definitions,{starter=
   else if(!hasPickupInteraction(m.geometry,p))code='active_pickup_interaction_blocked';
   if(code)issues.push({code,mapId:p.mapId,target:p.id,affected:Number(affected)});
  }
- const quests=new Map(definitions.filter(d=>d.kind==='quest').map(d=>[d.id,d.data]));
- const enemies=new Map(definitions.filter(d=>d.kind==='enemy').map(d=>[d.id,d.data]));
- const point=(mapId,p,id)=>{
-  const m=maps.get(mapId);
-  if(!m){issue('content_map_missing',mapId,id);return;}
-  if(p&&(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>=m.sizeX*32||p.y>=m.sizeY*32))issue('content_point_outside',mapId,id);
- };
- for(const d of definitions){
-  const x=d.data??{};
-  if(d.kind==='quest'){
-   point(x.mapId,null,d.id);
-   for(const [i,step] of (x.steps??[]).entries()){
-    point(step.mapId,step.point,d.id+':'+i);
-    if(step.teleport)point(step.teleport.mapId,step.teleport,d.id+':'+i);
-   }
-  }else if(d.kind==='pickup')point(x.mapId,x,d.id);
-  else if(d.kind==='enemy'&&['mob','boss'].includes(x.mode))point(x.mapId,null,d.id);
- }
- for(const m of snapshot.maps){
-  for(const p of m.portals){
-   if(p.requiredQuestId){
-    const q=quests.get(p.requiredQuestId);
-    if(!q||p.requiredQuestStep!==undefined&&p.requiredQuestStep>(q.steps?.length??0))issue('portal_quest_missing',m.id,p.requiredQuestId);
-   }
-  }
-  for(const n of m.npc??[])if(n.questId&&!quests.has(n.questId))issue('npc_quest_missing',m.id,n.questId);
-  for(const kind of ['mobs','boss'])for(const id of m[kind]?.encounterIds??[]){
-   const e=enemies.get(id);
-   if(!e||e.mapId!==m.id||e.mode!==(kind==='mobs'?'mob':'boss'))issue('encounter_missing',m.id,id);
-  }
- }
+ issues.push(...referenceIssues(snapshot,maps,definitions));
  return {ok:geometry.ok&&issues.length===0,maps:geometry.maps,issues,publicationBlocked:issues.some(i=>i.code.startsWith('occupied_')||i.code.startsWith('active_quest_')||i.code.startsWith('active_pickup_')||i.code.startsWith('starter_')||i.code==='active_map_regression')};
 }
-export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false,...activation}={}){
+// Mapy wbudowane w kod nie należą do edytora: postacie i potwory na nich nie blokują publikacji.
+const readPublishedDefinitions=async c=>(await c.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind IN ('quest','enemy','pickup') ORDER BY d.kind,d.definition_id")).rows
+ .filter(d=>!(d.kind==='enemy'&&isBuiltInMap(d.data?.mapId)));
+export const auditWorldReferences=async(c,snapshot)=>referenceIssues(snapshot,new Map(snapshot.maps.map(m=>[m.id,m])),await readPublishedDefinitions(c));
+export async function auditWorldDependencies(c,snapshot,{checkConnectivity=false,...activation}=/** @type {any} */({})){
  const {rows:locations}=await c.query('SELECT map_id,position_x,position_y FROM character_world_location');
- const {rows:definitions}=await c.query("SELECT d.kind,d.definition_id AS id,d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind IN ('quest','enemy','pickup') ORDER BY d.kind,d.definition_id");
+ const own=await readPublishedDefinitions(c);
  const {rows:pending}=await c.query(`SELECT p.quest_id AS id,p.revision_id,min(p.step_index) AS step_index,d.data
  FROM character_quest_progress p LEFT JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id
  WHERE NOT p.completed GROUP BY p.quest_id,p.revision_id,d.data ORDER BY p.quest_id,p.revision_id`);
  const options={...activation,pendingPickups:await readPendingPickupPromises(c),starter:starterWorldPosition,pendingQuests:pending.map(q=>({id:q.id,stepIndex:Number(q.step_index),steps:q.data?.steps}))};
- // Mapy wbudowane w kod nie należą do edytora: postacie i potwory na nich nie blokują publikacji.
- const own=definitions.filter(d=>!(d.kind==='enemy'&&isBuiltInMap(d.data?.mapId)));
  const report=reviewWorldDependencies(snapshot,locations.filter(l=>!isBuiltInMap(l.map_id)),own,options);
  return checkConnectivity?{...report,connectivity:reviewWorldConnectivity(snapshot,own,options),story:reviewStoryProgression(snapshot.maps,own,{starterMapId:starterWorldPosition.mapId})}:report;
 }
