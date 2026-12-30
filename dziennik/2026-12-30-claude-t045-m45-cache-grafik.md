@@ -1,5 +1,5 @@
 # [M45] Wgrane grafiki: odczyt z pamięci i jeden odczyt dla równoległych żądań
-Harness: brak
+Harness: engine-v3/test/custom-assets.test.mjs
 Nauka: `/engine-art/custom/` i `/world-editor-art/custom/` nie czytają bazy przy każdym żądaniu. Grafika jest niezmienna (klucz to sha256 bajtów, tylko INSERT), więc `customAssetReader` trzyma ostatnio używane w pamięci (LRU 64 MB na proces) i łączy równoległe odczyty. Braki i błędy nie są zapamiętywane. Ręczne skasowanie wiersza w bazie widać dopiero po restarcie serwera.
 Zmierzone przed i po (lokalny PostgreSQL 17, pula 10, po 5 naprzemiennych przebiegów, plik 8 MB): 40 równoległych żądań to 40 → 1 odczyt, 3,8 → 1,1 s; inne zapytanie czekało na połączenie ok. 3,0 s → do 86 ms; przed zmianą w 2 z 5 przebiegów był błąd 500, po zmianie żadnego. Kolejne żądanie 8 MB: mediana 216 → 19 ms (200 KB: 7,8 → 1,4 ms).
 Sprawdzone: `npm test`; testy w `test/custom-assets.test.mjs` padają po usunięciu cache, łączenia odczytów, odświeżania kolejności albo wypierania; w przeglądarce wgrana grafika wyświetla się z obu adresów z tymi samymi nagłówkami, brakująca daje 404.
