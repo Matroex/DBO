@@ -3,7 +3,7 @@ import {actor} from './guild-planets.mjs';
 import {hqMapId,hqSpawn} from './guild-hq-map.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
-import {settleSpiritJob} from './spirit-session.mjs';
+import {settleSpiritJob,settleSpiritJobs} from './spirit-session.mjs';
 import {travelling} from './travel.mjs';
 import {randomInt} from 'node:crypto';
 import {hqUpgrades,upgradeByKey,hqBuffs,quartersCost,requiredGuildLevel,discounted,challengeReward,dungeonReward,guildBossBase,warsawToday} from './guild-hq-rules.mjs';
@@ -106,7 +106,7 @@ export async function changeGuildHq(pool,accountId,id,input,random=()=>randomInt
      const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
      if(!revision)throw Error('missing_content');
      const ids=members.map(m=>m.character_id);
-     for(const characterId of ids)await settleSpiritJob(c,characterId);
+     await settleSpiritJobs(c,ids);
      const squads=await squadParticipants(c,{attackerIds:ids,npcValue:ids.length,npcBase:guildBossBase,revisionId:revision.id,mode:'pvm'});
      const battle=await resolveRecordedDuel(c,{characterId:me.id,revisionId:revision.id,mode:'boss',presetParticipants:{player:squads.player,enemy:squads.enemy},skipReport:true});
      success=battle.outcome==='win';battleId=battle.battleId;
