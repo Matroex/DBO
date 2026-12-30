@@ -49,7 +49,7 @@ async function state(c,characterId,{lock=false}={}){
  for(const key of trainedStats)if(current[key]!==undefined)after[key]=statAfterRebirth(current[key],Number(starter[key]??0),progress.removalPct);
  return {rules,all,progress,row,view:{enabled:true,count,maxRebirths:rules.maxRebirths,level:hero.level,wall,wallStep:rules.wallStep,
   canRebirth:hero.level>=wall&&count<rules.maxRebirths,points:row?.points??0,bonuses:row?.bonuses??{},
-  tree:{free:row?row.points-row.tree_spent:0,path:row?.tree_path??null,levels:treeLevels(row?.tree_nodes,row?.tree_levels),auto:row?.tree_auto??true,levelsPerRebirth:rules.tree.levelsPerRebirth,resetZeni:rules.tree.resetZeni,paths:rules.tree.paths},
+  tree:{free:row?row.points-row.tree_spent:0,path:row?.tree_path??null,levels:treeLevels(row?.tree_nodes,row?.tree_levels),auto:row?.tree_auto??true,levelsPerRebirth:rules.tree.levelsPerRebirth,kiRules:rules.tree.kiRules,resetZeni:rules.tree.resetZeni,paths:rules.tree.paths},
   readiness:progress.readiness,removalPct:progress.removalPct,categories:progress.categories,stats:{current,after},
   expBonusPct:rules.expBonusPct*count,nextExpBonusPct:rules.expBonusPct*(count+1),
   pressurePct:pressurePct(rules,count,hero.level),expPenaltyPct:(1-wallRemainder(rules,levelsOverWall(rules,count,hero.level)))*100}};

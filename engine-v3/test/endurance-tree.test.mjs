@@ -30,7 +30,7 @@ test('[T-011] ścieżka Wytrzymałości: maksima z opisu właściciela i komplet
  const combat=kiTreeOf(tree,'endurance',16,[]);
  assert.equal(combat.endTraining,undefined);
  assert.deepEqual([combat.endWave.cost,combat.endRegen.cost,combat.endCharge.cost],[4000,10000,6000]);
- assert.deepEqual(combat.skillOrder.slice(3),['regen','wave','charge']);
+ assert.deepEqual(combat.skillOrder.slice(3,6),['regen','wave','charge']);
  assert.throws(()=>validateRebirthRules({...defaultRebirthRules,tree:{...tree,kiRules:{...tree.kiRules,endSkill1:'wave'}}}),'kolejność umiejętności to permutacja');
 });
 
@@ -135,4 +135,17 @@ test('[T-011] mapa: węzły 7 i 12 na starcie oraz trening z węzła 14',()=>{
  const reward=(attribute,enduranceTrainingPct)=>trainingReward(attribute,1,100,{enduranceTrainingPct});
  assert.equal(reward('endurance',6),reward('endurance',0)+Math.floor(reward('endurance',0)*.06));
  assert.equal(reward('strength',6),reward('strength',0));
+});
+
+test('[T-012] review PR 152: Fala i Szturm nie rzucają się drugi raz, powalony nie wysysa i nie odbija',()=>{
+ const free={...end(4),endWave:{...end(4).endWave,cooldown:0},endCharge:{...end(16).endCharge,cooldown:0}};
+ let x=turn(full({kiTree:free}),full(),{kind:'tree',id:'wave'});
+ assert.equal(turn(x.actor,x.target,{kind:'tree',id:'wave'},2).actor.ki,96000);
+ x=turn(full({kiTree:free}),full(),{kind:'tree',id:'charge'});
+ assert.equal(turn(x.actor,x.target,{kind:'tree',id:'charge'},2).actor.ki,94000);
+ let h=hero({kiTree:{...free,endCharge:undefined}}),e=enemy();
+ attack(h,e);attack(h,e);assert.equal(h.ki,96000);
+ h=hero({kiTree:{...free,endWave:undefined}});attack(h,e);attack(h,e);assert.equal(h.ki,94000);
+ h=hero({kiTree:end(8),hp:0});attack(h,enemy(),()=>.999);assert.equal(h.hp,0);
+ x=turn(full(),full({kiTree:end(6),hp:500}));assert.deepEqual([x.target.hp,x.actor.hp],[0,100000]);
 });
