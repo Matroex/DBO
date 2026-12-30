@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import {once} from 'node:events';
 import {makeServer} from '../src/server.mjs';
+import {chatRowsTtlMs} from '../src/character/chat.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 test('chat channels: ownership, guild privacy, order and send limit',async()=>{
@@ -139,5 +140,76 @@ test('unread counts: only others, capped, own guild only, owner and id checks',a
   for(const bad of ['?general=abc','?general=-1','?trade=','?guild=1.5','?help='+'9'.repeat(19)])assert.equal((await unread(ola,bad)).status,400,bad);
   assert.equal((await unread(ola,'',ola.hero,'POST')).status,405);
   assert.equal((await unread({token:'a'.repeat(43)},'',ola.hero)).status,401);
+ }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
+});
+
+test('shared channel rows: nothing viewer-specific is shared, sending and moderation show at once',async t=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const server=makeServer({pool}).listen(0,'127.0.0.1');
+ // Zatrzymany zegar: pamięć kanału nie wygasa sama, dopóki test go nie przesunie.
+ let clock=Date.now();t.mock.method(Date,'now',()=>clock);
+ try{
+  await once(server,'listening');
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=clock.toString(36);
+  const player=async(name,role)=>{
+   const account=await auth.register(name+'_'+suffix,'test-password');
+   const hero=await chars.create(account.id,{name:name+' '+suffix,raceId:'saiyan'});
+   if(role)await pool.query('INSERT INTO account_roles(account_id,role) VALUES($1,$2)',[account.id,role]);
+   return {hero,token:await auth.login(account.login,'test-password')};
+  };
+  const ewa=await player('ewa'),jan=await player('jan'),mod=await player('mod','gm');
+  // Baza jest wspólna dla testów tego pliku.
+  await pool.query("DELETE FROM chat_messages WHERE channel='trade'");
+  const call=async(who,path,body)=>{
+   const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/v1'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+who.token,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+   return {status:r.status,...await r.json()};
+  };
+  const read=(who,channel='trade')=>call(who,'/characters/'+who.hero.id+'/chat/'+channel);
+  const say=(who,text,channel='trade')=>call(who,'/characters/'+who.hero.id+'/chat/'+channel,{body:text});
+  const moderate=input=>call(mod,'/gm/moderation',input);
+  const mine=async who=>(await read(who)).messages.map(m=>[m.body,m.mine]);
+  const direct=body=>pool.query("INSERT INTO chat_messages(channel,character_id,sender_name,body) VALUES('trade',$1,$2,$3)",[jan.hero.id,jan.hero.name,body]);
+
+  // Pusty odczyt trafia do pamięci, a własna wiadomość i tak jest widoczna od razu.
+  assert.deepEqual((await read(ewa)).messages,[]);
+  assert.equal((await say(ewa,'zażółć gęślą')).status,201);
+  assert.deepEqual(await mine(ewa),[['zażółć gęślą',true]]);
+  // Ten sam zapamiętany odczyt: inne „mine”, a autora widzi tylko moderator, bez względu na to, kto czytał pierwszy.
+  assert.deepEqual(await mine(jan),[['zażółć gęślą',false]]);
+  assert.equal((await read(mod)).messages[0].characterId,ewa.hero.id);
+  assert.equal('characterId' in (await read(jan)).messages[0],false);
+  assert.deepEqual(await mine(ewa),[['zażółć gęślą',true]]);
+
+  // Widzowie dzielą odczyt: zapis z pominięciem serwera widać dopiero po wygaśnięciu pamięci.
+  await direct('z boku');
+  assert.equal((await read(jan)).messages.length,1);
+  clock+=chatRowsTtlMs;
+  const fresh=(await read(jan)).messages;
+  const {rows}=await pool.query("SELECT id::text,sender_name AS name,body FROM chat_messages WHERE guild_id IS NULL AND channel='trade' ORDER BY chat_messages.id");
+  assert.deepEqual(fresh.map(({id,name,body})=>({id,name,body})),rows);
+
+  // Moderacja bez nowego ID: nazwa, skrót gildii i usunięcie od razu.
+  const guild=async(name,tag,who)=>{
+   const {rows:[row]}=await pool.query('INSERT INTO guilds(name,tag) VALUES($1,$2) RETURNING id',[name+' '+suffix,tag]);
+   await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[who.hero.id,row.id]);
+   return row.id;
+  };
+  const ours=await guild('Nasza','NSZ',ewa);await guild('Ich','ICH',jan);
+  clock+=chatRowsTtlMs;await read(jan);
+  assert.equal((await moderate({action:'rename_character',characterId:ewa.hero.id,name:'Nowa '+suffix})).status,200);
+  assert.equal((await read(jan)).messages[0].name,'Nowa '+suffix);
+  assert.equal((await moderate({action:'rename_guild',characterId:ewa.hero.id,name:'Przemianowana '+suffix,tag:'PRZ'})).status,200);
+  assert.equal((await read(jan)).messages[0].guildTag,'PRZ');
+  assert.equal((await moderate({action:'delete_message',messageId:fresh[0].id})).status,200);
+  assert.deepEqual(await mine(jan),[['z boku',true]]);
+
+  // Kanał gildii: każda gildia ma swój wpis, a członkostwo sprawdza każde żądanie.
+  assert.equal((await say(ewa,'nasze tajne','guild')).status,201);
+  assert.deepEqual((await read(ewa,'guild')).messages.map(m=>m.body),['nasze tajne']);
+  assert.deepEqual((await read(jan,'guild')).messages,[]);
+  await pool.query('DELETE FROM guild_members WHERE character_id=$1',[ewa.hero.id]);
+  assert.equal((await read(ewa,'guild')).status,403);
+  await pool.query('UPDATE guild_members SET guild_id=$2 WHERE character_id=$1',[jan.hero.id,ours]);
+  assert.deepEqual((await read(jan,'guild')).messages.map(m=>[m.body,m.mine]),[['nasze tajne',false]]);
  }finally{await new Promise(resolve=>server.close(resolve));await pool.end();}
 });
