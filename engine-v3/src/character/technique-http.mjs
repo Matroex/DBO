@@ -2,8 +2,10 @@ import {techniqueUpgradeService} from './technique-upgrade.mjs';
 import {characterParticles} from './particles.mjs';
 import {setTransformation} from './transformation-state.mjs';
 import {devilFormSql} from './staff-titles.mjs';
+import {quickSlots} from './quick-slots.mjs';
 const transformationsPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/transformations$/i;
 const particlesPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/particles$/i;
+const quickSlotsPattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/quick-slots$/i;
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/techniques$/i;
 const reply=(status,body)=>({status,body});
 export function techniqueHandler(auth,pool){
@@ -18,6 +20,14 @@ export function techniqueHandler(auth,pool){
    if(!own.rowCount)return reply(404,{error:'not_found'});
    const {rows:[revision]}=await pool.query("SELECT id FROM content_revisions WHERE status='published'");
    return reply(200,{particles:revision?await characterParticles(pool,particlesId,revision.id):[]});
+  }
+  const quickId=quickSlotsPattern.exec(path)?.[1];
+  if(quickId){
+   if(req.method!=='GET')return {...reply(405,{error:'method_not_allowed'}),headers:{Allow:'GET'}};
+   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
+   const account=token?await auth.authenticate(token):null;if(!account)return reply(401,{error:'unauthorized'});
+   try{return reply(200,await quickSlots(pool,account.id,quickId));}
+   catch(e){if(e.message==='not_found')return reply(404,{error:e.message});throw e;}
   }
   // Włączenie albo wyłączenie przemiany (PvM).
   const transformId=transformationsPattern.exec(path)?.[1];
