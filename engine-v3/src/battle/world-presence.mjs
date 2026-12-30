@@ -3,7 +3,7 @@ import {bossCooldowns} from './world-boss.mjs';
 import {devilFormSql} from '../character/staff-titles.mjs';
 export const PRESENCE_TTL_SECONDS=15;
 export const PRESENCE_RADIUS=640;
-// Jak stary może być własny wpis, zanim go odświeżymy; musi zostać wyraźnie poniżej TTL (klient pyta najrzadziej co 2,5 s).
+// Jak stary może być własny wpis, zanim go odświeżymy; musi zostać wyraźnie poniżej TTL (klient pyta najrzadziej co 4 s).
 export const PRESENCE_REFRESH_SECONDS=5;
 const reply=(status,body)=>({status,body});
 // Kto stoi na polu i na mapie jest takie samo dla wszystkich patrzących, więc przy dużej liczbie graczy czytamy to

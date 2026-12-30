@@ -98,7 +98,7 @@ export function isQuestShortcut(event,{allowShift=false}={}){
  return typeof event?.key==='string'&&event.key.toLowerCase()==='e'&&!event.repeat&&!event.ctrlKey&&!event.altKey&&!event.metaKey&&(allowShift||!event.shiftKey)&&!event.target?.closest?.('input,select,textarea,[contenteditable],dialog');
 }
 
-// Inni gracze: serwer podaje ich pozycje co pół sekundy, więc między odczytami prowadzimy ich płynnie
+// Inni gracze: serwer podaje ich pozycje co 1-4 sekundy, więc między odczytami prowadzimy ich płynnie
 // od miejsca, w którym są teraz narysowani, do nowego. Duży przeskok (portal) jest natychmiastowy.
 export function peerPosition(track,now){
  const t=Math.min(1,Math.max(0,(now-track.start)/track.duration));
@@ -108,8 +108,30 @@ export function trackPeers(tracks,peers,now){
  return new Map(peers.map(p=>{
   const old=tracks.get(p.id),to={x:p.x,y:p.y};
   const shown=old?peerPosition(old,now):null;
-  const from=shown&&Math.hypot(to.x-shown.x,to.y-shown.y)<=300?{x:shown.x,y:shown.y}:to;
+  // Próg skoku rośnie z przerwą od poprzedniego odczytu: po 4 s spoczynku zwykły marsz to kilkaset pikseli.
+  const from=shown&&Math.hypot(to.x-shown.x,to.y-shown.y)<=Math.max(300,(now-old.start)*.3)?{x:shown.x,y:shown.y}:to;
   const duration=old?Math.min(2200,Math.max(250,now-old.start)):1;
   return [p.id,{from,to,start:now,duration,facing:spriteDirection(from,to,old?.facing??0)}];
  }));
+}
+
+// Obecność na mapie: gdy od kilku odczytów nikt się nie ruszył (ani my), pytamy rzadziej. Odstępy w ms.
+// Ten odczyt to też nasz heartbeat: idle musi zostać wyraźnie poniżej progów obecności w src/battle/world-presence.mjs.
+export const presencePoll=Object.freeze({near:1000,alone:2500,idle:4000,quietReads:5});
+export function presencePace(){
+ let own='',seen='',quiet=0,sentAt=-Infinity;
+ return {
+  due(position,now,peersNear){
+   const here=position?[position.mapId,position.x,position.y].join():'';
+   if(here!==own){own=here;quiet=0;}
+   return now-sentAt>=(quiet>=presencePoll.quietReads?presencePoll.idle:peersNear?presencePoll.near:presencePoll.alone);
+  },
+  sent(now){sentAt=now;},
+  // data=null: odczyt się nie udał. World Boss na mapie chodzi albo traci HP, więc wtedy nie zwalniamy.
+  read(data){
+   const others=data?JSON.stringify([data.peers.map(p=>[p.id,p.x,p.y]),(data.registry??[]).map(e=>[e.id,e.online,e.war===true])]):'';
+   const boss=Boolean(data?.bosses?.length||data?.groupBosses?.length);
+   quiet=data&&!boss&&others===seen?quiet+1:0;seen=others;
+  }
+ };
 }
