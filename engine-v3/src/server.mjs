@@ -191,7 +191,9 @@ const playerAssets=new Map([
  ['/activity-clock.mjs',['../src/client/activity-clock.mjs','text/javascript; charset=utf-8']],
  ['/tower-dialog.mjs',['../src/client/tower-dialog.mjs','text/javascript; charset=utf-8']],
  ['/tower-session.mjs',['../src/client/tower-session.mjs','text/javascript; charset=utf-8']],
- ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']]
+ ['/tower-physics.mjs',['../src/battle/tower-climb.mjs','text/javascript; charset=utf-8']],
+ ['/kaio-dialog.mjs',['../src/client/kaio-dialog.mjs','text/javascript; charset=utf-8']],
+ ['/battle/kaio-game.mjs',['../src/battle/kaio-game.mjs','text/javascript; charset=utf-8']]
 ]);
 const smithAssets=new Map([
  ['/item-categories.mjs',['../src/client/item-categories.mjs','text/javascript; charset=utf-8']],
@@ -464,7 +466,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
      'ui/profile-gold-silhouette.webp',
      'ui/realm-valley.webp'
     ]);
-    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^forms\/(?:body-[a-z0-9]+|aura-[a-z0-9]+-(?:tyl|przod))\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/rebirth\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/wieza\/(?:tlo|przeciwnicy|animacje|hud)\/[a-z0-9-]+\.png$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
+    if((worldAdapters&&/^(?:world\/|ui\/map-editor\/)[A-Za-z0-9_./-]+\.(png|webp|jpe?g|gif)$/i.test(relative)&&relative.split('/').every(p=>/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(p)))||allowed.has(relative)||/^ui\/kaio\/[a-z-]+\.(?:png|webp)$/.test(relative)||/^forms\/(?:body-[a-z0-9]+|aura-[a-z0-9]+-(?:tyl|przod))\.png$/.test(relative)||(/^cards\/(?:[a-z0-9-]+\.webp|manifest\.json)$/.test(relative)&&await cardsOn())||/^ui\/moby\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/rebirth\/[a-z0-9-]+\.webp$/.test(relative)||/^ui\/wieza\/(?:tlo|przeciwnicy|animacje|hud)\/[a-z0-9-]+\.png$/.test(relative)||/^techniques\/[a-z0-9][a-z0-9_.-]*_[1-5]\.png$/.test(relative)||/^skills\/(medytacja|trening|ogluszenie|kowalstwo|mistrz|ki|kowalstwo2|postawa|bron|uderzenie|wszystko|pogromca|krwawe)\.png$/.test(relative)||/^items\/[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(relative)){
      try{
       const root=await realpath(fileURLToPath(new URL('../../assets/',import.meta.url)));
       // Ikony przedmiotów kart: grafika spoza gita zastępuje zaślepkę z repo na tym samym adresie.

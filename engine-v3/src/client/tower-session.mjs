@@ -1,5 +1,7 @@
 // Browser-side input queue. Only server-confirmed state may mark a climb as cleared.
 export class TowerSession {
+ // Wieża ma trzy bity wejść; minigry Kaio podnoszą to do czterech.
+ maxInput=7;
  constructor(api,{characterId,questId,expectedStep,onState=()=>{}}){
   Object.assign(this,{api,characterId,questId,expectedStep,onState});
   this.session=null;this.queue=[];this.busy=false;this.failed=false;
@@ -13,7 +15,7 @@ export class TowerSession {
   }catch(e){this.failed=true;throw e;}finally{this.busy=false;}
  }
  enqueue(input){
-  if(!Number.isInteger(input)||input<0||input>7)throw Error('invalid_climb_input');
+  if(!Number.isInteger(input)||input<0||input>this.maxInput)throw Error('invalid_climb_input');
   if(!this.session||this.session.state.cleared||this.failed)return false;
   if(this.queue.length>=100)throw Error('climb_queue_full');
   this.queue.push(input);return true;

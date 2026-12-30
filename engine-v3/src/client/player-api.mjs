@@ -213,6 +213,8 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   portal:(id,portalId)=>post(character(id,'/world-position/portal'),{portalId}),
   quests:id=>request(character(id,'/quests')),
   questCatalog:id=>request(character(id,'/quests/catalog')),
+  gameStart:(id,questId,expectedStep)=>post(character(id,'/quests/game-start'),{questId,expectedStep}),
+  gameTick:(id,questId,expectedStep,sessionId,expectedTick,inputs)=>post(character(id,'/quests/game-tick'),{questId,expectedStep,sessionId,expectedTick,inputs}),
   climbStart:(id,questId,expectedStep)=>post(character(id,'/quests/climb-start'),{questId,expectedStep}),
   climbTick:(id,questId,expectedStep,sessionId,expectedTick,inputs)=>post(character(id,'/quests/climb-tick'),{questId,expectedStep,sessionId,expectedTick,inputs}),
   pickups:id=>request(character(id,'/quests/pickups')),
