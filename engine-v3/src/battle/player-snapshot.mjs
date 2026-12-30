@@ -164,7 +164,7 @@ export async function loadPlayerState(c,characterId,revisionId,{mode='pvm',squad
  const armorFor=endurance=>defense(a,endurance,skills.defense,gear('defense'),stats.questDefenseBonus??0,gear('defensePct'),guild.defensePct)*(mode==='pvp'?1+reborn('fame')/100:1);
  const rolled=key=>items.reduce((n,i)=>n+([...i.planBonuses??[],...i.lostBonuses??[]].reduce((sum,r)=>r[0]===key?sum+r[1]:sum,0)),0);
  const mods=(flat,pct,skillFlat=0,guildPct=0,guildFlat=0,questFlat=0,gmOverride,gmPlanFlat=0)=>({gearFlat:flat,gmOverride,gmPlanFlat,skillFlat,questFlat,gearPct:pct,guildPct,guildFlat});
- const vitalsFor=(endurance,ki)=>modifiedVitals(v,endurance,ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')+reborn('towerFloors'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct','maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
+ const vitalsFor=(endurance,ki)=>modifiedVitals(v,endurance,ki,mods(gear('hp','maxHp','health'),gear('hpPct','maxHpPct')+reborn('towerFloors'),skills.hp,guild.hpPct,guild.hp,(stats.questMaxHp??0)+(stats.wishMaxHp??0),stats.gmMaxHp,rolled('hp')),mods(gear('kiPoints','maxKi','maxMp','mana','ki'),gear('kiPct')+gear('maxKiPct'),0,guild.kiPct,guild.ki,(stats.questMaxKi??0)+(stats.wishMaxKi??0),stats.gmMaxKi,rolled('maxKi')),mode);
  const competitiveAttack=attackFor(attributes.strength),armor=armorFor(attributes.endurance),vitals=vitalsFor(attributes.endurance,attributes.ki);
  if(tf?.effects?.maxHp)vitals.maxHp*=1+tf.effects.maxHp.pct/100;
  // Recalculate derived values with the same rules, leaving flat equipment bonuses unchanged.

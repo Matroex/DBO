@@ -41,7 +41,7 @@ export function towerCast(techniques,hero,enemy,cast,input,equipment,definition)
  const gain=hero.absorbed,loss=enemy.fx?.absorbed;
  // [T-013] enemyKiFactor: węzeł 11 Szybkości osłabia też KI i inteligencję bossa.
  const tempo=input.enemyKiFactor??1;
- const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki*tempo-(loss?.ki??0))*factor)*cast.powerPct/100;
+ const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki*enemyStatFactors(equipment).ki*tempo-(loss?.ki??0))*factor)*cast.powerPct/100;
  return {
   input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence*tempo-(loss?.intelligence??0))),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
   shots:shotFactors(definition&&techniqueLevels(definition)[cast.level-1].shots)
