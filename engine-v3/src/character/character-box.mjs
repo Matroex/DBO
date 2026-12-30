@@ -2,7 +2,7 @@
 // Skrzynia trzyma tylko klucz (attributes.characterBox); wszystkie dane zostają przy character_id.
 import {randomUUID} from 'node:crypto';
 import {once} from '../inventory/usable-items.mjs';
-import {loadBagRows,nextBagCell,defaultBagCapacity} from '../inventory/repository.mjs';
+import {nextBagCell,defaultBagCapacity} from '../inventory/repository.mjs';
 import {bagOccupancy} from '../client/inventory-view.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
@@ -108,38 +108,51 @@ export async function holdsPackedBox(c,characterId){
   UNION ALL SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open' AND attributes ? 'characterBox' LIMIT 1`,[characterId])).rowCount>0;
 }
 
-const itemColumns='id,definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot';
-async function summary(c,token,viewRules,revisionId){
- const {rows:[hero]}=await c.query(`SELECT h.id,h.name,h.race_id,h.level,coalesce(d.data->>'name',h.race_id) AS race
-  FROM characters h LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='race' AND d.definition_id=h.race_id WHERE h.packed_box=$1`,[token,revisionId]);
- if(!hero)return null;
- const id=hero.id;
- const {rows:stats}=await c.query('SELECT stat_id,value::text FROM character_stats WHERE character_id=$1',[id]);
- const {rows:wallets}=await c.query('SELECT currency_id,balance::text FROM wallets WHERE character_id=$1',[id]);
- const {rows:items}=await c.query('SELECT '+itemColumns+' FROM inventory_items WHERE character_id=$1',[id]);
- const {rows:[titles]}=await c.query('SELECT count(*)::int AS n FROM character_titles WHERE character_id=$1',[id]);
+const itemColumns='id,definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot,bag_slot,character_id';
+// Stała liczba zapytań niezależnie od liczby skrzyń: wszystko zbiorczo po wszystkich zamkniętych postaciach.
+async function summaries(c,tokens,viewRules,revisionId){
+ const {rows:heroes}=await c.query(`SELECT h.packed_box,h.id,h.name,h.race_id,h.level,coalesce(d.data->>'name',h.race_id) AS race
+  FROM characters h LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='race' AND d.definition_id=h.race_id WHERE h.packed_box=ANY($1::uuid[])`,[tokens,revisionId]);
+ const found=new Map();
+ if(!heroes.length)return found;
+ const ids=heroes.map(h=>h.id);
+ const byHero=rows=>{
+  const map=new Map();
+  for(const row of rows)map.get(row.character_id)?.push(row)??map.set(row.character_id,[row]);
+  return map;
+ };
+ const stats=byHero((await c.query('SELECT character_id,stat_id,value::text FROM character_stats WHERE character_id=ANY($1::uuid[])',[ids])).rows);
+ const wallets=byHero((await c.query('SELECT character_id,currency_id,balance::text FROM wallets WHERE character_id=ANY($1::uuid[])',[ids])).rows);
+ const items=byHero((await c.query('SELECT '+itemColumns+' FROM inventory_items WHERE character_id=ANY($1::uuid[])',[ids])).rows);
+ const titles=new Map((await c.query('SELECT character_id,count(*)::int AS n FROM character_titles WHERE character_id=ANY($1::uuid[]) GROUP BY character_id',[ids])).rows.map(r=>[r.character_id,r.n]));
  // Różne karty z katalogu; przy wyłączonym systemie kart dymek o nich milczy.
  const rules=await publishedCardRules(c);
- const cards=rules?.enabled&&{total:rules.cards.length,owned:(await c.query('SELECT count(*)::int AS n FROM character_cards WHERE character_id=$1 AND card_id=ANY($2::text[])',[id,rules.cards.map(card=>card.id)])).rows[0].n};
+ const owned=rules?.enabled&&new Map((await c.query('SELECT character_id,count(*)::int AS n FROM character_cards WHERE character_id=ANY($1::uuid[]) AND card_id=ANY($2::text[]) GROUP BY character_id',[ids,rules.cards.map(card=>card.id)])).rows.map(r=>[r.character_id,r.n]));
  const definitions=await revisionItems(c,revisionId);
- const worn=items.filter(i=>i.equipment_slot!==null).map(({attributes,...item})=>{
-  const d=definitions.get(item.definition_id)??{},row={...item,attributes,quantity:String(item.quantity),definition:itemDefinitionView(d,{name:d.name??item.definition_id},{...item,attributes})};
-  const view=d.slot?itemTooltipView(viewRules,row,d):null;if(view)row.view=view;
-  return row;
- });
- const orbs=items.filter(i=>definitions.get(i.definition_id)?.slot==='energia').map(i=>orbView(i,0).level);
- return {name:hero.name,race:hero.race,level:hero.level,stats:Object.fromEntries(stats.filter(s=>s.stat_id!=='divineKi'||Number(s.value)).map(s=>[s.stat_id,s.value])),
-  wallets:Object.fromEntries(wallets.map(w=>[w.currency_id,w.balance])),
-  worn,bagCells:bagOccupancy(await loadBagRows(c,id),defaultBagCapacity).used.size,bagCapacity:defaultBagCapacity,
-  orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.n,...cards&&{cards}};
+ for(const hero of heroes){
+  const own=items.get(hero.id)??[];
+  const worn=own.filter(i=>i.equipment_slot!==null).map(({attributes,bag_slot,character_id,...item})=>{
+   const d=definitions.get(item.definition_id)??{},row={...item,attributes,quantity:String(item.quantity),definition:itemDefinitionView(d,{name:d.name??item.definition_id},{...item,attributes})};
+   const view=d.slot?itemTooltipView(viewRules,row,d):null;if(view)row.view=view;
+   return row;
+  });
+  const bag=own.filter(i=>i.bag_slot!==null).sort((a,b)=>a.bag_slot-b.bag_slot).map(i=>({id:i.id,bag_slot:i.bag_slot,definition:{slot:definitions.get(i.definition_id)?.slot}}));
+  const orbs=own.filter(i=>definitions.get(i.definition_id)?.slot==='energia').map(i=>orbView(i,0).level);
+  found.set(hero.packed_box,{name:hero.name,race:hero.race,level:hero.level,stats:Object.fromEntries((stats.get(hero.id)??[]).filter(s=>s.stat_id!=='divineKi'||Number(s.value)).map(s=>[s.stat_id,s.value])),
+   wallets:Object.fromEntries((wallets.get(hero.id)??[]).map(w=>[w.currency_id,w.balance])),
+   worn,bagCells:bagOccupancy(bag,defaultBagCapacity).used.size,bagCapacity:defaultBagCapacity,
+   orbLevel:orbs.length?Math.max(...orbs):null,titles:titles.get(hero.id)??0,...owned&&{cards:{total:rules.cards.length,owned:owned.get(hero.id)??0}}});
+ }
+ return found;
 }
 const packedImage='assets/items/skrzynia-postaci-zapakowana.png';
 // Dokleja opis postaci (i ikonę „zapakowana”) do zapakowanych skrzyń w dowolnej liście przedmiotów (plecak, targ, magazyn).
-export async function describeBoxes(c,rows,revisionId){
+export async function describeBoxes(c,rows,revisionId,viewRules){
  const boxes=rows.filter(r=>r.definition_id===boxItemId&&r.attributes?.characterBox);
  if(!boxes.length)return rows;
  revisionId??=await publishedRevisionId(c);
- const viewRules=await loadItemViewRules(c,revisionId);
- for(const row of boxes){const box=await summary(c,row.attributes.characterBox,viewRules,revisionId);if(!box)continue;row.box=box;if(row.definition)row.definition={...row.definition,image:packedImage};}
+ viewRules??=await loadItemViewRules(c,revisionId);
+ const found=await summaries(c,[...new Set(boxes.map(r=>r.attributes.characterBox))],viewRules,revisionId);
+ for(const row of boxes){const box=found.get(row.attributes.characterBox);if(!box)continue;row.box=box;if(row.definition)row.definition={...row.definition,image:packedImage};}
  return rows;
 }
