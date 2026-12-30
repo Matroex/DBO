@@ -42,7 +42,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
@@ -1982,13 +1982,17 @@ function wornItemCell(item,slot,label){
  return cell;
 }
 const tooltipContext=()=>({level:view?.profile?.level??1});
+// Okno kuli zasłania grę: po akcji na energii wystarcza ekwipunek z odpowiedzi POST, a statystyki,
+// portfele i questy dociągamy raz, po zamknięciu okna (inaczej łączenie par to setki zapytań).
+const orbFollowUp=deferredRefresh({covered:()=>orbPanel.isOpen(),refresh:syncView});
 const orbPanel=initOrbPanel({
+ closed:orbFollowUp.flush,
  transfer:(itemId,bar)=>void inventoryAction(character=>api.orbTransfer(character,itemId,bar),()=>'Przekazano punkty do kuli.'),
  upgrade:itemId=>void inventoryAction(character=>api.orbUpgrade(character,itemId),()=>'Podniesiono jakość kuli.'),
  // Okno kuli zasłania komunikaty gry, więc dostaje wynik albo treść błędu.
  energy:async input=>{
   let receipt=null;
-  await inventoryAction(async character=>{const inventory=await api.kiAction(character,input);receipt=inventory.receipt;return inventory;},()=>'');
+  await inventoryAction(async character=>{const inventory=await api.kiAction(character,input);receipt=inventory.receipt;return inventory;},()=>'',orbFollowUp.request);
   return receipt?{receipt}:{error:$('gameStatus').textContent||'Spróbuj jeszcze raz za chwilę.'};
  }});
 // Komórka plecaka w markupie z main (renderInventoryGrid): inv-cell has-item quality-N.
@@ -3849,11 +3853,11 @@ async function syncView(){
  try{await refresh();}catch(e){$('gameStatus').textContent='Błąd: '+e.message;}
  render();
 }
-async function inventoryAction(send,message){
+async function inventoryAction(send,message,follow=syncView){
  let inventory=null;
  if(!await quietAction(async character=>{inventory=await send(character);return inventory?{inventory}:{};}))return;
  $('eqSelection').textContent=message(inventory);
- await syncView();
+ await follow();
 }
 async function spiritAction(send){
  if(await quietAction(async character=>{await send(character);return {spirit:await api.spirit(character)};}))await syncView();
