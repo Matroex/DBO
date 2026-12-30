@@ -616,7 +616,7 @@ async function refreshMail(selected=null,page=mailPage){
    const replyable=m.kind==='message'&&!!m.sender_id&&kind!=='support';
    $('mailReply').hidden=!replyable;$('mailBody').hidden=replyable;$('mailThread').replaceChildren();$('mailReplyText').value='';$('mailReplyCount').textContent='0 / 2000';$('mailReplyStatus').textContent='';
    mailOpened=m;if(replyable)void loadMailThread(character,m);
-   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+a.definitionId+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+a.qualityId+')'+(m.claimed_at?' · Odebrano':''):'';
+   const a=m.attachment;$('mailAttachment').textContent=a?'Załącznik: '+(a.name??a.definitionId)+(a.upgradeLevel?' +'+a.upgradeLevel:'')+' × '+a.quantity+' ('+(quality[a.qualityId]??a.qualityId)+')'+(m.claimed_at?' · Odebrano':''):'';
    $('mailClaim').hidden=!a||!!m.claimed_at;
    const invite=m.action?.type==='friend_invite';$('mailInvite').hidden=!invite;
    $('mailAccept').onclick=()=>void inviteAnswer('accept',m);$('mailDecline').onclick=()=>void inviteAnswer('cancel',m);

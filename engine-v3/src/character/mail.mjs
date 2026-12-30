@@ -1,5 +1,6 @@
 import {grantItem,restoreStack,defaultBagCapacity} from '../inventory/repository.mjs';
 import {chatText} from './chat.mjs';
+import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const mailPageSize=10,mailKinds=['message','report','system'];
 // kind: undefined = wszystkie; 'support' = wspólna skrzynka GM (tylko dla GM/admina).
@@ -21,6 +22,11 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
  }
  const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($3::text IS NULL OR m.kind=$3)',[id,accountId,kind??null]);
  const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment,m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
+ // Nazwa dochodzi przy odczycie, więc mają ją też wiadomości wysłane wcześniej.
+ if(messages.some(m=>m.attachment)){
+  const items=await revisionItems(c,await publishedRevisionId(c));
+  for(const {attachment:a} of messages)if(a)a.name=items.get(a.definitionId)?.name;
+ }
  await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }

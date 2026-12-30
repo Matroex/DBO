@@ -6,7 +6,7 @@ import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {grantItem,moveBagItem,restackBag,listInventory,defaultBagCapacity} from '../src/inventory/repository.mjs';
-import {grantOrMail,claimMailAttachment,deleteMail} from '../src/character/mail.mjs';
+import {grantOrMail,claimMailAttachment,deleteMail,characterInbox} from '../src/character/mail.mjs';
 import {grantReward} from '../src/content/quest-service.mjs';
 import {isMaterialItem} from '../src/client/inventory-view.mjs';
 
@@ -65,6 +65,8 @@ test('migracja: pełny plecak, rzeczy poza 360 i powtórne uruchomienie nic nie 
  const sent=await mails(id);
  assert.deepEqual(sent.map(m=>m.attachment.definitionId).sort(),[belt,ore,'reinforcement-plans'].sort());
  assert.ok(sent.every(m=>m.expires==='infinity'),'przesyłki nie wygasają');
+ const shown=(await characterInbox(pool,account,id,1,'system')).messages.map(m=>m.attachment.name);
+ assert.deepEqual(shown.sort(),[belt,ore,'reinforcement-plans'].map(x=>defs.get(x).name).sort(),'załączniki mają nazwy przedmiotów, nie identyfikatory');
  await pool.query(migration);
  assert.deepEqual(await bag(id),moved,'drugie uruchomienie niczego nie rusza');
  assert.equal((await mails(id)).length,3);
