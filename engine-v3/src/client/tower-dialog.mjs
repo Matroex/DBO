@@ -4,6 +4,12 @@ import {advanceTower,TOWER_TICK_MS,TOWER_SUMMIT} from './tower-physics.mjs';
 const W=320,H=440,GROUND=H-34,FALL_MS=450;
 const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')+')';
 
+// Klawisz wciąż trzymany po samoczynnym zamknięciu nie może zejść postacią z miejsca questa; nowe naciśnięcie działa normalnie.
+export function swallowHeldKeys(map){
+ const swallow=e=>{if(!map[e.key.toLowerCase()])return;if(e.repeat){e.preventDefault();e.stopImmediatePropagation();}else window.removeEventListener('keydown',swallow,true);};
+ window.addEventListener('keydown',swallow,true);
+}
+
 // Prediction is visual only; completion comes from the server.
 export async function openTowerDialog(api,options){
  const dialog=document.createElement('dialog');dialog.className='tower-climb';
@@ -20,15 +26,11 @@ export async function openTowerDialog(api,options){
  const session=new TowerSession(api,{...options,onState:s=>{
   confirmed=s;predicted=session.queue.reduce((state,input)=>advanceTower(state,input),s);previous??=predicted;
   // Jak w main: na szczycie minigra znika sama.
-  if(s.cleared&&!closed){options.onClear?.(s);swallowHeldKeys();close();}
+  if(s.cleared&&!closed){options.onClear?.(s);swallowHeldKeys(map);close();}
  }});
  function say(text){if(text!==shownText)status.textContent=shownText=text;}
  function clear(){keys.clear();pointers.clear();}
  // Klawisz wciąż trzymany po samoczynnym zamknięciu nie może zejść postacią z miejsca questa; nowe naciśnięcie działa normalnie.
- function swallowHeldKeys(){
-  const swallow=e=>{if(!map[e.key.toLowerCase()])return;if(e.repeat){e.preventDefault();e.stopImmediatePropagation();}else window.removeEventListener('keydown',swallow,true);};
-  window.addEventListener('keydown',swallow,true);
- }
  function close(){if(closed)return;closed=true;clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener('blur',clear);dialog.remove();options.onClose?.();}
  dialog.querySelector('[data-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});

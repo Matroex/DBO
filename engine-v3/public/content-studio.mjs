@@ -40,8 +40,8 @@ import {cardForm} from './card-form.mjs';
 import {abilityPatterns,badSentence} from '/card-abilities.mjs';
 import {createCreatorTools} from './creator-tools.mjs';
 const el=id=>document.getElementById(id),root='/api/v1/gm/content-studio';
-const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot'];
-const requirementLabels={loot:'Zdobądź przedmiot z potwora',none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego (ilość w polu „Liczba”)','white-belt':'Wymiana białego pasa'};
+const requirements=['none','story','level','kill','boss','item','upgrade','quest','climb','quest-victory','spirit-point','white-belt','training','loot','catch-monkey','hit-grasshopper'];
+const requirementLabels={'catch-monkey':'Złap małpę','hit-grasshopper':'Uderz pasikonika',loot:'Zdobądź przedmiot z potwora',none:'Rozmowa / dotarcie na miejsce',training:'Trenuj x godzin',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego (ilość w polu „Liczba”)','white-belt':'Wymiana białego pasa'};
 el('requirement').replaceChildren(...requirements.map(v=>new Option(requirementLabels[v],v)));
 // Podpowiedzi celu z katalogu zależnie od rodzaju wymagania.
 function targetOptions(s){
@@ -141,6 +141,7 @@ function renderLocation(){
  const ids=definitions.filter(d=>d.kind==='quest'&&d.id!==selected).map(d=>d.id);field(r,'Wymagana misja',s.requiredQuestId,v=>{s.requiredQuestId=v;changed();},{choices:['',...ids]});
  if(s.requirement==='quest-victory')field(r,'Numer etapu (od 0)',s.requiredStepIndex,v=>{s.requiredStepIndex=v;changed();},{numeric:true});}
  if(s.requirement==='climb'){action(r,'Ustaw wspinaczkę',()=>{s.target='high-tower';s.climb??={startButton:'Wchodzimy',goal:'Dotrzyj na szczyt wieży',rewardOnClear:true};el('target').value=s.target;});if(s.climb){field(r,'Przycisk startu',s.climb.startButton,v=>{s.climb.startButton=v;changed();});field(r,'Cel wspinaczki',s.climb.goal,v=>{s.climb.goal=v;changed();});}}
+ if(s.requirement==='catch-monkey'||s.requirement==='hit-grasshopper'){action(r,'Ustaw minigrę',()=>{s.target='';s.count=1;s.game??={seconds:60,speed:100};el('target').value='';el('count').value=1;});if(s.game){field(r,'Czas na próbę (s, 10–600)',s.game.seconds,v=>{s.game.seconds=v;changed();},{numeric:true});field(r,'Szybkość zwierzaka (%, 50–150)',s.game.speed,v=>{s.game.speed=v;changed();},{numeric:true});}}
  if(s.requirement==='white-belt')action(r,'Ustaw wymianę pasa',()=>{s.target='starter-white-belt';s.count=1;s.inventoryOnly=true;el('target').value=s.target;el('count').value=1;});
  if(s.requirement==='upgrade'){
   action(r,'Ustaw regułę ulepszenia',()=>{s.upgradePolicy??={selection:'any',mode:'absolute',value:1,slots:['bron']};s.count=1;});
