@@ -48,7 +48,7 @@ async function shown(c,rows,revisionId){
   if(isBound(row.attributes))item.definition.description=[item.definition.description,'Przypisano do postaci.'].filter(Boolean).join(' ');
   const view=d.slot?itemTooltipView(viewRules,item,d):null;if(view)item.view=view;
   return item;
- }),revisionId);
+ }),revisionId,viewRules);
 }
 // Zakładki V i VI z Premium: bez aktywnego rozszerzenia nie da się z nich wyjąć ani włożyć.
 const warehouseBaseCells=warehouseCells;
