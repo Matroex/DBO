@@ -42,7 +42,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
+import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {isNearWorldEncounter} from '/world-encounter-geometry.mjs';
 import {createWorldForms,createRaceSprites,createGmSprites,devilFormId} from '/world-forms.mjs';
@@ -579,7 +579,7 @@ $('mailReplySend').onclick=async()=>{
 async function deleteMails(ids){
  const character=id();if(!ids.length||busy||currentPage!=='mail')return;
  const lost=mailMessages.filter(m=>ids.includes(m.id)&&m.attachment&&!m.claimed_at).length;
- if(lost&&mailConfirm!==ids.join()){mailConfirm=ids.join();$('mailStatus').textContent='Wśród tych wiadomości są przedmioty, których nie odebrałeś (razem '+lost+'). Skasowanie je zniszczy. Kliknij Kasuj jeszcze raz, aby potwierdzić.';return;}
+ if(lost&&mailConfirm!==ids.join()){mailConfirm=ids.join();$('mailStatus').textContent='Wśród tych wiadomości są przedmioty, których nie odebrałeś (razem '+lost+'). Skasowanie je zniszczy (przesyłki bez terminu zostaną). Kliknij Kasuj jeszcze raz, aby potwierdzić.';return;}
  let saved=false;await run(async()=>{await api.deleteMail(character,ids);saved=true;},true);
  if(saved&&id()===character&&currentPage==='mail')await refreshMail(null,mailPage);
 }
@@ -2232,7 +2232,8 @@ function renderInventory(){
  function clearPlanHighlight(){if(highlighted)delete highlighted.dataset.reinforcementTarget;highlighted=null;}
  function geometry(){const r=bag.getBoundingClientRect(),style=getComputedStyle(bag);const gap=parseFloat(style.columnGap)||4,rowGap=parseFloat(style.rowGap)||4;const width=(r.width-gap*5)/6,rowHeight=(r.height-rowGap*9)/10;return {r,width,rowHeight,rowGap,stepX:width+gap,stepY:rowHeight+rowGap};}
  function destination(e){const g=geometry(),tall=isTallItem(bagDrag.item.definition?.slot);const col=Math.max(0,Math.min(5,Math.round((e.clientX-g.r.left-bagDrag.offset.x)/g.stepX))),row=Math.max(0,Math.min(tall===3?7:tall?8:9,Math.round((e.clientY-g.r.top-bagDrag.offset.y)/g.stepY)));return {cell:row*6+col,col,row,tall,g};}
- function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,inventory.capacity);}
+ function validCell(cell,tall){const start=(inventoryPage-1)*60,{used}=bagOccupancy(items.filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==bagDrag.item.bag_slot),inventory.capacity);return cell>=0&&cell<60&&(!tall||cell<54)&&rightSection(start+cell)&&fitsBag(used,start+cell,tall,inventory.capacity);}
+ function rightSection(position){return inBagSection(position,isMaterialItem(bagDrag.item.definition_id,bagDrag.item.definition),inventory.capacity);}
  function planCell(e){if(!bagDrag||!(planSources.has(bagDrag.item.definition_id)||isMarkTool(bagDrag.item.definition_id)&&!bagGuest||bagDrag.item.definition_id===WISH_ID&&!bagGuest))return null;const cell=e.target.closest?.('.inv-cell[data-item]');return cell&&cell.dataset.item!==bagDrag.item.id?cell:null;}
  bag.ondragover=e=>{
   if(!bagDrag)return;
@@ -2265,7 +2266,7 @@ function renderInventory(){
   bag.ondragover(e);
   const cell=proposed,tall=isTallItem(drag.item.definition?.slot);drag.completed=true;preview.hidden=true;proposed=null;
   if(cell!==null&&validCell(cell,tall)){const page=inventoryPage;void inventoryAction(character=>api.move(character,drag.item.id,(page-1)*60+cell),()=>'Przesunięto przedmiot na kartę '+page+'.');}
-  else status.textContent='Nie można umieścić przedmiotu tutaj. Wymagane są wolne kratki.';
+  else status.textContent=cell!==null&&!rightSection((inventoryPage-1)*60)?bagSectionText:'Nie można umieścić przedmiotu tutaj. Wymagane są wolne kratki.';
  };
  function clearTabHover(){clearTimeout(tabHoverTimer);tabHoverTimer=null;$('bagTabs').querySelectorAll('.inv-tab').forEach(b=>b.classList.remove('tab-loading'));}
  // Przytrzymanie przedmiotu nad zakładką przełącza kartę (650 ms), bez przerywania przeciągania.
@@ -2336,6 +2337,7 @@ function renderInventory(){
   const number=offset+1,button=document.createElement('button');
   button.type='button';button.className='inv-tab'+(number===page.page?' active':'');
   button.textContent=roman[offset];button.setAttribute('aria-label','Strona '+number);
+  button.title=number>3?'Zakładka na materiały':'Zakładka na przedmioty poza materiałami';
   button.setAttribute('aria-pressed',String(number===page.page));button.disabled=dimmed();button.dataset.tab=String(number);
   button.onclick=()=>{if(bagDrag)return;inventoryPage=number;renderInventory();$('bagTabs').children[offset]?.focus();};
   button.ondragenter=e=>{if((!bagDrag&&!draggedFromStore())||inventoryPage===number)return;e.preventDefault();bag.__clearTabHover();button.classList.add('tab-loading');tabHoverTimer=setTimeout(()=>{bag.__clearTabHover();if(bagDrag)bag.__switchTab(number);else{inventoryPage=number;renderInventory();}},650);};
@@ -3695,7 +3697,7 @@ function renderQuest(){
  // Jak w main: w walce fabularnej jest sam „Walcz”; przycisk z napisem etapu pojawia się dopiero po wygranej.
  $('questClaim').hidden=!q?.started||climbPending||storyFightPending(q);
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||ascensionPicker.blocked()||(upgrade&&(!$('questItem').value||!loaded));
- $('questClaim').textContent=q?.button||'Odbierz etap';
+ $('questClaim').textContent=q&&questNoRoom===questRoomKey(q)?'Zrób miejsce w ekwipunku':q?.button||'Odbierz etap';
  if(!worldQuestId&&q?.started&&q.requirementReady===false){const note=document.createElement('p');note.textContent='Wymagania etapu nie zostały jeszcze spełnione.';$('questDialog').append(note);}
  if(worldQuestId){
   $('questReturn').textContent=q&&!q.started&&!opensFight&&!editorQuest?'Odrzuć':'Zamknij';
@@ -3820,7 +3822,7 @@ async function roster(){
  await refresh();if(id()){void showTrainingPreview();void guildHeartbeat();}
 }
 const dimmed=()=>busy&&!quietRun;
-async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Dokonaj wyboru przed zatwierdzeniem.',cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Tej karty nie ma już na liście kart.',ascension_resource_missing:'Brakuje Ci co najmniej 1 punktu Boskiej KI.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Brak miejsca w ekwipunku.',orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
+async function run(fn,quiet=false){if(busy)return;busy=true;quietRun=quiet;render();$('status').textContent='';$('rosterStatus').textContent='';$('gameStatus').textContent=mapStale?mapStaleText:'';try{if(battlePollTask)await battlePollTask;await fn();}catch(e){$('status').textContent='Błąd: '+e.message;$('rosterStatus').textContent='Błąd: '+e.message;$('gameStatus').textContent=({quest_choice_required:'Dokonaj wyboru przed zatwierdzeniem.',cards_disabled:'Karty są teraz wyłączone.',card_unavailable:'Tej karty nie ma już na liście kart.',ascension_resource_missing:'Brakuje Ci co najmniej 1 punktu Boskiej KI.',fishing_active:'Trwa łowienie — przerwij je, żeby to zrobić.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',ki_store_full:'Ta karta ekwipunku energii jest pełna (60).',ki_socket_taken:'To gniazdo jest już zajęte.',ki_merge_pair:'Tych energii nie można połączyć.',ki_material_missing:'Brakuje potrzebnego przedmiotu w ekwipunku.',ki_time_full:'Czasu tej energii nie da się już wydłużyć.',ki_max_level:'Energia ma najwyższy poziom.',inventory_full:'Zrób miejsce w ekwipunku.',wrong_bag_section:bagSectionText,orb_waiting_quality:'Najpierw podnieś jakość kuli.',orb_bar_not_full:'Ten pasek nie jest jeszcze pełny.',orb_requirements:'Kula nie spełnia jeszcze wymagań jakości.',bag_slot_occupied:'Przedmiot nie mieści się w wybranym miejscu.',dungeon_level_required:'Wyzwanie Wysokiej Wieży jest dostępne od 50. poziomu.',dungeon_daily_limit:'Dzisiejsze wejście do Wysokiej Wieży zostało wykorzystane.'})[e.message]??'Błąd: '+e.message;if(!api.authenticated()){view=world=null;options('character',[]);}}finally{busy=false;quietRun=false;render();flushInteraction();}}
 // Akcje ekwipunku jak w main działają od ręki: odpowiedź serwera od razu podmienia plecak (bez wygaszania ekranu),
 // a statystyki, portfele i questy dociągamy w tle.
 async function quietAction(send){
@@ -3991,7 +3993,7 @@ const openMessages={
 function openedNote({opened,requested,stopped}){
  if(!requested)return '';
  if(!stopped)return 'Otwarto '+opened+'.';
- return 'Otwarto '+opened+' z '+requested+'. '+({inventory_full:'Plecak jest pełny.',ki_store_full:'Karta energii KI jest pełna.',chest_key_missing:'Zabrakło kluczy.'}[stopped])+' Reszta została w plecaku.';
+ return 'Otwarto '+opened+' z '+requested+'. '+({inventory_full:'Zrób miejsce w ekwipunku.',ki_store_full:'Karta energii KI jest pełna.',chest_key_missing:'Zabrakło kluczy.'}[stopped])+' Reszta została w plecaku.';
 }
 function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(!receipt)return '';
@@ -4118,7 +4120,8 @@ $('battleStop').onclick=command(()=>api.stopBattle(id(),world.battle.id));
 async function claimLoot(battleId,sell=[]){
  const character=id();
  lootRecovery={character,battleId,sell:[...sell]};lootReceipt=null;
- const receipt=await receiveBattleLoot(api,character,battleId,sell);
+ // Brak miejsca to odmowa serwera, nie przerwany odbiór: łup zostaje w podsumowaniu z wyborem sprzedaży.
+ const receipt=await receiveBattleLoot(api,character,battleId,sell).catch(error=>{if(error.message==='inventory_full')lootRecovery=null;throw error;});
  lootReceipt=receipt;lootRecovery=null;
  await refresh();void refreshParticles(true);
 }
@@ -4252,9 +4255,13 @@ $('storyBattleDialog').addEventListener('click',event=>{
 });
 $('storyBattleClose').onclick=()=>$('storyBattleDialog').close();
 // Nagroda może odblokować technikę, więc po odebraniu pobieramy listę od nowa.
+let questNoRoom=null;
+function questRoomKey(q){return [id(),q.id,q.stepIndex,...(view?.inventory?.items??[]).map(i=>i.bag_slot+':'+i.quantity)].join();}
 $('questClaim').onclick=()=>run(async()=>{const q=selectedQuest();const choices=[...$('questRewards').querySelectorAll('input[name=questChoice]')],choice=choices.find(x=>x.checked)?.value;
  if(choices.length&&!choice)throw Error('quest_choice_required');
- await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined,choice??ascensionPicker.value());await refresh();await loadCombatAndTechniques();},true);
+ await api.claimQuest(id(),q.id,q.stepIndex,q.requirement==='upgrade'?$('questItem').value:undefined,choice??ascensionPicker.value())
+  .catch(error=>{if(error.message==='inventory_full')questNoRoom=questRoomKey(q);throw error;});
+ await refresh();await loadCombatAndTechniques();},true);
 
 // Refresh only activity state; preserve selected quest, equipment and unsaved combat layout.
 setInterval(()=>{
@@ -4581,7 +4588,7 @@ async function refreshDaily(claim=null){
   $('dailyStatus').textContent=atTop?bought:!buying&&claim?'Nagroda rozliczona.':'';
   if(claim)await syncView();
  }catch(e){
-  const errors={shop_limit:'Wyczerpano limit tej oferty.',shop_price_conflict:'Cena uległa zmianie. Odśwież oferty.',shop_unavailable:'Oferta niedostępna.',insufficient_funds:'Za mało Smoczych Monet.',inventory_full:'Brak miejsca w plecaku.'};
+  const errors={shop_limit:'Wyczerpano limit tej oferty.',shop_price_conflict:'Cena uległa zmianie. Odśwież oferty.',shop_unavailable:'Oferta niedostępna.',insufficient_funds:'Za mało Smoczych Monet.',inventory_full:'Zrób miejsce w ekwipunku.'};
   if(claim?.buy&&errors[e.message])pendingShopOps.delete(character+claim.offer.key);
   if(current())$(claim?.buy&&claim.offer.key!=='tarcza-serii'?'shopFeedback':'dailyStatus').textContent=errors[e.message]??'Nie udało się rozliczyć aktywności. '+e.message;
  }

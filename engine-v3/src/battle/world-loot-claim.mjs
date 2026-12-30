@@ -26,8 +26,6 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
   if(!Array.isArray(sell)||sell.some(i=>!Number.isSafeInteger(i)||i<0||i>=loot.length)||new Set(sell).size!==sell.length)throw Error('Invalid sale selection');
   const selected=new Set(sell);let soldGold=0n;
   const items=[];
-  const {rows:occupied}=await c.query('SELECT bag_slot FROM inventory_items WHERE character_id=$1 AND bag_slot>=0 AND bag_slot<$2',[characterId,defaultBagCapacity]);
-  let freeSlots=defaultBagCapacity-occupied.length;
   const grants=[],particleGrants=[];
   for(const [index,item] of loot.entries()){
    if(!Number.isSafeInteger(item.quantity)||item.quantity<1)throw Error('Invalid pending loot quantity');
@@ -36,16 +34,12 @@ export async function claimWorldLoot(pool,{characterId,battleId,sell=[],accountI
    }
    // Cząsteczki nie zajmują miejsca w plecaku: idą do licznika postaci przy odbiorze.
    if(isParticleDrop(item.definitionId)){particleGrants.push(item);continue;}
-   // Reject impossible non-stackable claims before allocating a large batch.
    const {rows:[definition]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[row.revision_id,item.definitionId]);
    if(!definition)throw Error('Missing loot item definition');
    if(typeof definition.data.stackable!=='boolean'||!Array.isArray(definition.data.qualityIds)||!definition.data.qualityIds.includes(item.qualityId))throw Error('Invalid item definition or quality');
-   const needed=definition.data.stackable?Math.ceil(item.quantity/1000000):item.quantity;
-   if(needed>freeSlots)throw Error('Inventory full');
-   freeSlots-=needed;
    grants.push(item);
   }
-  // Validate the entire claim before performing any inventory inserts.
+  // Validate the entire claim before performing any inventory inserts; a full bag rolls all of them back.
   for(const item of grants){
    let remaining=item.quantity;
    while(remaining>0){

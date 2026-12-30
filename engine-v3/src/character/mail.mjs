@@ -1,4 +1,4 @@
-import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {grantItem,restoreStack,defaultBagCapacity} from '../inventory/repository.mjs';
 import {chatText} from './chat.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const mailPageSize=10,mailKinds=['message','report','system'];
@@ -63,18 +63,35 @@ export async function deleteMail(pool,accountId,id,ids){
  if(typeof id!=='string'||!uuid.test(id)||!Array.isArray(ids)||!ids.length||ids.length>mailPageSize||ids.some(x=>typeof x!=='string'||!uuid.test(x)))throw Error('invalid_request');
  const own=await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
  if(!own.rowCount)throw Error('not_found');
- const mine=await pool.query('DELETE FROM character_mail WHERE recipient_id=$1 AND id=ANY($2::uuid[]) RETURNING id',[id,ids]);
+ // Przesyłki bez terminu (nagrody i rzeczy przy pełnym plecaku) znikają dopiero po odebraniu.
+ const mine=await pool.query("DELETE FROM character_mail WHERE recipient_id=$1 AND id=ANY($2::uuid[]) AND NOT (attachment IS NOT NULL AND claimed_at IS NULL AND expires_at='infinity') RETURNING id",[id,ids]);
  const support=await pool.query("DELETE FROM support_mail WHERE id=ANY($2::uuid[]) AND EXISTS(SELECT 1 FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin')) RETURNING id",[accountId,ids]);
  return {deleted:mine.rowCount+support.rowCount};
 }
 // Internal server operation. The caller is responsible for authorizing the sender and validating attachment definitions.
-export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,action=null,kind=senderId===null?'system':'message'}){
+export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,action=null,kind=senderId===null?'system':'message',keep=false}){
  if(typeof recipientId!=='string'||!uuid.test(recipientId)||typeof senderLabel!=='string'||senderLabel.length<1||senderLabel.length>64||typeof subject!=='string'||!subject.trim()||subject.length>200||typeof body!=='string'||body.length>10000)throw Error('invalid_request');
  if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId))||!mailKinds.includes(kind))throw Error('invalid_request');
- const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind,action) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8::jsonb) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind,action===null?null:JSON.stringify(action)]);
+ const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind,action,expires_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8::jsonb,CASE WHEN $9 THEN \'infinity\'::timestamptz ELSE now()+interval \'14 days\' END) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind,action===null?null:JSON.stringify(action),keep]);
  return message;
 }
 
+// Nagroda bez okna: do plecaka, a gdy jej część jest pełna, na pocztę bez terminu ważności.
+export async function grantOrMail(c,{characterId,revisionId,definitionId,qualityId,quantity,bound=false,enhancement=0,senderLabel,subject='Nagroda czeka na poczcie'}){
+ try{
+  const items=await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity,bound});
+  if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),characterId,enhancement]);
+  return items;
+ }catch(e){
+  if(e.message!=='Inventory full')throw e;
+  const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,definitionId]);
+  // Jedna przesyłka to jedno pole przy odbiorze: stos materiału albo jedna sztuka sprzętu.
+  const step=def.data.stackable?4000:1;
+  for(let left=quantity;left>0;left-=step)await deliverMail(c,{recipientId:characterId,senderLabel,subject,body:(def.data.name??definitionId)+' — brak wolnego miejsca w ekwipunku. Zrób miejsce i odbierz załącznik.',keep:true,
+   attachment:/** @type {any} */({definitionId,qualityId,quantity:Math.min(left,step),...bound&&{bound},...enhancement&&{enhancement}})});
+  return [];
+ }
+}
 // Wiadomość od gracza do gracza (przycisk na cudzym profilu). Bez załączników.
 export async function sendPlayerMail(pool,accountId,id,input){
  const subject=chatText(input?.subject),body=typeof input?.body==='string'?input.body.trim():'';
@@ -119,10 +136,13 @@ export async function claimMailAttachment(pool,accountId,id,messageId){
   if(!m.attachment)throw Error('mail_no_attachment');
   if(m.claimed_at){await c.query('COMMIT');return {ok:true,replayed:true};}
   const a=m.attachment;
-  if(typeof a.definitionId!=='string'||typeof a.qualityId!=='string'||!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>4000)throw Error('mail_invalid_attachment');
+  // rows ma tylko przesyłka z migracji zakładek (pisze ją serwer), z ilością ponad limit nagród.
+  if(typeof a.definitionId!=='string'||typeof a.qualityId!=='string'||!a.rows&&(!Number.isSafeInteger(a.quantity)||a.quantity<1||a.quantity>4000))throw Error('mail_invalid_attachment');
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('mail_invalid_attachment');
-  const items=await grantItem(c,{characterId:id,revisionId:revision.id,definitionId:a.definitionId,qualityId:a.qualityId,quantity:a.quantity,capacity:defaultBagCapacity,upgradeLevel:a.upgradeLevel??0});
+  const items=a.rows?await restoreStack(c,{characterId:id,revisionId:revision.id,attachment:a})
+   :await grantItem(c,{characterId:id,revisionId:revision.id,definitionId:a.definitionId,qualityId:a.qualityId,quantity:a.quantity,capacity:defaultBagCapacity,upgradeLevel:a.upgradeLevel??0,bound:!!a.bound});
+  if(a.enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),id,a.enhancement]);
   await c.query('UPDATE character_mail SET claimed_at=now(),read_at=COALESCE(read_at,now()) WHERE id=$1',[messageId]);
   await c.query('COMMIT');return {ok:true,items};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

@@ -39,6 +39,6 @@ test('shop and chest receipts preserve exact rewards and debit once',async()=>{
   assert.deepEqual(forestReward.rewards,[{definitionId:'george',quantity:1}]);
   assert.equal((await open(chest.id,chestOperation)).replayed,true);
   const {rows:collected}=await pool.query("SELECT definition_id,quality_id,quantity,bag_slot FROM inventory_items WHERE character_id=$1 AND definition_id IN ('skrzynia-lesnego-wojownika','george')",[hero.id]);
-  assert.deepEqual(collected,[{definition_id:'george',quality_id:'common',quantity:'1',bag_slot:10}]);
+  assert.deepEqual(collected,[{definition_id:'george',quality_id:'common',quantity:'1',bag_slot:180}]);
  }finally{await pool.end();}
 });

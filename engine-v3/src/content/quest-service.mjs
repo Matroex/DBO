@@ -24,6 +24,7 @@ import {loadSpiritTotal} from '../character/spirit.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {defaultItemQuality} from './item-definition.mjs';
 import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {grantOrMail} from '../character/mail.mjs';
 import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
 import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -133,7 +134,8 @@ async function choiceRewards(c,revisionId,rewards,characterId){
  const {rows:[hero]}=await c.query("SELECT h.race_id,EXISTS(SELECT 1 FROM character_techniques t JOIN content_definitions d ON d.kind='technique' AND d.definition_id=t.technique_id JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE t.character_id=h.id AND d.data->>'replaces'=ANY($2::text[])) AS taken FROM characters h WHERE h.id=$1",[characterId,pairs.map(r=>r.replaces)]);
  return new Set(hero?.taken?[]:pairs.filter(r=>raceAllowed(r.data,hero?.race_id)).map(r=>r.definition_id));
 }
-export async function grant(c,p,reward){
+// mail: nagroda przyznawana bez kliknięcia gracza, więc przy pełnym plecaku idzie pocztą zamiast odrzucać akcję.
+export async function grant(c,p,reward,{mail=false}={}){
  const {type,amount}=reward;
  // Nagroda innej rasy przepada bez błędu: etap zalicza się jak zwykle.
  if(reward.race!==undefined&&!(await c.query('SELECT 1 FROM characters WHERE id=$1 AND race_id=$2',[p.character_id,reward.race])).rowCount)return;
@@ -173,7 +175,8 @@ export async function grant(c,p,reward){
  if(type==='random-orb'){
   // „Losowa kula”: jedna z pięciu po 20%.
   const ids=Object.keys(orbAttributes);
-  await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:ids[randomInt(ids.length)],qualityId:'common',quantity:amount,capacity:defaultBagCapacity,bound:true});
+  const give={characterId:p.character_id,revisionId:p.revision_id,definitionId:ids[randomInt(ids.length)],qualityId:'common',quantity:amount,bound:true};
+  await (mail?grantOrMail(c,{...give,senderLabel:'Zadania'}):grantItem(c,{...give,capacity:defaultBagCapacity}));
   return;
  }
  if(type==='technique-unlock'){
@@ -185,7 +188,9 @@ export async function grant(c,p,reward){
   if(!qualityId||amount<1)throw Error('quest_reward_unsupported');
   const enhancement=reward.enhancement??0;
   if(!Number.isSafeInteger(enhancement)||enhancement<0||enhancement>10||(enhancement&&def.data.stackable))throw Error('quest_reward_unsupported');
-  const items=await grantItem(c,{characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,capacity:defaultBagCapacity,bound:true});
+  const give={characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,bound:true};
+  if(mail){await grantOrMail(c,{...give,enhancement,senderLabel:'Zadania'});return;}
+  const items=await grantItem(c,{...give,capacity:defaultBagCapacity});
   for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,enhancement]);
   return;
  }
@@ -220,7 +225,7 @@ export async function advanceLootQuests(c,characterId,itemIds){
   if(stepRewards(s).some(r=>r.type===ascension))continue;
   if((await choiceRewards(c,p.revision_id,stepRewards(s),characterId)).size)continue;
   await c.query('INSERT INTO character_quest_step_claims(character_id,quest_id,step_index) VALUES($1,$2,$3)',[characterId,p.quest_id,p.step_index]);
-  for(const reward of stepRewards(s))await grant(c,p,reward);
+  for(const reward of stepRewards(s))await grant(c,p,reward,{mail:true});
   await advanceStep(c,p,p.total_steps);
  }
 }
@@ -403,7 +408,7 @@ export class QuestService{
     if(s.climb?.rewardOnClear===true){
      const options=await choiceRewards(c,p.revision_id,s.rewards??[],characterId);
      // Formę do wyboru daje dopiero „Odbierz etap”.
-     for(const reward of s.rewards??[])if(!options.has(reward.item)&&reward.type!==ascension)await grant(c,p,reward);
+     for(const reward of s.rewards??[])if(!options.has(reward.item)&&reward.type!==ascension)await grant(c,p,reward,{mail:true});
     }
    }
    return {sessionId,state};

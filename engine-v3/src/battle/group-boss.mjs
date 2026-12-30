@@ -10,7 +10,7 @@ import {addMedalProgress} from '../character/medals.mjs';
 import {addRebirthCounter} from '../character/rebirth-counters.mjs';
 import {isParticleDrop,particleIdOf,addParticles} from '../character/particles.mjs';
 import {advanceLootQuests} from '../content/quest-service.mjs';
-import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {grantOrMail} from '../character/mail.mjs';
 import {validateGroupBosses} from '../content/world-boss-rules.mjs';
 import {memoizeReads} from '../db/read-memo.mjs';
 import {loadChestRules,rollBossChests,rollChestDrops} from '../content/chest-rules.mjs';
@@ -225,7 +225,7 @@ export async function claimGroupBossReward(pool,{characterId,accountId,bossId,cy
   const taken=[];
   for(const entry of loot){
    if(isParticleDrop(entry.definitionId)){await addParticles(c,characterId,particleIdOf(entry.definitionId),entry.quantity);continue;}
-   for(let left=entry.quantity;left>0;left-=1000000)await grantItem(c,{characterId,revisionId:row.revision_id,definitionId:entry.definitionId,qualityId:entry.qualityId,quantity:Math.min(left,1000000),capacity:defaultBagCapacity});
+   for(let left=entry.quantity;left>0;left-=1000000)await grantOrMail(c,{characterId,revisionId:row.revision_id,definitionId:entry.definitionId,qualityId:entry.qualityId,quantity:Math.min(left,1000000),senderLabel:'Bossowie grupowi'});
    taken.push(entry);
   }
   await addMedalProgress(c,characterId,'loot_items',taken.reduce((n,i)=>n+i.quantity,0));
@@ -256,7 +256,6 @@ export function groupBossHandler(auth,pool,catalog){
    try{await claimGroupBossReward(pool,{characterId,accountId:account.id,bossId:input.bossId,cycle:input.cycle});}
    catch(e){
     if(e.message==='group_boss_no_reward')return reply(409,{error:e.message});
-    if(e.message==='Inventory full')return reply(409,{error:'inventory_full'});
     throw e;
    }
   }

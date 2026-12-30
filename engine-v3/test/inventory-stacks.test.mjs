@@ -14,5 +14,11 @@ test('an upgraded piece keeps the cell and the rest of the stack moves to the ne
 });
 test('materials merge into one row with the total quantity',()=>{
  const material=extra=>({definition_id:'ore',definition:{slot:'materiał',stackable:true},...extra});
- assert.deepEqual(planRestack([row('a',3,material({quantity:'10'})),row('b',9,material({quantity:'2'}))]),{moves:[],merges:[{id:'a',quantity:'12',remove:['b']}]});
+ assert.deepEqual(planRestack([row('a',183,material({quantity:'10'})),row('b',189,material({quantity:'2'}))]),{moves:[],merges:[{id:'a',quantity:'12',remove:['b']}]});
+});
+test('a thing in the wrong part moves to its own part, and stays put when that part is full',()=>{
+ const ore=row('ore',3,{definition_id:'ore',definition:{slot:'materiał',stackable:true}});
+ assert.deepEqual(planRestack([ore]).moves,[{id:'ore',bag_slot:180}]);
+ const full=Array.from({length:180},(_,i)=>row('p'+i,i,{attributes:{n:i}}));
+ assert.deepEqual(planRestack([...full,row('extra',200)]),{moves:[],merges:[]});
 });

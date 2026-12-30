@@ -1,10 +1,10 @@
 // Bulma: rozmowa w panelu po prawej, okna magazynu i ekwipunku obok siebie oraz okno kapsuły w ekwipunku.
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
 import {npcBox,npcGoal,npcRewards} from '/hunter-panel.mjs';
-import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
+import {bagPage,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText} from '/inventory-view.mjs';
 export {capsuleItemId} from '/storage-rules.mjs';
 
-const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',storage_full:'Brak miejsca w schowku.',cell_occupied:'To miejsce jest zajęte.',item_bound:'Tego przedmiotu nie można tam schować.',item_unavailable:'Tego przedmiotu już tam nie ma.',keeper_too_far:'Podejdź bliżej Bulmy.',keeper_unavailable:'Bulma jest teraz niedostępna.',warehouse_locked:'Najpierw opłać magazyn.',warehouse_page_locked:'Zakładki V i VI odblokujesz w Sklepie Premium.',no_capsule:'Ta postać nie ma jeszcze kapsuły.',no_capsule_ingredient:'Nie masz wymaganego przedmiotu.',capsule_maxed:'Kapsuła jest w pełni ulepszona.',storage_changed:'Stan kapsuły się zmienił. Spróbuj jeszcze raz.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Zrób miejsce w ekwipunku.',wrong_bag_section:bagSectionText,storage_full:'Brak miejsca w schowku.',cell_occupied:'To miejsce jest zajęte.',item_bound:'Tego przedmiotu nie można tam schować.',item_unavailable:'Tego przedmiotu już tam nie ma.',keeper_too_far:'Podejdź bliżej Bulmy.',keeper_unavailable:'Bulma jest teraz niedostępna.',warehouse_locked:'Najpierw opłać magazyn.',warehouse_page_locked:'Zakładki V i VI odblokujesz w Sklepie Premium.',no_capsule:'Ta postać nie ma jeszcze kapsuły.',no_capsule_ingredient:'Nie masz wymaganego przedmiotu.',capsule_maxed:'Kapsuła jest w pełni ulepszona.',storage_changed:'Stan kapsuły się zmienił. Spróbuj jeszcze raz.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 const explain=e=>errors[e.message]??'Nie udało się połączyć z serwerem.';
 const storeType='application/x-dbo-store',bagType='application/x-dbo-item';
 const coins=n=>BigInt(n).toLocaleString('pl-PL')+' złota';
@@ -47,7 +47,7 @@ function dropSpot(grid,e,drag,{place,rows,start,capacity,locked=[]}){
  const offset=drag.offset??{x:size.width/2,y:size.height/2},clamp=(n,max)=>Math.max(0,Math.min(max,n));
  const col=clamp(Math.round((e.clientX-box.left-offset.x)/stepX),5),line=clamp(Math.round((e.clientY-box.top-offset.y)/stepY),Math.ceil(count/6)-(tall?2:1));
  const index=line*6+col,others=rows.filter(row=>row.bag_slot>=start&&row.bag_slot<start+60&&(drag.from!==place||row.bag_slot!==drag.row.bag_slot));
- const valid=index<count&&(!tall||index+6*(tall===3?2:1)<count)&&fitsBag(new Set([...bagOccupancy(others,capacity).used,...locked]),start+index,tall,capacity);
+ const valid=index<count&&(!tall||index+6*(tall===3?2:1)<count)&&(place!=='bag'||inBagSection(start+index,isMaterialItem(drag.row.definition_id,drag.row.definition),capacity))&&fitsBag(new Set([...bagOccupancy(others,capacity).used,...locked]),start+index,tall,capacity);
  return {cell:start+index,valid,style:{left:col*stepX+'px',top:line*stepY+'px',width:size.width+'px',height:size.height*(tall?2:1)+(tall?gapY:0)+'px'}};
 }
 // Upuszczenie na okno: nad siatką decyduje podświetlone pole, obok niej serwer bierze pierwsze wolne.

@@ -4,9 +4,8 @@ import {randomUUID} from 'node:crypto';
 import {tournamentClock,tournamentCategory,tournamentGoldReward} from './tournament-rules.mjs';
 import {buildTournamentBracket,loadTournamentCombatRules} from './tournament-bracket.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
-import {deliverMail} from '../character/mail.mjs';
+import {grantOrMail} from '../character/mail.mjs';
 import {addMedalProgress} from '../character/medals.mjs';
 import {recordOrbDuel,duelDamage} from '../inventory/ki-orb.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
@@ -40,16 +39,7 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
    if(rules.premium>0)await changeWallet(c,{characterId,currencyId:'dragon_coin',delta:await dragonReward(c,characterId,rules.premium),operationId:t.id,reason:'tournament_win'});
    await changeDashboardMetric(c,{characterId,metric:'tournaments',delta:1n,operationId:t.id});
    await addMedalProgress(c,characterId,'tournaments');
-   // Keep the legacy direct inventory grant; mail is a fallback when the bag is full.
-   await c.query('SAVEPOINT tournament_chest');
-   try{
-    await grantItem(c,{characterId,revisionId:t.revision_id,definitionId:rules.chest,qualityId,quantity:1,capacity:defaultBagCapacity});
-   }catch(e){
-    await c.query('ROLLBACK TO SAVEPOINT tournament_chest');
-    if(e.message!=='Inventory full')throw e;
-    await deliverMail(c,{recipientId:characterId,senderLabel:'Turniej',subject:'Nagroda za zwycięstwo',body:'Skrzynka turniejowa — brak wolnego miejsca w ekwipunku.',attachment:{definitionId:rules.chest,qualityId,quantity:1}});
-   }
-   await c.query('RELEASE SAVEPOINT tournament_chest');
+   await grantOrMail(c,{characterId,revisionId:t.revision_id,definitionId:rules.chest,qualityId,quantity:1,senderLabel:'Turniej',subject:'Nagroda za zwycięstwo'});
    await c.query('INSERT INTO tournament_awards(tournament_id,character_id) VALUES($1,$2)',[t.id,characterId]);
   }
   // Daily quest PvP: każda wygrana walka turniejowa (NPC nie mają zadań).

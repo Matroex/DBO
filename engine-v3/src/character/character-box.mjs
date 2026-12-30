@@ -72,7 +72,7 @@ export async function packCharacter(c,{accountId,characterId,itemId,targetId,nam
   const attributes=JSON.stringify({characterBox:token});
   if(BigInt(item.quantity)===1n)await c.query('UPDATE inventory_items SET attributes=$2::jsonb WHERE id=$1',[item.id,attributes]);
   else{
-   const slot=await nextBagCell(c,{characterId,slot:'uzytkowy'});
+   const slot=await nextBagCell(c,{characterId,definitionId:boxItemId,slot:'uzytkowy'});
    await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[item.id]);
    await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,$2,$3,1,$4,$5::jsonb)',[characterId,boxItemId,item.quality_id,slot,attributes]);
   }

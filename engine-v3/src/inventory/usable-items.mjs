@@ -17,7 +17,7 @@ import {titleSlot} from '../character/titles.mjs';
 import {boxItemId} from '../character/character-box-id.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {grantItem,defaultBagCapacity,nextBagCell,loadBagRows,stackRows,stackTotal} from './repository.mjs';
-import {allocateBagCells,bagOccupancy,isTallItem} from '../client/inventory-view.mjs';
+import {allocateBagCells,bagOccupancy,isTallItem,bagSection,isMaterialItem} from '../client/inventory-view.mjs';
 import {loadHighTowerRules,towerChestId} from '../content/high-tower-rules.mjs';
 import {markBagId,markItemId} from '../client/marks.mjs';
 import {rollMarkFromBag} from '../content/mark-rules.mjs';
@@ -66,7 +66,7 @@ export async function add(c,characterId,revisionId,definitionId,quantity,preferr
   }
  }
  if(preferred!==null){
-  const slot=await nextBagCell(c,{characterId,revisionId,slot:data.slot,preferred});
+  const slot=await nextBagCell(c,{characterId,revisionId,definitionId,slot:data.slot,preferred});
   await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,$2,$3,$4,$5,$6::jsonb)',[characterId,definitionId,qualityId,quantity,slot,bound?'{"dragonBound":true}':'{}']);return;
  }
  await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity,bound});
@@ -171,11 +171,16 @@ async function openOne(c,{characterId,itemId,roll}){
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
 }
-// Wolne pole pod największą z możliwych nagród.
+// Wolne pole pod największą z możliwych nagród, w każdej części plecaka, do której pula może trafić.
 async function assertBagRoom(c,characterId,revisionId,itemIds){
- const {rows}=await c.query("SELECT data->>'slot' AS slot FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2)",[revisionId,itemIds]);
- const tallest=rows.map(r=>isTallItem(r.slot)).reduce((a,b)=>Number(b)>Number(a)?b:a,false);
- if(!allocateBagCells(bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity).used,tallest,1,defaultBagCapacity).length)throw Error('Inventory full');
+ const {rows}=await c.query("SELECT definition_id,data->>'slot' AS slot FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2)",[revisionId,itemIds]);
+ const {used}=bagOccupancy(await loadBagRows(c,characterId,revisionId),defaultBagCapacity);
+ for(const material of [false,true]){
+  const part=rows.filter(r=>isMaterialItem(r.definition_id,r)===material);
+  if(!part.length)continue;
+  const tallest=part.map(r=>isTallItem(r.slot)).reduce((a,b)=>Number(b)>Number(a)?b:a,false),[start,end]=bagSection(material);
+  if(!allocateBagCells(new Set(used),tallest,1,end,start).length)throw Error('Inventory full');
+ }
 }
 const consumeOne=(c,row)=>BigInt(row.quantity)===1n?c.query('DELETE FROM inventory_items WHERE id=$1',[row.id]):c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[row.id,(BigInt(row.quantity)-1n).toString()]);
 // Karty i Boostery nie trafiają do plecaka, tylko do albumu. Wyłączony system niczego nie zużywa.

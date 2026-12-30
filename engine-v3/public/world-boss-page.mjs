@@ -45,7 +45,7 @@ export function initWorldBossPage({api,characterId,travel,openWorld,claimed}){
   button.onclick=async()=>{
    const hero=characterId();button.disabled=true;
    try{group=await api.claimGroupBoss(hero,reward.bossId,reward.cycle);if(hero!==characterId())return;render();claimed();}
-   catch(error){button.disabled=false;$('groupBossStatus').textContent=error.message==='inventory_full'?'Brak miejsca w plecaku.':error.message==='group_boss_no_reward'?'Ta nagroda została już odebrana.':'Nie udało się odebrać nagrody.';}
+   catch(error){button.disabled=false;$('groupBossStatus').textContent=error.message==='group_boss_no_reward'?'Ta nagroda została już odebrana.':'Nie udało się odebrać nagrody.';}
   };
   row.append(button);return row;
  }

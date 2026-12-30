@@ -2,7 +2,7 @@
 import {npcBox} from '/hunter-panel.mjs';
 import {hideItemPopups,setDragging} from '/legacy-ui.mjs';
 import {allocateBagCells,isTallItem} from '/inventory-view.mjs';
-const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',trader_too_far:'Podejdź bliżej handlarza.',trader_unavailable:'Ten handlarz jest teraz niedostępny.',item_unavailable:'Tego przedmiotu już nie ma.',item_not_sellable:'Tego przedmiotu nie można sprzedać.',price_changed:'Cena lub ilość się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Zrób miejsce w ekwipunku.',trader_too_far:'Podejdź bliżej handlarza.',trader_unavailable:'Ten handlarz jest teraz niedostępny.',item_unavailable:'Tego przedmiotu już nie ma.',item_not_sellable:'Tego przedmiotu nie można sprzedać.',price_changed:'Cena lub ilość się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 export const maxBuy=1000;
 // Energie KI (od epickiej) mają stałą cenę; serwer sprawdza ją sam.
 export const kiSellPrice=100;

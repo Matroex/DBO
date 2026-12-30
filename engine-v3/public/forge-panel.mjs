@@ -2,7 +2,7 @@
 import {npcBox} from '/hunter-panel.mjs';
 import {itemArtMarkup} from '/legacy-ui.mjs';
 import {exchangeCost} from '/forge-rules.mjs';
-const errors={not_enough_gold:'Masz za mało złota.',not_enough_dust:'Masz za mało pyłu.',inventory_full:'Brak miejsca w ekwipunku.',smith_too_far:'Podejdź bliżej kowala.',smith_unavailable:'Ten kowal jest teraz niedostępny.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
+const errors={not_enough_gold:'Masz za mało złota.',not_enough_dust:'Masz za mało pyłu.',inventory_full:'Zrób miejsce w ekwipunku.',smith_too_far:'Podejdź bliżej kowala.',smith_unavailable:'Ten kowal jest teraz niedostępny.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',travel_active:'Postać leci.',shop_busy:'Najpierw zakończ walkę.',world_publication_busy:'Mapy są właśnie publikowane. Spróbuj za chwilę.'};
 export const maxExchange=1000;
 const number=n=>BigInt(n).toLocaleString('pl-PL');
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};

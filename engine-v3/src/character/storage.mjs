@@ -7,7 +7,7 @@ import {hasEffect,warehouseExtraId} from './premium-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {consumeMaterials} from '../inventory/upgrade.mjs';
 import {isBound,grantItem,restackBag,stackKey,defaultBagCapacity} from '../inventory/repository.mjs';
-import {bagOccupancy,fitsBag,allocateBagCells,isTallItem,lowerCells} from '../client/inventory-view.mjs';
+import {bagOccupancy,fitsBag,allocateBagCells,isTallItem,lowerCells,bagSection,isMaterialItem} from '../client/inventory-view.mjs';
 import {itemDefinitionView,itemTooltipView,loadItemViewRules} from '../inventory/item-view.mjs';
 import {describeBoxes} from './character-box.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
@@ -17,14 +17,14 @@ const fields='id,definition_id,quality_id,upgrade_level,quantity,attributes';
 const owners={warehouse:'account_id',capsule:'character_id'};
 
 // Pole docelowe dla całego stosu: identyczny stos, wskazane pole albo pierwsze wolne.
-export function placeStack(target,moving,cell,capacity,locked=[]){
+export function placeStack(target,moving,cell,capacity,locked=[],start=0){
  const key=stackKey(moving),tall=isTallItem(moving.definition?.slot);
  const {used}=bagOccupancy(target.map(row=>({bag_slot:row.cell,definition:row.definition})),capacity);
  for(const n of locked)used.add(n);
  if(cell===null){
-  const same=target.find(row=>row.cell<capacity&&!locked.includes(row.cell)&&stackKey(row)===key);
+  const same=target.find(row=>row.cell>=start&&row.cell<capacity&&!locked.includes(row.cell)&&stackKey(row)===key);
   if(same)return same.cell;
-  const [free]=allocateBagCells(used,tall,1,capacity);
+  const [free]=allocateBagCells(used,tall,1,capacity,start);
   if(free===undefined)throw Error('storage_full');
   return free;
  }
@@ -70,7 +70,10 @@ export async function moveStored(c,{characterId,box,owner,capacity,locked=[],fro
  if(to!=='bag'&&stack.some(row=>to==='warehouse'&&isBound(row.attributes)||!tradeable(row.definition_id,row.definition)))throw Error('item_bound');
  const target=from===to?source.filter(row=>row.cell!==item.cell):await rowsIn(c,to,characterId,owner);
  let goal;
- try{goal=placeStack(target,item,cell,to==='bag'?defaultBagCapacity:capacity,to==='bag'?[]:locked);}
+ // Plecak dzieli się na części, magazyn i kapsuła nie.
+ const [start,end]=to==='bag'?bagSection(isMaterialItem(item.definition_id,item.definition)):[0,capacity];
+ if(to==='bag'&&cell!==null&&(cell<start||cell>=end))throw Error('wrong_bag_section');
+ try{goal=placeStack(target,item,cell,end,to==='bag'?[]:locked,start);}
  catch(e){throw to==='bag'&&e.message==='storage_full'?Error('Inventory full'):e;}
  if(from===to){
   if(from!=='bag')await c.query('UPDATE stored_items SET cell=$2 WHERE id=ANY($1::uuid[])',[ids,goal]);

@@ -118,7 +118,7 @@ test('opening many and destroying a chosen quantity never exceed the stack',asyn
   // Jedno wolne pole: jedna skrzynia się otwiera, reszta czeka. Zapychacze różnią się, żeby porządkowanie ich nie połączyło.
   await clear();
   const box=await give('skrzynia-lesnego-wojownika',6,0);
-  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) SELECT $1,'malz','common',1,g,jsonb_build_object('n',g) FROM generate_series(1,5999) g WHERE g<>2",[id]);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) SELECT $1,'malz','common',1,g,jsonb_build_object('n',g) FROM generate_series(1,5999) g WHERE g<>182",[id]); // George to materiał, więc wolne pole musi być w IV–VI.
   const partial=(await open(box,5)).body.receipt;
   assert.deepEqual([partial.opened,partial.stopped,partial.rewards],[1,'inventory_full',[{definitionId:'george',quantity:1}]]);
   assert.equal(await count('skrzynia-lesnego-wojownika'),5);
