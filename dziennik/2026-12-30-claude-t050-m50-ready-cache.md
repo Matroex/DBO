@@ -1,4 +1,5 @@
 # [M50] /ready nie pobiera całego świata przy każdym wywołaniu
-Harness: engine-v3/test/online-ready-cache-db.integration.mjs
+Harness: engine-v3/test/online-ready-cache-db.integration.mjs, engine-v3/test/runtime-readiness.test.mjs
 Nauka: gotowość (`/ready`, `/runtime`) nie ma TTL. Każde sprawdzenie pyta bazę o id aktywnej publikacji, zatwierdzone mapy i listę migracji, więc nową publikację i pad bazy widać od razu; świat pobiera dopiero po zmianie publikacji, a równoległe wywołania dzielą jedno sprawdzenie (`src/db/share-in-flight.mjs`).
 Zrobione: `onlineWorldReady` korzysta z `createPublishedWorldCatalog`, katalog migracji czytany raz na proces. Pomiar (26 map, snapshot 199 tys. znaków, 5 przebiegów na stronę, mediany): pojedyncze `/ready` p50 13,1 → 4,1 ms; 50 równoległych p50 253 → 14 ms, CPU serwera 4,9 → 0,22 ms na żądanie. Zostaje: brak limitu żądań na publicznych endpointach (poza zadaniem).
+Po recenzji: współdzielone sprawdzenie bez limitu czasu wieszało `/ready` dla wszystkich, gdy baza nie odpowiadała (`statement_timeout` działa tylko po stronie serwera bazy). Zapytania gotowości mają teraz `query_timeout` 5 s (`src/db/bounded-query.mjs`); test przez proxy TCP gubi bajty i sprawdza 503 oraz powrót do 200.

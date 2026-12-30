@@ -1,4 +1,5 @@
 import {readdir} from 'node:fs/promises';
+import {boundedQuery} from './db/bounded-query.mjs';
 import {shareInFlight} from './db/share-in-flight.mjs';
 // Pliki migracji nie zmieniają się w trakcie działania procesu, więc katalog czytamy raz. Nieudany odczyt powtarzamy.
 let installed=null;
@@ -11,7 +12,7 @@ export const databaseReady=shareInFlight(async pool=>{
  if(!pool)return false;
  try{
   const versions=await installedVersions();
-  const {rows}=await pool.query('SELECT version FROM schema_migrations');
+  const {rows}=await boundedQuery(pool).query('SELECT version FROM schema_migrations');
   const applied=new Set(rows.map(row=>row.version));
   return applied.size===versions.length&&versions.every(version=>applied.has(version));
  }catch{return false;}

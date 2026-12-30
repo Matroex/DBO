@@ -1,6 +1,7 @@
 import {starterWorldPosition} from './battle/world-starter-position.mjs';
 import {isIP} from 'node:net';
 import {createPublishedWorldCatalog} from './battle/world-published-catalog.mjs';
+import {boundedQuery} from './db/bounded-query.mjs';
 import {shareInFlight} from './db/share-in-flight.mjs';
 import {validateWorldStep} from './battle/world-movement.mjs';
 export function readRuntimeOptions(env){
@@ -27,7 +28,7 @@ export const onlineWorldReady=shareInFlight(async pool=>{
  if(!pool)return false;
  try{
   let world=worlds.get(pool);
-  if(!world)worlds.set(pool,world=createPublishedWorldCatalog(pool,noPublication));
+  if(!world)worlds.set(pool,world=createPublishedWorldCatalog(boundedQuery(pool),noPublication));
   const geometry=await world.loadGeometry(null,starterWorldPosition.mapId);
   if(!geometry?.complete)return false;
   validateWorldStep(geometry,starterWorldPosition,starterWorldPosition,1);
