@@ -27,3 +27,10 @@ test('a backlog is drained in repeated passes until the battle is current',async
  await new Promise(r=>setTimeout(r,400));await stop();
  assert.equal(passes,3);
 });
+
+test('around midnight in Warsaw idle battles go back to the short threshold',async()=>{
+ const thresholds=async at=>{let params;await settleStaleWorldBattles({query:async(sql,values)=>{params=values;return {rows:[]};}},{},{now:()=>at});return [at-params[0],at-params[1]];};
+ assert.deepEqual(await thresholds(Date.parse('2026-12-30T12:00:00+01:00')),[30000,300000]);
+ assert.deepEqual(await thresholds(Date.parse('2026-12-30T23:57:00+01:00')),[30000,30000]);
+ assert.deepEqual(await thresholds(Date.parse('2026-12-31T00:03:00+01:00')),[30000,30000]);
+});
