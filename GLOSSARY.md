@@ -154,6 +154,11 @@ Ważona część wykonanych celów kategorii; im większa, tym mniej statystyk p
 
 **Esencja**:
 Przedmiot PvP z pokonanego World Bossa, zakładany na jedno miejsce „Esencja”; jej jakość losuje się raz, przy zdobyciu, i nie da się jej podnieść.
+## Minigry
+
+**Minigra na planecie Kaio**:
+Etap questa zaliczany zręcznością: „Złap małpę” (wystarczy dotknąć) albo „Uderz pasikonika” (młotkiem). Czas i szybkość zwierzaka ustawia kreator; statystyki postaci nie mają znaczenia, przegrana nic nie kosztuje, a sama gra nie daje nagród.
+
 ## Wieża Mocy
 
 **Wieża Mocy**:

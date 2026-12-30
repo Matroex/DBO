@@ -4,7 +4,7 @@ import {raceLabels} from './race-labels.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
 // Edycje trafiają wyłącznie do szkicu Content Studio; przypisanie NPC idzie do szkicu świata (app.changeMap).
 const root='/api/v1/gm/content-studio';
-export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',loot:'Zdobądź przedmiot z potwora',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin'};
+export const requirementLabels={none:'Rozmowa / dotarcie na miejsce',story:'Walka fabularna',level:'Wymagany poziom',kill:'Pokonaj moby',boss:'Pokonaj bossa',item:'Zbierz i oddaj przedmiot',loot:'Zdobądź przedmiot z potwora',upgrade:'Ulepsz przedmiot',quest:'Ukończona inna misja',climb:'Wspinaczka','quest-victory':'Wygrana walka z innej misji','spirit-point':'Punkty rozwoju duchowego','white-belt':'Wymiana białego pasa',training:'Trenuj x godzin','catch-monkey':'Złap małpę','hit-grasshopper':'Uderz pasikonika'};
 export const rewardLabels={none:'Brak','random-orb':'Losowa kula',item:'Przedmiot',gold:'Złoto',premium:'Zeni',exp:'Doświadczenie postaci','stat-all':'Wszystkie pięć statystyk','stat-defense':'Obrona','stat-strength':'Siła','stat-speed':'Szybkość','stat-endurance':'Wytrzymałość','stat-intelligence':'Inteligencja','stat-ki':'KI','divine-ki':'Boska KI','max-hp':'Maksymalne HP','max-ki':'Maksymalne KI (pula na techniki)','attack-speed-pct':'Szybkość ataku (%)','technique-damage-pct':'Obrażenia technik (%)','missing-exp-pct':'Brakujące doświadczenie (%)','level-exp-pct':'Doświadczenie jako % bieżącego poziomu','dragon-coins':'Smocze Monety','technique-unlock':'Odblokowanie techniki','technique-ascension':'Wyniesienie techniki'};
 const countLabels={level:'Wymagany poziom',kill:'Liczba pokonanych',boss:'Liczba zwycięstw',item:'Liczba sztuk',story:'Liczba wygranych walk',training:'Ile godzin treningu','spirit-point':'Ile punktów rozwoju duchowego'};
 const whenLabels={always:'Zawsze',accepted:'Po przyjęciu etapu (w trakcie)',after:'Po ukończeniu etapu',complete:'Po ukończeniu całego questa'};
@@ -25,11 +25,12 @@ export const blankStep=mapId=>({mapId,dialog:'',button:'Dalej',requirement:'none
 export const structureLocked=(quests,questId)=>quests.some(q=>q.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===questId)||q.data.legacyPrerequisite?.kind===questId&&q.data.legacyPrerequisite.stage!==undefined);
 export function setRequirement(step,requirement){
  if(step.requirement===requirement)return step;
- for(const key of ['climb','inventoryOnly','killVariants','upgradePolicy','upgradeFrom','upgradeTo','requiredQuestId','requiredStepIndex','scriptedDefeat','drop'])delete step[key];
+ for(const key of ['climb','inventoryOnly','killVariants','upgradePolicy','upgradeFrom','upgradeTo','requiredQuestId','requiredStepIndex','scriptedDefeat','drop','game'])delete step[key];
  Object.assign(step,{requirement,target:'',count:1});
  if(requirement==='loot'){delete step.additionalItems;delete step.teleport;step.drop={mapId:step.mapId,enemyId:''};}
  if(requirement==='story')step.enemy??={name:'Nowy przeciwnik fabularny',race:'Człowiek',level:1,strength:10,speed:10,endurance:10,intelligence:10,ki:10,attack:10,defense:10,hp:100,maxKi:10};
  if(requirement==='climb')Object.assign(step,{target:'high-tower',climb:{startButton:'Wchodzimy',goal:'Dotrzyj na szczyt wieży',rewardOnClear:true}});
+ if(requirement==='catch-monkey'||requirement==='hit-grasshopper')step.game={seconds:60,speed:100};
  if(requirement==='white-belt')Object.assign(step,{target:'starter-white-belt',inventoryOnly:true});
  if(requirement==='upgrade')step.upgradePolicy={selection:'any',mode:'absolute',value:1,slots:['bron']};
  if(requirement==='quest-victory')step.requiredStepIndex=0;
@@ -47,6 +48,8 @@ export function stepProblem(s){
  if(s.requirement==='kill'&&!s.target)return 'wybierz przeciwnika';
  if(['quest','quest-victory'].includes(s.requirement)&&!s.requiredQuestId)return 'wybierz wymagany quest';
  if(s.requirement==='story'&&!String(s.enemy?.name??'').trim())return 'nazwij przeciwnika fabularnego';
+ if(s.game&&!(Number.isSafeInteger(s.game.seconds)&&s.game.seconds>=10&&s.game.seconds<=600))return 'czas minigry: od 10 do 600 sekund';
+ if(s.game&&!(Number.isSafeInteger(s.game.speed)&&s.game.speed>=50&&s.game.speed<=150))return 'szybkość zwierzaka: od 50 do 150%';
  if(s.requirement==='upgrade'){
   const p=s.upgradePolicy;
   if(p?.selection==='any'?!p.slots?.length:!s.target)return p?.selection==='any'?'zaznacz rodzaje wyposażenia':'wybierz przedmiot do ulepszenia';
@@ -281,6 +284,7 @@ export function createContentTabs(app){
    if(victory)out.push(field('Etap z walką',s.requiredStepIndex,v=>{s.requiredStepIndex=Number(v);touchQuest();},{choices:(find('quest',s.requiredQuestId)?.data.steps??[]).flatMap((x,i)=>x.requirement==='story'?[[i,'Etap '+(i+1)+' · '+(x.enemy?.name??'')]]:[])}));
   }
   if(s.requirement==='climb'&&s.climb)out.push(field('Przycisk startu wspinaczki',s.climb.startButton,v=>{s.climb.startButton=v;touchQuest();}),field('Cel wspinaczki',s.climb.goal,v=>{s.climb.goal=v;touchQuest();}));
+  if(s.game)out.push(field('Czas na próbę (s)',s.game.seconds,v=>{s.game.seconds=Number(v);touchQuest();},{type:'number',min:10,max:600}),field('Szybkość zwierzaka (%)',s.game.speed,v=>{s.game.speed=Number(v);touchQuest();},{type:'number',min:50,max:150}));
   if(s.requirement==='upgrade'){
    // Starsze etapy bez reguły oznaczają: konkretny przedmiot z poziomu na poziom.
    const p=s.upgradePolicy??{selection:'specific',mode:'exact'},policy=(key,v)=>redo(()=>{
