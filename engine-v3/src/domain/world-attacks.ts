@@ -11,7 +11,7 @@ export interface WorldAttackHero extends Omit<EffectState,'hp'|'ki'> {hp?:number
 // Efekty nałożone przez technikę; ogłuszenie i krwawienie z ekwipunku zostają w polach czasowych przeciwnika.
 export interface EnemyEffects {stunTurns:number;bleedTurns:number;bleedDamage:number;weaken?:{pct:number;turns:number}|undefined;absorbed?:Absorbed|undefined;disintegrate?:number;quake?:number;crush?:number;wounds?:number[];held?:number}
 export interface WorldAttackEnemy extends BleedingEnemy {intelligence:number;stunResistancePct:number;stunnedUntil:number;max:number;minHitPct?:number;halfStrikeTriggered?:boolean;halfStrikePending?:boolean;fx?:EnemyEffects|undefined;stats?:{ki?:number}}
-export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput&{endurance?:number;enemyIntelligenceFactor?:number;techniqueBaseBonus?:number;heroIntelligenceBonus?:number;heroKiBonus?:number;heroArmor?:number;heroEndurance?:number;mindPct?:number},random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;sharedHp?:boolean;splitBasic?:boolean|undefined;noSkills?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
+export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero,targets:WorldAttackEnemy[],at:number,hitInput:(e:WorldAttackEnemy,technique:boolean)=>HitInput&{endurance?:number;enemyIntelligenceFactor?:number;techniqueBaseBonus?:number;heroIntelligenceBonus?:number;heroKiBonus?:number;foeKi?:number;heroArmor?:number;heroEndurance?:number;mindPct?:number},random:()=>number,opts:{boss:boolean;storySoldier:boolean;guardian:boolean;noControl?:boolean;sharedHp?:boolean;splitBasic?:boolean|undefined;noSkills?:boolean;statusRules?:WorldStatusRules;enemyAttack?:(e:WorldAttackEnemy)=>number}){
  const status=opts.statusRules??legacyWorldStatusRules;
  const definition=h.waveDefinition,id=h.techniqueId??'fala_uderzeniowa';
  const me=h as WorldAttackHero&EffectState,events:TurnEvent[]=[];
@@ -196,7 +196,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
   // Tylko jeden przeciwnik naraz. KI mają przeciwnicy Wieży Mocy; mobki nie mają, więc nie ma z czego zabrać.
   if(own?.absorb&&(support||shotLanded)&&e.hp>0&&!h.absorbed){
    const stats=hitInput(e,true);
-   h.absorbed=absorbStats(own.absorb,{attack:opts.enemyAttack?.(e)??0,armor:stats.armor,speed:stats.defenderSpeed,intelligence:e.intelligence,ki:e.stats?.ki??0});
+   h.absorbed=absorbStats(own.absorb,{attack:opts.enemyAttack?.(e)??0,armor:stats.armor,speed:stats.defenderSpeed,intelligence:e.intelligence,ki:stats.foeKi??e.stats?.ki??0});
    e.fx={...(e.fx??{stunTurns:0,bleedTurns:0,bleedDamage:0}),absorbed:h.absorbed};
   }
   if(single)break;

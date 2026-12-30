@@ -52,7 +52,7 @@ for(const [r,[against,from]] of Object.entries({earthling:['Ziemianinowi','Ziemi
 }
 // Inne nazwy tego samego bonusu: z jednego przedmiotu liczy się tylko pierwsza obecna.
 const aliasGroups=[
- ['hp','maxHp','health'],['kiPoints','maxKi','maxMp','mana','ki'],['hpPct','maxHpPct'],['kiPct','maxKiPct'],
+ ['hp','maxHp','health'],['kiPoints','maxKi','maxMp','mana','ki'],['hpPct','maxHpPct'],
  ['critChance','criticalChance'],['critDamage','criticalDamage'],['techniqueCritChance','techCritChance'],['techniqueCritDamage','techCritDamage'],
  ['stunResistance','faintResistance'],['armorPenetration','enemyArmorReduction'],['attackSpeedPct','attackSpeed'],['moveSpeedPct','moveSpeed'],
  ['expBonusPct','experienceBonusPct'],['battleGoldBonusPct','goldBonusPct'],['bossDamageBonusPct','bossDamagePct'],['techniqueAttack','techniquePower'],

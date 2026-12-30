@@ -1,0 +1,4 @@
+# [T-015] Dwa błędy bonusów Kul Energii KI
+Harness: engine-v3/test/player-snapshot.test.mjs, engine-v3/test/technique-effects-map.test.mjs
+Nauka: `sumEquipment` z kilkoma kluczami bierze z jednego przedmiotu tylko pierwszy (to aliasy). Różne bonusy, które mogą siedzieć razem (`kiPct` i `maxKiPct`), sumuje się osobnymi wywołaniami. Redukcje statystyk wroga idą z `enemyStatFactors`; kto czyta surowe `enemy.stats.*`, musi sam je nałożyć.
+Poprawione: do puli KI liczą się „KI %” i „Maks. KI %” (dymek przedmiotu pokazuje oba); „KI przeciwnika” i „Statystyki przeciwnika” obniżają KI bossa Wieży Mocy w jego technice, przy Wchłonięciu i w porównaniach drzewka KI. Sprawdzone: `npm test`, testy bazy player-snapshot, player-snapshot-parity, power-tower, ki-wheel. Nie sprawdzone w przeglądarce. Bez zmian (decyzje projektowe): „KI %” liczy się dalej i do atrybutu KI, i do puli.
