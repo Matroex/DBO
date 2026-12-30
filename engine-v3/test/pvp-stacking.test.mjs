@@ -6,6 +6,7 @@ import {worldHitInputs,enemyStatFactors} from '../src/battle/world-hit-input.mjs
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {resolveHit} from '../dist/domain/hit.js';
 import {resolveTurn} from '../dist/domain/turn.js';
+import {heroWorldAttack} from '../dist/domain/world-attacks.js';
 import {combatBonuses,stackedPenetration} from '../dist/domain/equipment-bonuses.js';
 import {towerCast} from '../src/battle/power-tower.mjs';
 import {worldBossStats} from '../src/battle/world-boss.mjs';
@@ -128,4 +129,17 @@ test('redukcja obrażeń od potworów i od bossów też się mnoży: dwa razy 51
  assert.ok(Math.abs(world.monsterReductionPct-75.99)<1e-9,String(world.monsterReductionPct));
  assert.equal(world.bossReductionPct,75);
  assert.ok(Math.abs(statisticsExtras(world.snapshot).passive.monsterDamageReductionPct-75.99)<1e-9);
+});
+
+test('przebicie z techniki i z przemiany mnoży się też w silniku świata (mapa, World Boss, Wieże)',()=>{
+ const techniques=content.find(d=>d.kind==='combat_rules'&&d.id==='techniques').data;
+ const damage=(technique,form,armor)=>{
+  const input={attack:1000,armor,attackerSpeed:0,defenderSpeed:0,technique:true,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
+  const hero={ki:100,nextWaveAt:0,waveEnabled:true,waveDefinition:{cost:0,baseDamage:1000,effects:{pierce:{pct:technique}}},passive:{pierce:{pct:form}},attack:1000,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0};
+  const enemy={hp:1e9,max:1e9,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null};
+  return heroWorldAttack(rules.hit,techniques,hero,[enemy],0,()=>input,()=>.999999,{boss:false,storySoldier:false,guardian:false}).results[0].damage;
+ };
+ assert.notEqual(damage(0,0,250),damage(0,0,500),'pancerz ma wpływać na wynik');
+ assert.equal(damage(50,50,1000),damage(0,0,250),'50% i 50% zostawiają 25% pancerza');
+ assert.equal(damage(40,35,1000),damage(0,0,390),'40% i 35% zostawiają 39% pancerza');
 });

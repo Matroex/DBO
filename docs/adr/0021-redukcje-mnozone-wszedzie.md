@@ -8,7 +8,7 @@ Po [46b] redukcje mnożyły się tylko w PvP. Przeciw potworom, bossom i w fabul
 
 ## Decyzja
 
-Wszystko, co 0007 wymienia dla PvP, mnoży się tak samo we wszystkich walkach: potwory i bossy na mapie, World Boss, bossowie grupowi i gildyjni, Wieża Mocy, Wysoka Wieża, fabuła, obrońca NPC planety. Jeden wzór: `stackedBonus` w `engine-v3/src/domain/equipment-bonuses.ts`.
+Wszystko, co 0007 wymienia dla PvP, mnoży się tak samo we wszystkich walkach: potwory i bossy na mapie, World Boss, bossowie grupowi i gildyjni, Wieża Mocy, Wysoka Wieża, fabuła, obrońca NPC planety. Dotyczy to też przebicia z techniki i z włączonej przemiany, w obu silnikach (turowym i świata). Jeden wzór: `stackedBonus` w `engine-v3/src/domain/equipment-bonuses.ts`.
 
 `combatBonuses` sam mnoży źródła przebicia pancerza i redukcji krytyków, więc walka i ekran Statystyki biorą tę samą liczbę. World Boss, który jest wzmocnioną kopią postaci, dostaje redukcje i przebicie liczone tak samo.
 

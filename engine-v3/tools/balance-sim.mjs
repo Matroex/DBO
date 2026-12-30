@@ -46,7 +46,7 @@ const patches=[
  ['turn.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)'],
  ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
  ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
- ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']
+ ['world-attacks.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)']
 ];
 export const curve=(x,k=K)=>x>0?100*x/(x+k):0;
 const dist=new URL('../dist/domain/',import.meta.url);
