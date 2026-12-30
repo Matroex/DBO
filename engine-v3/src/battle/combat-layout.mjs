@@ -5,7 +5,7 @@ export function validateCombatLayout(moves){
  if(!Array.isArray(moves)||moves.length!==21)throw Error('invalid_combat_layout');
  return Array.from(moves,m=>{
   if(m===null||m==='normal')return null;
-  if(typeof m!=='string'||!( /^(?:tech|gather):[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||/^tree:(?:zap|drain|overload|wave|regen|charge|crush|daze|rage)$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
+  if(typeof m!=='string'||!( /^(?:tech|gather):[a-z0-9][a-z0-9_.:-]{0,127}$/.test(m)||/^tree:(?:zap|drain|overload|wave|regen|charge|crush|daze|rage|strike|confuse|perfect)$/.test(m)||m.startsWith('skill:')&&Object.hasOwn(activeSkills,m.slice(6))))throw Error('invalid_combat_layout');
   return m;
  });
 }

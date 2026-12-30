@@ -13,7 +13,7 @@ const paths=[
 const art=name=>'/engine-art/ui/rebirth/'+name+'.webp';
 const pl=n=>Number(n).toLocaleString('pl-PL',{maximumFractionDigits:3});
 // Ścieżki z własnymi ikonami węzłów (pozostałe pokazują numer).
-const icons={ki:'ki',strength:'str',endurance:'end'};
+const icons={ki:'ki',strength:'str',speed:'spd',endurance:'end'};
 const stats=['siłę','szybkość','wytrzymałość','inteligencję','KI'];
 // [T-009] Opis działania węzła na danym poziomie. v: siła, k: koszt KI, p: siła dodatkowa, t: odnowienie w turach.
 const effects={
@@ -42,6 +42,20 @@ const effects={
  strTraining:v=>'+'+v+'% wyniku treningu siły',
  strThird:(v,k,p)=>'co '+p+'. trafiony atak zadaje dodatkowo '+v+'% pozostałego HP celu',
  strRage:(v,k,p,t,n,level,r)=>'przez '+p+' tur HP nie spada poniżej '+v+'%. Koszt '+k+' KI, odnowienie '+t+' tur. Samo odpala się poniżej '+pl(r.rageAutoHpPct)+'% HP',
+ // [T-013] Szybkość.
+ spdStrike:(v,k,p,t)=>'cios za '+v+' + '+p+'% Twojej szybkości, pomija obronę i unik. Koszt '+k+' KI, odnowienie '+t+' tur',
+ spdCounter:v=>'po uniku kontra za '+v+'% Twojej szybkości',
+ spdMomentum:v=>'gdy jesteś szybszy, '+v+'% różnicy szybkości dodaje się do siły i KI',
+ spdLastDodge:(v,k,p,t,n)=>'przy szansie na unik od '+pl(Number(p.replace(',','.'))-n)+'% nieudany unik losuje się drugi raz',
+ spdWind:(v,k,p)=>'za każdy 1% przewagi szybkości siła, wytrzymałość, inteligencja i KI +'+v+'% (liczone do '+p+'%)',
+ spdFlurry:(v,k,p)=>'co '+p+'. atak to seria pełnych ciosów: '+v,
+ spdConfuse:(v,k,p,t,n)=>Math.min(100,n)+'% szansy, że wróg nie wyprowadzi ciosu przez '+p+' tur. Koszt '+k+' KI, odnowienie '+t+' tur',
+ spdTempo:v=>'statystyki i bonusy wroga −'+v+'%',
+ spdBurst:(v,k,p)=>v+'% szansy na szybkość większą o '+p+'% w walce',
+ spdReply:v=>'po udanym uniku od razu cios za '+v+'% Twojego ataku',
+ spdTraining:v=>'+'+v+'% wyniku treningu szybkości',
+ spdBlade:v=>'+'+v+'% Twojej szybkości do obrażeń i obrażeń technik',
+ spdPerfect:(v,k,p,t,n)=>Math.min(100,n)+'% szansy, że przez '+p+' tur omijasz każdy cios, także nieuchronny. Koszt '+k+' KI, odnowienie '+t+' tur',
  // [T-011] Wytrzymałość.
  endWave:(v,k,p,t,n)=>Math.min(100,n)+'% szansy na falę: do końca walki co turę obrażenia równe '+p+'% Twojej wytrzymałości. Koszt '+k+' KI, odnowienie '+t+' tur',
  endStrength:v=>'siła +'+v+'% Twojej wytrzymałości',endReflect:v=>'odbijasz '+v+'% otrzymanych obrażeń',
@@ -116,7 +130,7 @@ export function initRebirthTree({root,api,characterId,changed}){
    button.disabled=busy||tree.free<node.cost;info.push(button);
   }
   // Umiejętności drzewka odpalają się same na mapie, w wieżach i na bossach; gracz może to wyłączyć.
-  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge','strCrush','strDaze','strRage'].includes(n.effect))){
+  if(nodes.some((n,i)=>levels[i]&&['kiZap','kiDrain','kiOverload','endWave','endRegen','endCharge','strCrush','strDaze','strRage','spdStrike','spdConfuse','spdPerfect'].includes(n.effect))){
    const toggle=h('button',{type:'button',class:'dbi-tree-reset','aria-pressed':String(tree.auto),onclick:()=>void send('auto',0,tree.auto?0:1)},'Umiejętności odpalają się same (mapa, wieże, bossy): '+(tree.auto?'TAK':'NIE'));
    toggle.disabled=busy;info.push(toggle);
   }

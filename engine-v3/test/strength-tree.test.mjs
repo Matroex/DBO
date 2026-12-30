@@ -31,7 +31,7 @@ test('[T-012] ścieżka Siły: maksima z opisu właściciela i komplet kupowalny
  const combat=kiTreeOf(tree,'strength',16,[]);
  assert.equal(combat.strTraining,undefined);
  assert.deepEqual([combat.strCrush.cost,combat.strDaze.cost,combat.strRage.cost,combat.strRage.extra],[10000,6000,15000,4]);
- assert.deepEqual(combat.skillOrder.slice(6),['rage','crush','daze']);
+ assert.deepEqual(combat.skillOrder.slice(6,9),['rage','crush','daze']);
  // Słaby punkt: 2 z 11, od 10. poziomu 3 z 11 i dwa punkty; liczby z kreatora.
  assert.deepEqual([str(6,9).weak,str(6,10).weak],[{rolls:11,hits:2,points:1},{rolls:11,hits:3,points:2}]);
  assert.throws(()=>validateRebirthRules({...defaultRebirthRules,tree:{...tree,kiRules:{...tree.kiRules,strSkill1:'crush'}}}),'kolejność umiejętności to permutacja');
@@ -161,4 +161,24 @@ test('[T-012] mapa: rzuty na starcie, przewaga siły i trening',()=>{
 test('[T-012] World Boss grupowy pamięta stan drzewka między rundami',()=>{
  const state={windUsed:true,backlash:5,endCharge:{turns:2,amount:1},frenzy:true,surge:false,twin:true,landed:2,rage:{turns:3,pct:11}};
  assert.deepEqual(keptEffects({...state,hp:1,ki:2}),state);
+});
+
+test('[T-013] review PR 154: zabezpieczenia Siły i ogłuszenie nie skraca Przytłoczenia',()=>{
+ const free=(n,name)=>({...str(n),[name]:{...str(n)[name],cooldown:0}});
+ // Zwykłe ogłuszenie z ciosu nie skraca dłuższego.
+ assert.equal(turn(full({stunChancePct:100}),full({stunTurns:5})).target.stunTurns,5);
+ // Boska forma blokuje Miażdżący Cios i Przytłoczenie.
+ const god=()=>full({armor:800,passive:{blockNonDivine:{}}});
+ let x=turn(full({kiTree:free(4,'strCrush')}),god(),{kind:'tree',id:'crush'});assert.deepEqual([x.target.armor,x.target.crushed],[800,undefined]);
+ assert.equal(turn(full({kiTree:free(10,'strDaze')}),god(),{kind:'tree',id:'daze'}).target.stunTurns,0);
+ // Dobicie: nie w turze ogłuszonej postaci, nie przez ochronę PvP, nie od powalonego; tarcze nie ratują.
+ assert.equal(turn(full({kiTree:str(13),stunTurns:1}),full({hp:5000})).target.hp,5000);
+ assert.equal(turn(full({kiTree:str(13)}),full({hp:5000,protectedUntil:9})).target.hp,5000);
+ assert.equal(turn(full({kiTree:str(13),hp:10,bleedTurns:1,bleedDamage:100}),full({hp:5000})).target.hp,5000);
+ assert.equal(turn(full({kiTree:str(13)}),full({hp:14000,shield:5000,techShield:5000})).target.hp,0);
+ // Trzeci Cios nie bije w cel, który właśnie wstał.
+ assert.equal(turn(full({kiTree:str(15),landed:2}),full({hp:500,passive:{revive:{pct:50}}})).target.hp,50000);
+ // Podwójne Uderzenie na mapie: jeden rzut na walkę.
+ const player=()=>({kiTree:str(7),attributes:{strength:1,speed:1,endurance:1,intelligence:1,ki:1},attack:{min:1,max:1},armor:0}),h={};
+ applyKiTree(h,player(),()=>0);applyKiTree(h,player(),()=>.999);assert.equal(h.twin,true);
 });

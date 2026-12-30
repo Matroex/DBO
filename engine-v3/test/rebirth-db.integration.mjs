@@ -97,7 +97,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  const other=await auth.register('rbo_'+suffix,'test-password');
  await assert.rejects(service.read(other.id,hero.id),/not_found/);
  await assert.rejects(service.rebirth(other.id,hero.id,0),/not_found/);
- await assert.rejects(service.tree(other.id,hero.id,{action:'unlock',path:'speed',node:0,level:0}),/not_found/);
+ await assert.rejects(service.tree(other.id,hero.id,{action:'unlock',path:'intelligence',node:0,level:0}),/not_found/);
 
  // Zajęta postać się nie odradza; każda zajętość osobno.
  const blocked=async(error,insert,args,table)=>{
@@ -143,7 +143,7 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  await assert.rejects(service.rebirth(player.id,hero.id,1),/rebirth_locked/);
  assert.equal((await publicCharacterProfile(pool,hero.id)).profile.rebirths,1);
  // Drzewko: węzły bez siły i kosztu nie są do kupienia. Ustawiamy węzły 1–2 i reset jak w kreatorze.
- await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'speed',node:0,level:0}),/tree_node_closed/);
+ await assert.rejects(service.tree(player.id,hero.id,{action:'unlock',path:'intelligence',node:0,level:0}),/tree_node_closed/);
  const publish=async change=>{
   const c=await pool.connect();
   try{
@@ -161,9 +161,9 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  await publish(data=>{
   data.tree.resetZeni=50;
   for(const nodes of Object.values(data.tree.paths))Object.assign(nodes[0],{value:100,cost:2});
-  Object.assign(data.tree.paths.speed[1],{effect:'spirit',value:3,cost:1});
+  Object.assign(data.tree.paths.intelligence[1],{effect:'spirit',value:3,cost:1});
  });
- const unlock=(node,path='speed',level=0)=>service.tree(player.id,hero.id,{action:'unlock',path,node,level});
+ const unlock=(node,path='intelligence',level=0)=>service.tree(player.id,hero.id,{action:'unlock',path,node,level});
  // Dwa kliknięcia naraz kupują jeden węzeł.
  const gate=await pool.connect();
  let bought;
@@ -177,10 +177,10 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  assert.equal(bought.find(r=>r.status==='rejected').reason.message,'rebirth_conflict');
  await assert.rejects(unlock(1,'strength'),/tree_path_locked/);
  const tree=(await unlock(1)).tree;
- assert.equal(tree.path,'speed');assert.deepEqual(tree.levels.slice(0,3),[1,1,0]);assert.equal(tree.free,after.points-3);
+ assert.equal(tree.path,'intelligence');assert.deepEqual(tree.levels.slice(0,3),[1,1,0]);assert.equal(tree.free,after.points-3);
  await assert.rejects(unlock(2),/tree_node_closed/);
  // Węzeł 2 ma jeden poziom, węzeł 1 po jednym odrodzeniu najwyżej jeden z jednego.
- await assert.rejects(unlock(1,'speed',1),/tree_node_closed/);
+ await assert.rejects(unlock(1,'intelligence',1),/tree_node_closed/);
  assert.equal((await rebirthBonuses(pool,hero.id)).spirit,Math.round(((after.bonuses.spirit??0)+3)*1000)/1000);
 
  // Węzeł 1: Zenkai Power po walce PvM, do statystyki wylosowanej z pięciu.
@@ -191,11 +191,11 @@ test('[T-008] odrodzenie: wyłączone nic nie zmienia, włączone działa raz',a
  assert.ok(Number((await one('SELECT zenkai_strength FROM character_power_tower WHERE character_id=$1',[hero.id])).zenkai_strength)>0);
 
  // Reset za Zeni: bez pieniędzy odmowa, z pieniędzmi punkty wracają, ścieżka zostaje.
- const reset=()=>service.tree(player.id,hero.id,{action:'reset',path:'speed',node:0,level:2});
+ const reset=()=>service.tree(player.id,hero.id,{action:'reset',path:'intelligence',node:0,level:2});
  await assert.rejects(reset(),/insufficient_funds/);
  await pool.query("INSERT INTO wallets(character_id,currency_id,balance) VALUES($1,'zeni',80) ON CONFLICT(character_id,currency_id) DO UPDATE SET balance=80",[hero.id]);
  const cleared=(await reset()).tree;
- assert.ok(cleared.levels.every(n=>n===0));assert.equal(cleared.path,'speed');assert.equal(cleared.free,after.points);
+ assert.ok(cleared.levels.every(n=>n===0));assert.equal(cleared.path,'intelligence');assert.equal(cleared.free,after.points);
  assert.equal((await one("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='zeni'",[hero.id])).balance,'30');
  // +50% EXP (i ułamek z bonusu „Poziom ponad ścianę”).
  await grant(100);
@@ -214,6 +214,7 @@ test('[T-009] ścieżka Energii KI: poziomy, umiejętności w układzie, trening
  assert.deepEqual(published.data.tree.paths.ki.slice(1),defaultRebirthRules.tree.paths.ki.slice(1));
  assert.deepEqual(published.data.tree.paths.endurance.slice(1),defaultRebirthRules.tree.paths.endurance.slice(1));
  assert.deepEqual(published.data.tree.paths.strength.slice(1),defaultRebirthRules.tree.paths.strength.slice(1));
+ assert.deepEqual(published.data.tree.paths.speed.slice(1),defaultRebirthRules.tree.paths.speed.slice(1));
  assert.deepEqual(published.data.tree.kiRules,defaultRebirthRules.tree.kiRules);
  // Nowa rewizja z włączonym odrodzeniem.
  const c=await pool.connect();let revision;
