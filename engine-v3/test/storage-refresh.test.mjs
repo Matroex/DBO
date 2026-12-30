@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {storageRefresh,bagReloader} from '../src/client/inventory-view.mjs';
+import {storageRefresh,bagReloader,deferredRefresh} from '../src/client/inventory-view.mjs';
 
 test('magazyn odświeża tylko to, co zmienia akcja',()=>{
  assert.equal(storageRefresh('move',{from:'warehouse',to:'warehouse'}),'none');
@@ -41,4 +41,25 @@ test('bez świata nie pytamy o katalog, a spóźniona odpowiedź przepada',async
  const late=reload();state.version++;await late;
  const older=reload(),newer=reload();await Promise.all([older,newer]);
  assert.equal(applied.length,2);
+});
+
+test('przy otwartym oknie pełne odświeżenie czeka i idzie raz po zamknięciu',()=>{
+ let open=true,refreshed=0;
+ const follow=deferredRefresh({covered:()=>open,refresh:async()=>{refreshed++;}});
+ follow.request();follow.request();follow.request();
+ assert.equal(refreshed,0);
+ open=false;follow.flush();
+ assert.equal(refreshed,1);
+ // Kolejne zamknięcie bez zmian niczego nie pobiera.
+ follow.flush();
+ assert.equal(refreshed,1);
+});
+
+test('odpowiedź po zamknięciu okna odświeża od razu',()=>{
+ let refreshed=0;
+ const follow=deferredRefresh({covered:()=>false,refresh:async()=>{refreshed++;}});
+ follow.flush();
+ assert.equal(refreshed,0);
+ follow.request();
+ assert.equal(refreshed,1);
 });

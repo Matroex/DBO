@@ -66,6 +66,14 @@ export function storageRefresh(action,input){
  return 'full';
 }
 
+// Okno zasłania resztę gry: dopóki jest otwarte, pełne odświeżenie czeka, a po zamknięciu idzie raz.
+// request() zgłasza zmianę, flush() woła się przy zamknięciu okna.
+export function deferredRefresh({covered,refresh}){
+ let due=false;
+ const flush=()=>{if(due&&!covered()){due=false;void refresh();}};
+ return {request(){due=true;flush();},flush};
+}
+
 // Przeniesienie rzeczy między magazynem a plecakiem zmienia tylko plecak, więc pobieramy ekwipunek
 // i katalog misji (serwer liczy z plecaka postęp i możliwość oddania).
 // current() oddaje {character,version,view,world}; wynik spóźniony wobec nowszego stanu przepada.

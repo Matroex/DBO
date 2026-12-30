@@ -40,13 +40,13 @@ function tile(row,onClick,label){
  return node;
 }
 
-export function initOrbPanel({transfer,upgrade,energy}){
+export function initOrbPanel({transfer,upgrade,energy,closed}){
  const dialog=el('dialog','orb-dialog');document.body.append(dialog);
  let itemId=null,current=null,items=[],qualityTab=0,kindTab=0,picked=null,material=null,pair=[],result=null,status='',pending=false;
  const fit=()=>{dialog.style.zoom=innerWidth<narrow?'':String(Math.min(1,(innerWidth-24)/designWidth,(innerHeight-24)/dialog.offsetHeight));};
  const refit=()=>{dialog.style.zoom='';fit();};
  addEventListener('resize',()=>{if(dialog.open)refit();});
- dialog.addEventListener('close',()=>{hideItemPopups();picked=material=result=null;pair=[];status='';});
+ dialog.addEventListener('close',()=>{hideItemPopups();picked=material=result=null;pair=[];status='';closed();});
 
  const stored=id=>items.find(i=>i.id===id&&isKi(i));
  const count=definitionId=>items.filter(i=>i.definition_id===definitionId&&i.bag_slot!==null).reduce((sum,i)=>sum+Number(i.quantity),0);
@@ -215,6 +215,7 @@ export function initOrbPanel({transfer,upgrade,energy}){
  }
  const redraw=()=>{if(dialog.open){hideItemPopups();draw();refit();}};
  return {
+  isOpen:()=>dialog.open,
   open(item){itemId=item.id;current=item;draw();if(!dialog.open)dialog.showModal();refit();},
   // Po każdej zmianie plecaka: odśwież otwarte okno albo zamknij je, gdy kula zniknęła.
   sync(next){
