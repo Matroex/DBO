@@ -58,6 +58,8 @@ test('batched squad reads and spirit settlement match the one-by-one path, with 
   for(const j of jobs){
    assert.deepStrictEqual(await load(pool,j.character_id,j.revision_id),expected.get(j.character_id));
    assert.deepStrictEqual(await loadSpiritModifiers(pool,j.character_id,j.revision_id),expected.get(j.character_id));
+   // Id z adresu może przyjść wielkimi literami (trasa ducha ma /i), a baza oddaje małe.
+   assert.deepStrictEqual(await loadSpiritModifiers(pool,j.character_id.toUpperCase(),j.revision_id),expected.get(j.character_id));
   }
 
   for(const mode of ['pvm','pvp']){
