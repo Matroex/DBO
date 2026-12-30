@@ -21,7 +21,7 @@ export async function loadSpiritModifiers(c,characterId,revisionId){
 export async function spiritModifiersLoader(c,characterIds){
  const states=characterIds.length?await readCharacterStates(c,characterIds):new Map();
  return async(_,id,revisionId)=>{
-  const state=states.get(id),rules=await revisionDefinitions(c,revisionId,'combat_rules',['item_scaling','sign_bonuses','rebirth']);
+  const state=states.get(id)??{},rules=await revisionDefinitions(c,revisionId,'combat_rules',['item_scaling','sign_bonuses','rebirth']);
   const items=await resolveEquipment(c,state,revisionId,validateItemScalingRules(rules.get('item_scaling')),rules.get('sign_bonuses'),'main');
   const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
   const modifiers=spiritEquipmentModifiers(items,stats);
