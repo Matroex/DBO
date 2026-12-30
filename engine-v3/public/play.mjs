@@ -34,7 +34,7 @@ import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from 
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
-import {h,guildTabView,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
+import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -398,13 +398,11 @@ async function refreshGuild(force=false){
  const request=++guildRequest;const current=()=>request===guildRequest&&character===id()&&currentPage==='guild'&&api.authenticated();
  if(!guildData)$('guildStatus').textContent='Pobieranie danych gildii…';
  try{
-  const [{guild,creationCosts},{invites,outgoing}]=await Promise.all([api.guild(character),api.guildInvites(character)]);
-  const data={guild,creationCosts,invites:invites??[],outgoing:outgoing??[]};
-  if(guild&&current()){
-   const [{members},notes,{economy},{activity},wars,teleport,hq,training]=await Promise.all([api.guildMembers(character),api.guildNotes(character),api.guildEconomy(character),api.guildActivity(character),api.guildWars(character).catch(()=>null),api.guildTeleport(character).catch(()=>null),api.guildHq(character).catch(()=>null),api.guildTraining(character).catch(()=>null)]);
-   Object.assign(data,{members,notes,economy,activity,wars,teleport,hq,training});
-  }
+  const fresh=await loadGuildData(api,character,guildTab);
   if(!current())return;
+  // Po odejściu z gildii następna (nowa albo z zaproszenia) otwiera się od karty Główna.
+  if(!fresh.guild)guildTab='home';
+  const data=mergeGuildData(guildData,fresh);
   $('guildStatus').textContent='';
   // Bez zmian w danych nie przerysowujemy, żeby nie kasować wpisywanego tekstu.
   if(!force&&JSON.stringify(data)===JSON.stringify(guildData))return;
@@ -532,11 +530,22 @@ $('guildCreate').onsubmit=async event=>{
  const name=$('guildName').value.trim(),tag=$('guildTag').value.trim(),currency=$('guildCurrency').value,cost=Number($('guildCurrency').selectedOptions[0].dataset.cost);
  if(await guildAction(c=>api.createGuild(c,name,tag,currency,cost),'Gildia została utworzona.')){$('guildCreate').reset();guildTab='home';renderGuild();}
 };
+// Heartbeat odświeża samą listę członków; pełne pobranie tylko, gdy zmienił się skład lub uprawnienia albo lista nie przyszła.
+async function refreshGuildMembers(){
+ const character=id(),request=guildRequest;
+ if(!guildData?.guild)return refreshGuild();
+ let members;
+ try{({members}=await api.guildMembers(character));}catch{return refreshGuild();}
+ if(request!==guildRequest||character!==id()||currentPage!=='guild'||guildTab!=='members'||busy||!guildData?.guild)return;
+ if(guildRoster(members)!==guildRoster(guildData.members))return refreshGuild();
+ if(JSON.stringify(members)===JSON.stringify(guildData.members)||guildDirty||document.querySelector('.guild-member-dialog[open]'))return;
+ guildData.members=members;renderGuild();
+}
 // Status „Aktywny” na liście członków: sygnał co 30 s, gdy gra jest otwarta i widoczna (nie przedłuża sesji).
 async function guildHeartbeat(){
  const character=id();if(!character||document.hidden||!api.authenticated()||api.expired())return;
  try{await api.guildPresence(character);}catch{return;}
- if(currentPage==='guild'&&guildTab==='members')await refreshGuild();
+ if(currentPage==='guild'&&guildTab==='members')await refreshGuildMembers();
 }
 setInterval(()=>void guildHeartbeat(),30000);
 let mailRequest=0,mailSelected=null,mailPage=1,mailKind='message',mailIsGm=false,mailMessages=[],mailConfirm='';
