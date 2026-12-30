@@ -40,7 +40,7 @@ import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
@@ -3343,6 +3343,7 @@ function worldImage(path){
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
 const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let presenceView=null,presencePending=false,peerTracks=new Map(),peerList='';
+const presenceRhythm=presencePace();
 // Cooldowny ataków na graczy z listy pola: id postaci → performance.now(), od kiedy wolno znów atakować. Napis z wynikiem walki błyskawicznej unosi się nad spritem gracza.
 const pvpCooldowns=new Map();
 let pvpFloat=null;
@@ -3405,15 +3406,15 @@ function visiblePeers(){return presenceView&&presenceView.character===id()&&pres
 async function refreshPresence(){
  const character=id(),mapId=world?.map?.id;
  if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
- presencePending=true;
+ presencePending=true;presenceRhythm.sent(performance.now());
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   // Nadany albo odebrany tytuł GM: sam stan (i przyciski) dociąga zwykły odczyt przemian.
   if(worldForms.devil()!==undefined&&(typeof data.devilForm==='boolean')!==(typeof worldForms.devil()==='boolean'))void refreshQuickSlots(true);
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
   presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],groupBosses:data.groupBosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
-  for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
+  for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());presenceRhythm.read(data);
  }}
- catch{presenceView=null;}
+ catch{presenceView=null;presenceRhythm.read(null);}
  finally{
   presencePending=false;
   if(currentPage==='world'&&world?.map){
@@ -3425,8 +3426,9 @@ async function refreshPresence(){
   }
  }
 }
-// Gdy nikogo nie ma w pobliżu, pytamy rzadziej; przy innych graczach co pół sekundy (płynny ruch).
-(function presenceLoop(){void refreshPresence();setTimeout(presenceLoop,visiblePeers().length?1000:2500);})();
+// Rytm odczytów: co 1 s przy innych graczach, co 2,5 s bez nich, co 4 s, gdy nikt się nie rusza (presencePace).
+// Sprawdzamy co 100 ms, żeby własny krok przywrócił szybki rytm od razu, a nie po dłuższej przerwie.
+setInterval(()=>{const now=performance.now();if(presenceRhythm.due(world?.position,now,visiblePeers().length>0)){presenceRhythm.sent(now);void refreshPresence();}},100);
 let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
