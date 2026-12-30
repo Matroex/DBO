@@ -166,7 +166,7 @@ export function inventoryHandler(auth,pool){
      if(view)item.view=view;
     }
    }
-   await describeBoxes(db,items,revisionId);
+   await describeBoxes(db,items,revisionId,rules);
    await db.query('COMMIT');
    return reply(200,{capacity:defaultBagCapacity,items,...(receipt?{receipt}:{})});
   }catch(error){
