@@ -15,6 +15,15 @@ export function sumEquipment(items:readonly BonusMap[],aliases:readonly string[]
  const n=items.reduce((total,item)=>total+(readBonus(item,aliases)??0),0);
  if(!Number.isFinite(n))throw Error('Bonus overflow');return n;
 }
+// [46b][T-016] Redukcje i przebicie, we wszystkich trybach: każde źródło tnie to, co zostało po poprzednich,
+// zostaje (1−a)×(1−b). Dodawane do reszty, żeby jedno źródło wyszło co do joty. Wynik to procent 0–100.
+export function stackedBonus(sources:readonly BonusMap[],...keys:string[]):number{
+ return sources.reduce((total,source)=>keys.reduce((n,key)=>n+(100-n)*Math.min(100,Math.max(0,readBonus(source,[key])??0))/100,total),0);
+}
+// Przebicie ma dwie nazwy tego samego bonusu; w jednym źródle liczy się raz.
+export function stackedPenetration(sources:readonly BonusMap[]):number{
+ return stackedBonus(sources.map(source=>({pct:readBonus(source,['armorPenetration','enemyArmorReduction'])??0})),'pct');
+}
 export function characterBonus(sources:readonly BonusMap[],items:readonly BonusMap[],aliases:readonly string[]):number{
  const base=sources.map(source=>readBonus(source,aliases)).find(n=>n!==undefined)??0;
  return base+sumEquipment(items,aliases);
@@ -24,5 +33,5 @@ export function planAttributeMultiplier(items:readonly BonusMap[],key:'strength'
 }
 export function combatBonuses(sources:readonly BonusMap[],items:readonly BonusMap[],skills:{critDamage:number;techCritChance:number;techCritDamage:number}){
  const value=(...keys:string[])=>characterBonus(sources,items,keys);
- return {bleedChance:value('bleedChance'),stunChance:value('stunChance'),stunResistance:value('stunResistance','faintResistance'),criticalDamageReduction:value('criticalDamageReduction'),critChance:value('critChance','criticalChance'),critDamage:value('critDamage','criticalDamage')+skills.critDamage,techniqueCritChance:value('techniqueCritChance','techCritChance')+skills.techCritChance,techniqueCritDamage:value('techniqueCritDamage','techCritDamage')+skills.techCritDamage,armorPenetration:value('armorPenetration','enemyArmorReduction')};
+ return {bleedChance:value('bleedChance'),stunChance:value('stunChance'),stunResistance:value('stunResistance','faintResistance'),criticalDamageReduction:stackedBonus([...sources,...items],'criticalDamageReduction'),critChance:value('critChance','criticalChance'),critDamage:value('critDamage','criticalDamage')+skills.critDamage,techniqueCritChance:value('techniqueCritChance','techCritChance')+skills.techCritChance,techniqueCritDamage:value('techniqueCritDamage','techCritDamage')+skills.techCritDamage,armorPenetration:stackedPenetration([...sources,...items])};
 }

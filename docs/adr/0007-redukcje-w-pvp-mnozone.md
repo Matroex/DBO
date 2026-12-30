@@ -1,6 +1,6 @@
 # 0007. W PvP redukcje ze źródeł mnożą się, zamiast się sumować
 
-Data: 2026-12-28. Status: przyjęte. Zadanie [46b].
+Data: 2026-12-28. Status: przyjęte, rozszerzone na wszystkie tryby przez [0021](0021-redukcje-mnozone-wszedzie.md). Zadanie [46b].
 
 ## Kontekst
 

@@ -2,7 +2,7 @@ import {resolveTechniqueBonuses} from './technique-bonuses.mjs';
 import {ownedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerState} from './player-snapshot.mjs';
 import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
-import {sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
+import {stackedBonus,sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
 import {kiSelf,kiWakes,kiBonus} from '../../dist/domain/ki-tree.js';
 import {startEffects} from '../../dist/domain/turn.js';
 import {regeneration,legacyRegenRules,validateRegenRules} from '../../dist/domain/world-effects.js';
@@ -66,5 +66,5 @@ export async function refreshWorldPlayer(c,state,row,{pve=true,random=Math.rando
  h.hp=Math.max(0,Math.min(h.hp,h.maxHp));h.ki=Math.max(0,Math.min(h.ki,h.maxKi));
  const regenRules=await revisionContent(c,row.revision_id,'regen-rules',async()=>validateRegenRules((await revisionDefinitions(c,row.revision_id,'combat_rules',['world_regeneration'])).get('world_regeneration')??legacyRegenRules));
  return {snapshot:p,regen:regeneration(p.character.level,p.guild.regen,gear('hpRegenPct'),gear('kiRegenPct'),regenRules),
-  monsterReductionPct:gear('monsterDamageReductionPct'),bossReductionPct:gear('bossDamageReductionPct')};
+  monsterReductionPct:stackedBonus(p.equipment,'monsterDamageReductionPct'),bossReductionPct:stackedBonus(p.equipment,'bossDamageReductionPct')};
 }

@@ -3,7 +3,7 @@ import {validateWorldStep} from './world-movement.mjs';
 import {builtInMaps} from '../character/built-in-maps.mjs';
 import {bossPosition,bossSpeed,bossTouchRadius} from '../client/world-boss-path.mjs';
 import {essenceTiers,validateWorldBosses} from '../content/world-boss-rules.mjs';
-import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {stackedBonus,sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {publishedRevisionId} from '../content/content-cache.mjs';
 import {chanceWords} from '../content/chance-words.mjs';
 
@@ -125,9 +125,9 @@ export function worldBossStats(snapshot,hero,strengthPct,raceKey){
   attackSpeedPct:Math.max(0,hero.attackSpeedPct*m),
   critChance:capped(b.critChance,100),critDamage:b.critDamage*m,armorPenetration:capped(b.armorPenetration,100),
   criticalDamageReduction:capped(b.criticalDamageReduction,100),stunResistancePct:capped(b.stunResistance,100),
-  techniqueReductionPct:capped(gear('techniqueReductionPct'),90),
+  techniqueReductionPct:capped(stackedBonus(snapshot.equipment,'techniqueReductionPct'),90),
   // Redukcja obrażeń gracza działa u bossa przeciw jego rasie.
-  ...(raceKey?{['raceReduction_'+raceKey]:capped(gear('damageReductionPct'),90)}:{})
+  ...(raceKey?{['raceReduction_'+raceKey]:capped(stackedBonus(snapshot.equipment,'damageReductionPct'),90)}:{})
  };
 }
 export function rollEssenceQuality(chances,random=Math.random){
