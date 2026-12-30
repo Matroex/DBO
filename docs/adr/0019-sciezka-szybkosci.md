@@ -17,6 +17,7 @@ Status: przyjęte (T-013); punkty „Interpretacja” czekają na potwierdzenie 
 - Dezorientacja: jak Przytłoczenie (ignoruje odporność na ogłuszenie); World Bossy są odporne.
 - Przytłaczające Tempo: −(10 + poziom)% statystyk wroga (bez HP) i jego procentowych bonusów, też tempa ataku na mapie i w wieżach; działa na bossy i World Bossy. Porównania przewagi (węzły 6 i 8) biorą statystyki ze startu walki.
 - Nienaganny Unik: 10–20% to szansa rzucenia umiejętności; po udanym rzucie przez 4 tury wroga chybia wszystko, także ataki nieuchronne. Inne możliwe czytanie: szansa osobno na każdy cios w ciągu 4 tur. Unik z przycisku w ręcznej wieży nie liczy się jako „udany unik”.
+- Nienaganny Unik chroni także przed Dobiciem (Siła, węzeł 13) w pojedynku i PvP (decyzja właściciela). Na mapie Dobicie działa tylko postaci na potwory, a potwory nie mają Nienagannego Uniku, więc nie ma tam czego chronić. Obrażeń oddawanych przez formę ta decyzja nie obejmuje.
 
 ## Siła ścieżki (symulacja `tools/tree-sim.mjs`, 2000 walk)
 

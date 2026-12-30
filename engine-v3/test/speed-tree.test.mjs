@@ -90,7 +90,10 @@ test('[T-013] kontry po uniku: obie, bez łańcucha, z blokadami',()=>{
  assert.equal(turn(full(),dodger({stunTurns:1})).actor.hp,100000);
  for(const over of [{protectedUntil:9},{passive:{blockNonDivine:{}}},{perfect:{turns:4}}])
   assert.equal(turn(full(over),dodger()).actor.hp,100000,JSON.stringify(over));
+ // Atakujący powalony Kontrą nie dostaje już Odpowiedzi.
+ x=turn(full({hp:100}),dodger());assert.deepEqual([x.actor.hp,by(x,'counter'),by(x,'reply')],[0,[100],[]]);
  // Kontra nie wywołuje kontry.
+
  x=turn(dodger({speed:100}),dodger({speed:200}));assert.equal(x.target.hp,100000);
  // Powalony kontrą kończy serię: 500 HP to jeden unik z dwunastu.
  x=turn(full({kiTree:spd(9),swings:4,hp:500}),dodger());
@@ -123,6 +126,9 @@ test('[T-013] walka turowa: Błyskawiczny Cios, Dezorientacja i Nienaganny Unik'
  }
  assert.deepEqual(hp,[false,false,false,false,true]);
  assert.equal(turn(full({kiTree:spd(16)}),full(),{kind:'tree',id:'perfect'},1,()=>.5).actor.perfect,undefined,'nieudany rzut');
+ // Nienaganny Unik chroni też przed Dobiciem (Siła, węzeł 13); bez niego Dobicie zabija.
+ const finish={strFinish:{value:50}},executed=over=>turn(full({kiTree:finish}),full({hp:100,...over}),{kind:'normal'},1,()=>.999).target.hp;
+ assert.deepEqual([executed({perfect:{turns:1}}),executed()],[100,0]);
 });
 
 const enemy=(over={})=>({hp:1000000,max:1000000,intelligence:0,stunResistancePct:0,stunnedUntil:0,nextBleedAt:null,bleedTicks:0,bleedDamage:0,...over});
@@ -175,6 +181,8 @@ test('[T-013] mapa i wieże: start walki, słabszy wróg, trening i stan grupowe
  close(tempo[0].speed,plain[0].speed*.8);
  const cast=factor=>towerCast(t,{techniqueIntelligence:0},{stats:{ki:1000},intelligence:0},{id:'x',level:1,powerPct:100},{attack:0,...factor&&{enemyKiFactor:factor}},[]).input.attack;
  close(cast(.8),cast()*.8);
+ // Obrona wroga idzie do kontr także wtedy, gdy kupiony jest tylko jeden z węzłów 5 i 13.
+ for(const n of [5,13])assert.equal(worldHitInputs({...base,kiTree:spd(n)},foe,()=>0).incoming().foeArmor,100,'sam węzeł '+n);
  const reward=(attribute,speedTrainingPct)=>trainingReward(attribute,1,100,{speedTrainingPct});
  assert.equal(reward('speed',6),reward('speed',0)+Math.floor(reward('speed',0)*.06));
  assert.equal(reward('strength',6),reward('strength',0));

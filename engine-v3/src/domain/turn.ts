@@ -227,7 +227,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
   if(!a.buffTurns)endForm(a);
   // [T-012] Dobicie: tarcze nie ratują, Szał i ochrona w PvP tak.
   const last=a.kiTree?.strFinish;
-  if(last&&!idle&&a.hp>0&&d.hp>0&&d.hp<(d.maxHp??d.hp)*last.value/100&&!(mode==='pvp'&&(d.protectedUntil??0)>=round)){d.shield=d.techShield=0;events.push({kind:'technique',tree:'execute',damage:hurt(d,0,d.hp)});}
+  if(last&&!idle&&!d.perfect&&a.hp>0&&d.hp>0&&d.hp<(d.maxHp??d.hp)*last.value/100&&!(mode==='pvp'&&(d.protectedUntil??0)>=round)){d.shield=d.techShield=0;events.push({kind:'technique',tree:'execute',damage:hurt(d,0,d.hp)});}
   // [T-011] Wysysanie Sił od zadanych w tej turze obrażeń, potem oddane obrażenia obu stron. Powalony nie odbija.
   const drain=a.kiTree?.endDrain;
   if(drain&&a.hp>0)heal(a,'hp',events.reduce((n,e)=>n+(e.kind==='hit'||e.kind==='technique'?e.damage??0:0),0)*drain.value/100,events);
