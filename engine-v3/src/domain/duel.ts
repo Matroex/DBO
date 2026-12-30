@@ -1,5 +1,6 @@
 import type {CombatRules} from './combat.js';
 import type {TechniqueRules} from './techniques.js';
+import {kiSelf,kiFoe,kiWakes,kiLead,kiBonus,type KiStats} from './ki-tree.js';
 import {resolveTurn,startEffects,legacyActiveSkillRules,validateActiveSkillRules,type ActiveSkillRules,type Fighter,type Move,type TurnEvent} from './turn.js';
 export interface DuelRules {maxRounds:number}
 interface Opening {attributes:number[];all:number;best:number;attack:number;armor:number;hp:number;ki:number}
@@ -49,12 +50,61 @@ function prepare(side:DuelParticipant,enemy:DuelParticipant,mode:string,random:(
  if(foe.enemyDefensePct)f.armor*=Math.max(0,1-foe.enemyDefensePct/100);
  return f;
 }
+// [T-009] Bierne Energii KI: raz na początku walki, obie strony od statystyk sprzed biernych.
+const kiStats=(f:Fighter):KiStats=>({strength:f.strength??0,speed:f.speed,endurance:f.endurance??0,intelligence:f.intelligence,ki:f.kiStat});
+function awaken(f:Fighter,random:()=>number):Fighter{
+ const t=f.kiTree;
+ if(!t)return f;
+ const base=kiStats(f),more={strength:0,speed:0,endurance:0,intelligence:0,ki:0};
+ for(const {node,stats} of kiWakes(t))if(random()*100<node.value)for(const s of stats)more[s]+=base[s]*node.extra/100;
+ const twin=t.strTwin&&random()*100<t.strTwin.value?Math.round(t.strTwin.extra):0;
+ if(!twin&&!Object.values(more).some(n=>n))return f;
+ return {...f,...twin&&{twin},kiStat:f.kiStat+more.ki,speed:f.speed+more.speed,intelligence:f.intelligence+more.intelligence,
+  ...f.strength!==undefined&&{strength:f.strength+more.strength},...f.endurance!==undefined&&{endurance:f.endurance+more.endurance},
+  attack:f.attack+more.strength*t.perStrength,armor:f.armor+more.endurance*t.perEndurance};
+}
+// Procentowe bonusy (ciosy i szanse): Tempo Szybkości (węzeł 11) mnoży, węzły 6 i 11 Inteligencji dodają i odejmują punkty;
+// ujemne zostają. `HitInput` atakującego niesie też redukcje broniącego, więc każdą grupę zmienia jej właściciel i jego wróg.
+const offense=['criticalChancePct','criticalBonusPct','penetrationPct','averageDamagePct','outgoingRacePct'] as const;
+const defense=['criticalReductionPct','incomingRacePct','techniqueReductionPct','extraTechniqueReductionPct'] as const;
+function bonused(f:Fighter,foe:Fighter,tempo:number,foeTempo:number):Fighter{
+ const mine=(n:number)=>kiBonus(n>0?n*foeTempo:n,f.kiTree?.intBonus?.value,foe.kiTree?.intDuel?.value);
+ const theirs=(n:number)=>kiBonus(n>0?n*tempo:n,foe.kiTree?.intBonus?.value,f.kiTree?.intDuel?.value);
+ const hit=(h:Fighter['normal'])=>{
+  const out={...h};
+  for(const k of offense){const n=out[k];if(n!==undefined)out[k]=mine(n);}
+  for(const k of defense){const n=out[k];if(n!==undefined)out[k]=theirs(n);}
+  return out;
+ };
+ return {...f,normal:hit(f.normal),technique:hit(f.technique),stunChancePct:mine(f.stunChancePct),stunResistancePct:mine(f.stunResistancePct),
+  ...f.bleedChancePct!==undefined&&{bleedChancePct:mine(f.bleedChancePct)},...f.doubleAttackPct!==undefined&&{doubleAttackPct:mine(f.doubleAttackPct)}};
+}
+function kiStart(f:Fighter,foe:Fighter):Fighter{
+ if(!f.kiTree&&!foe.kiTree)return f;
+ const own=f.kiTree?kiSelf(f.kiTree,kiStats(f)):null,mine=f.kiTree?kiFoe(f.kiTree,f.kiStat,kiStats(foe),f.endurance??0,kiStats(f)):null;
+ const theirs=foe.kiTree?kiFoe(foe.kiTree,foe.kiStat,kiStats(f),foe.endurance??0,kiStats(foe)):null;
+ const tough=1+(mine?.tough??0)/100;
+ // [T-012] Węzły 5 i 11 porównują statystyki ze startu walki.
+ const lead=kiLead(f.kiTree,f.strength??0,kiStats(foe),f.intelligence),changed=bonused(f,foe,mine?.tempo??1,theirs?.tempo??1);
+ // Węzeł 7 Inteligencji: premia do obrażeń za przewagę; węzeł 11 Siły: do obrażeń krytycznych.
+ const extra=(hit:Fighter['normal'])=>({...hit,criticalBonusPct:hit.criticalBonusPct+lead.crit,averageDamagePct:hit.averageDamagePct+(mine?.firstPct??0)});
+ // Węzeł 12: to, co traci przeciwnik, dostaje właściciel.
+ const gain=mine?.gain,next=(value:number,stat:keyof KiStats,add=0)=>Math.max(0,value*(theirs?.[stat]??1)+add+(gain?.[stat]??0));
+ return {...changed,normal:extra(changed.normal),technique:extra(changed.technique),...mine&&{mindPct:mine.mindPct},attack:Math.max(0,f.attack*(theirs?.strength??1)+(own?.attack??0)+(gain?.attack??0)),armor:Math.max(0,f.armor*(theirs?.endurance??1)+(own?.armor??0)+(gain?.armor??0))*tough,hp:f.hp*tough+lead.extraHp,
+  ...f.strength!==undefined&&{strength:next(f.strength,'strength',own?.strength)},...f.endurance!==undefined&&{endurance:next(f.endurance,'endurance',own?.endurance)},
+  speed:next(f.speed,'speed',own?.speed),intelligence:next(f.intelligence,'intelligence',own?.intelligence),kiStat:next(f.kiStat,'ki',own?.ki),
+  ...mine?.techniqueBase&&{kiBase:mine.techniqueBase}};
+}
 export function simulateDuel(r:CombatRules,t:TechniqueRules,rules:DuelRules,player:DuelParticipant,enemy:DuelParticipant,mode:'pvm'|'pvp',random:()=>number,active:ActiveSkillRules=legacyActiveSkillRules){
  active=validateActiveSkillRules(active);
  const maxRounds=validateDuelRules(rules).maxRounds;
  const ready=(f:Fighter):Fighter=>startEffects({...f,maxHp:f.hp,maxKi:f.ki},f.passive);
- let p=ready(prepare(player,enemy,mode,random)),e=ready(prepare(enemy,player,mode,random));
- const order:('player'|'enemy')[]=p.speed>=e.speed?['player','enemy']:['enemy','player'];
+ const first=awaken(prepare(player,enemy,mode,random),random),second=awaken(prepare(enemy,player,mode,random),random);
+ let p=ready(kiStart(first,second)),e=ready(kiStart(second,first));
+ // [T-014] Węzeł 7: Pierwszy Ruch zawsze zaczyna; gdy mają go obie strony, mądrzejsza.
+ const first1=!!p.kiTree?.intFirst,first2=!!e.kiTree?.intFirst;
+ const starts=first1!==first2?first1:first1&&p.intelligence!==e.intelligence?p.intelligence>e.intelligence:p.speed>=e.speed;
+ const order:('player'|'enemy')[]=starts?['player','enemy']:['enemy','player'];
  const log:DuelLog[]=[];
  const frame=():DuelVitals=>({player:vitals(p),enemy:vitals(e)});
  const start=frame();

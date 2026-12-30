@@ -15,6 +15,8 @@ import {initChat} from '/chat.mjs';
 import {initHud} from '/hud.mjs';
 import {WISH_ID,createWishWindow} from '/wish.mjs';
 import {initDragonBalls} from '/dragon-balls.mjs';
+import {initRebirthTree} from '/rebirth-tree.mjs';
+import {initRebirth} from '/rebirth-page.mjs';
 import {initTravelPanel} from '/travel-panel.mjs';
 import {initWorldBossPage} from '/world-boss-page.mjs';
 import {initPremiumShop} from '/premium-shop.mjs';
@@ -48,6 +50,7 @@ let inventoryPage=1;
 import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
+import {openKaioDialog} from '/kaio-dialog.mjs';
 import {createTowerScene,createTowerHud,createManualTowerClock} from '/manual-tower-view.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
@@ -263,6 +266,7 @@ function showPage(page,label,redraw=false){
  if(page==='smith')mountSmith();
  if(page==='dragon-balls')queueMicrotask(()=>{void dragonPanel.refresh();});
  if(page==='profile')void refreshOwnProfile();
+ if(page==='skills'&&!redraw)queueMicrotask(()=>void rebirthPanel.refresh());if(page==='rebirth'&&!redraw)queueMicrotask(()=>rebirthPanel.show());
  if(page==='world-bosses')queueMicrotask(()=>worldBossPage.show());
  if(page==='settings'){void refreshTitles();$('renameName').value='';$('renameMessage').textContent=$('renameCost').textContent='';if(!document.querySelector('[data-settings-panel=account]').hidden)void refreshRename();}
  // Przerysowanie ekranu (redraw) nie jest wejściem w zakładkę: bez tego pobieranie zapętlało się z render().
@@ -279,6 +283,11 @@ for(const [group,entries] of menuGroups){
  for(const [label,page] of entries){const button=document.createElement('button');button.type='button';button.dataset.page=page;button.textContent=label;button.onclick=()=>{showPage(page,label);if(page==='arena'&&currentPage==='arena')void refreshArena();if(page==='tournament'&&currentPage==='tournament')void refreshTournament();if(page==='daily'&&currentPage==='daily')void refreshDaily();if(page==='fast-travel'&&currentPage==='fast-travel')travelPanel.show();if(page==='fishing'&&currentPage==='fishing')fishingPanel.show();if(page==='power-tower'&&currentPage==='power-tower')void powerTower.show();};details.append(button);}
  $('nav').append(details);
 }
+// [T-008] Odrodzenie i Boska presja trafiają do menu tylko przy włączonym systemie; bez niego menu jest jak dawniej.
+menuGroups.find(([group])=>group==='WZMOCNIENIA')[1].push(['Odrodzenie','rebirth']); // tylko dla okruszka nad stroną
+const rebirthButton=document.createElement('button'),pressureButton=document.createElement('button');
+for(const button of [rebirthButton,pressureButton]){button.type='button';button.dataset.page='rebirth';button.onclick=()=>{closeRailFlyout(true);showPage('rebirth','Odrodzenie');};}
+rebirthButton.textContent='Odrodzenie';pressureButton.className='dbi-nav-pressure';
 const guildButton=document.createElement('button');guildButton.type='button';guildButton.dataset.page='guild';guildButton.textContent='GILDIA';guildButton.onclick=()=>{showPage('guild','GILDIA');if(currentPage==='guild')void refreshGuild();};$('nav').append(guildButton);
 const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:'Planeta',training:'Trening',wars:'Wojny',invites:'Zaproszenia',deposit:'Depozyt',group:'Grupowa',notes:'Notatki',economy:'Ekonomia',settings:'Ustawienia'};
 const trainingErrors={training_nothing_to_support:'Nie ma już kogo wesprzeć.',insufficient_funds:'Nie masz Smoczej Monety.'};
@@ -902,6 +911,7 @@ function profileLayout(p,{own=false}={}){
   attrs.append(medalGrid);
  }
  const location=row('Lokalizacja',p.location??'—');location.classList.add('profile-location');attrs.append(location);
+ if(p.rebirths!==undefined){attrs.append(row('Odrodzenia',String(p.rebirths)));}
  const techniques=el('div','profile-skills'),slotsBox=el('div','profile-skill-slots');
  for(let i=0;i<5;i++){
   const t=p.techniques?.[i],slot=el('div','profile-skill-slot');
@@ -1744,6 +1754,8 @@ function renderHud(navigate=true){
   formatExp(earned)+' / '+formatExp(needed)+' EXP · Brakuje '+formatExp(progression?.remaining)+' EXP';
  if(navigate)showPage(currentPage,currentLabel,true);
 }
+// Odrodzenie odpytujemy po zmianie postaci albo poziomu.
+let rebirthSeen='';
 function render(){
  if(quietRun)return; // cicha akcja ekwipunku: bez wygaszania przycisków w trakcie
  if(!api.authenticated()){pendingGmOperations.clear();gmMailAllowed=false;gmCreatorAllowed=false;$('gmStaffTitleForm').hidden=true;hideGmCreator();gmMailButton.hidden=true;$('gmMailForm').reset();resetGmMailChoices();$('gmMailStatus').textContent='';$('gmStatForm').reset();$('gmStatStatus').textContent='';}
@@ -1766,6 +1778,9 @@ function render(){
  renderLayout();
  renderActivityClock();
  const {profile:p,inventory,training:t,spirit:s}=view;
+ // Wyłączony system: pytamy raz na postać, nie po każdym poziomie.
+ const rebirthKey=id()+':'+(rebirthPanel.off()?'':view.profile.level);
+ if(rebirthKey!==rebirthSeen&&api.authenticated()){rebirthSeen=rebirthKey;queueMicrotask(()=>{void rebirthPanel.refresh();});}
  renderCharacterPanels();
  renderInventory();
  renderSkills();
@@ -2346,7 +2361,13 @@ function renderActivityClock(){
 }
 let selectedCombatAction=null,techniqueCatalog=null;
 const combatSkillNames={ogluszenie:'Ogłuszający Cios',bron:'Mistrz obrony',uderzenie:'Uderzenie KI',krwawe:'Krwawe Uderzenie'};
+// [T-009][T-011] Umiejętności drzewka: nazwa i ikona węzła.
+const treeSkillArt={zap:['Porażenie KI','04'],drain:['Wyssanie KI','10'],overload:['Przeładowanie KI','16'],wave:['Fala Uderzeniowa','04','end'],regen:['Regeneracja','10','end'],charge:['Ostatni Szturm','16','end'],crush:['Miażdżący Cios','04','str'],daze:['Przytłoczenie','10','str'],rage:['Szał','16','str'],strike:['Błyskawiczny Cios','04','spd'],confuse:['Dezorientacja','10','spd'],perfect:['Nienaganny Unik','16','spd'],mirror:['Obrócona Siła','04','int'],stance:['Dumna Postawa','10','int'],paralyze:['Paraliż','16','int']};
 function combatArt(action){
+ if(action.startsWith('tree:')){
+  const img=document.createElement('img');img.alt='';img.draggable=false;const [,node,path='ki']=treeSkillArt[action.slice(5)];img.src='/engine-art/ui/rebirth/'+path+'-'+node+'.webp';
+  img.onerror=()=>img.remove();return img;
+ }
   if(action.startsWith('gather:'))action='tech:'+action.slice(7);
  if(action.startsWith('tech:')){
   const known=[...(techniqueCatalog?.techniques??[]),...(techniqueCatalog?.transformations??[]),...(layout?.techniques??[])];
@@ -2475,7 +2496,7 @@ function renderLayout(){
   passive.hidden=!list.length;passive.replaceChildren(...list.map(t=>transformationCard(t,knownParticles,unsaved)));}
  const formsHost=$('techniquesFormsHost');if(id()&&formsHost.dataset.character!==id()){formsHost.replaceChildren();worldForms.panel(formsHost,id());formsHost.dataset.character=id();}
  // Technika ze Zbieraniem energii to jeden kafel i dwa ruchy.
- const actions=[...techniques.flatMap(t=>t.effects?.gather?[{id:'gather:'+t.id,name:'Zbieranie: '+t.name,short:'Zbieranie energii',tile:t},{id:'tech:'+t.id,name:t.name,short:'Użycie',tile:t}]:[{id:'tech:'+t.id,name:t.name}]),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id}))];
+ const actions=[...techniques.flatMap(t=>t.effects?.gather?[{id:'gather:'+t.id,name:'Zbieranie: '+t.name,short:'Zbieranie energii',tile:t},{id:'tech:'+t.id,name:t.name,short:'Użycie',tile:t}]:[{id:'tech:'+t.id,name:t.name}]),...skills.map(s=>({id:'skill:'+s.id,name:combatSkillNames[s.id]??s.id})),...(layout.tree??[]).map(s=>({id:'tree:'+s.id,name:treeSkillArt[s.id][0]}))];
  const lookup=new Map(actions.map(x=>[x.id,x]));
  if(!lookup.has(selectedCombatAction))selectedCombatAction=null;
  function markBlocked(action){
@@ -2499,7 +2520,7 @@ function renderLayout(){
  }
  for(const [target,skill] of [['combatTechniqueSources',false],['combatSkillSources',true]]){
   const host=$(target);host.replaceChildren();let tile=null;
-  for(const action of actions.filter(a=>a.id.startsWith('skill:')===skill)){
+  for(const action of actions.filter(a=>/^(?:skill|tree):/.test(a.id)===skill)){
    const button=document.createElement('button');button.type='button';button.className='dbi-combat-source';button.disabled=dimmed();button.draggable=!dimmed();button.setAttribute('aria-pressed',String(selectedCombatAction===action.id));
    const img=action.tile?null:combatArt(action.id);if(img)button.append(img);const span=document.createElement('span');span.textContent=action.short??action.name;button.append(span);
    if(action.short)button.setAttribute('aria-label',action.tile.name+': '+action.short);
@@ -2641,7 +2662,7 @@ function renderBossPanel(side,encounter){
   if(!fight||!side.isConnected||side.hidden){clearInterval(bossClock);bossClock=0;return;}
   const remaining=a?.remaining??0,max=a?.maxWins??0,left=a?.respawnAt?Math.max(0,Math.ceil((a.respawnAt-Date.now())/1000)):0;
   attempts.textContent=a?'Pozostałe zwycięstwa dzisiaj: '+remaining+'/'+max+' · reset o 00:00':'';
-  const label=a&&!remaining?'Dzienny limit zwycięstw wykorzystany':left?'Boss odrodzi się za '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):'⚔️ Walcz';
+  const label=a&&!remaining?'Dzienny limit zwycięstw wykorzystany':left?'Boss odnowi się za '+String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):'⚔️ Walcz';
   if(fight.textContent!==label)fight.textContent=label;
   fight.disabled=dimmed()||left>0||(!!a&&remaining===0);
  };
@@ -3252,10 +3273,10 @@ function renderBattlePanel(w){
  $('worldBattleLog').hidden=!!b.manualTower||b.status!=='running';
  const log=$('worldBattleLogRows');
  if(changed||!previous){
-  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie'};
+  const actions={attack:'Atak',technique:'Technika',bleed:'Krwawienie',dodge:'Unik',gather:'Zbieranie energii',charge:'Ładowanie',intercept:'Technika przechwycona'};
   log.replaceChildren(...(b.log??[]).map(event=>{
    const line=document.createElement('div');line.className=event.side==='hero'?'battle-log-hero':'battle-log-enemy';
-   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
+   line.textContent=(event.side==='hero'?'Wojownik':'Przeciwnik')+' · '+(actions[event.kind]??event.kind)+(['dodge','gather','charge','intercept'].includes(event.kind)?'':' · '+displayNumber(event.damage)+' obrażeń')+(event.critical?' · krytyczne':'');
    return line;
   }));
  }
@@ -3574,7 +3595,8 @@ const legacyJournal=(()=>{const L='Błękitna Laguna · Opiekun Laguny',I='Wyspa
  'central-forest-fisherman:2':['Zagubiona pamiątka rodzinna',C+'Rybak','Pokonaj Leśnego Wojownika (Boss).','Wróć do Rybaka.'],
  'central-forest-fisherman:3':['Zagubiona pamiątka rodzinna',C+'Rybak','Oddaj Starą Pamiątkę Rodzinną.','Wróć do Rybaka.'],
  'central-forest-lost-father:1':['Zaginiony Ojciec',C+'Zagubiona Kobieta','Oddaj Pierścień Ojca.','Wróć do Zagubionej Kobiety z pierścieniem.']};})();
-const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot',loot:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkty rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot',training:'Trenuj'};
+const questRequirementLabels={none:'Rozmowa',level:'Osiągnij poziom',kill:'Pokonaj przeciwników',boss:'Pokonaj bossa',story:'Pokonaj przeciwnika fabularnego',climb:'Ukończ wspinaczkę',item:'Zdobądź przedmiot',loot:'Zdobądź przedmiot','white-belt':'Zdobądź biały pas','spirit-point':'Zdobądź punkty rozwoju ducha',quest:'Ukończ zadanie','quest-victory':'Wygraj walkę fabularną',upgrade:'Ulepsz przedmiot',training:'Trenuj','catch-monkey':'Złap małpę','hit-grasshopper':'Uderz pasikonika'};
+const minigameRequirements=['climb','catch-monkey','hit-grasshopper'];
 // Dziennik misji jak dbiMissionsMarkup w main: tylko aktywne zadania z paskiem postępu.
 // Nowe misje przyjmuje się u NPC na mapie (znaczniki zadań), tak jak w głównej wersji.
 function renderQuestJournal(w){
@@ -3587,12 +3609,12 @@ function renderQuestJournal(w){
   if(p.completed)continue;
   const c=(w.catalog??[]).find(x=>x.id===p.quest_id&&x.started);
   const st=p.step??{},idx=Number(p.step_index)||0,req=st.requirement,need=Number(st.count)||0;
-  const counted=['kill','boss','story','climb','training','spirit-point'].includes(req);
+  const counted=['kill','boss','story','climb','training','spirit-point','catch-monkey','hit-grasshopper'].includes(req);
   const total=(counted||req==='item'||req==='loot'||req==='level')&&need>0?need:1;
   const have=req==='none'?1:req==='level'?(view?.profile?.level??1):counted?Math.min(total,Number(c?.counter??p.counter)||0):c?.requirementReady===true?total:0;
   const legacy=legacyJournal[p.quest_id+':'+idx];
   const target=questTargetName(st.target);
-  const goal={none:'Porozmawiaj w punkcie zadania.',training:'Trenuj '+need+' h','spirit-point':'Zdobądź punkty rozwoju ducha: '+need,level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),loot:'Zdobądź '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
+  const goal={none:'Porozmawiaj w punkcie zadania.','catch-monkey':'Złap małpę.','hit-grasshopper':'Uderz pasikonika młotkiem.',training:'Trenuj '+need+' h','spirit-point':'Zdobądź punkty rozwoju ducha: '+need,level:'Osiągnij poziom '+need,kill:'Pokonaj '+target,boss:'Pokonaj '+target,story:'Pokonaj '+(c?.enemy?.name??'przeciwnika fabularnego'),item:'Oddaj '+(c?.itemRequirements?.[0]?.name??target),loot:'Zdobądź '+(c?.itemRequirements?.[0]?.name??target),quest:'Ukończ „'+(c?.requiredQuestName??'zadanie')+'”',upgrade:'Oddaj do ulepszenia: '+(c?.itemRequirements?.[0]?.name??target)}[req]??questRequirementLabels[req]??req;
   entries.push({name:legacy?.[0]??p.name??p.quest_id,location:legacy?.[1]??[p.map_name??mapName(p.map_id),st.point,'Etap '+(idx+1)+'/'+(Number(p.total_steps)||1)].filter(Boolean).join(' · '),count:have,total,description:legacy?.[2]??goal,ready:legacy?.[3]??'Wróć do punktu zadania i porozmawiaj.'});
  }
  if(!entries.length){const p=document.createElement('p');p.className='dbi-missions-empty';p.textContent='Brak aktywnych questów';journal.append(p);journal.hidden=false;return;}
@@ -3666,10 +3688,10 @@ function renderQuest(){
  $('questFight').hidden=!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  $('questFight').disabled=blocked||!q?.started||q.requirement!=='story'||q.scriptedDefeat||q.counterReady===true;
  // Jak w main: przed wspinaczką tylko przycisk wejścia, po niej w to samo miejsce wchodzi przycisk odbioru.
- const climbPending=!!q?.started&&q.requirement==='climb'&&q.counterReady!==true;
+ const climbPending=!!q?.started&&minigameRequirements.includes(q.requirement)&&q.counterReady!==true;
  $('questClimb').hidden=!climbPending;
  $('questClimb').disabled=blocked||!climbPending;
- $('questClimb').textContent=q?.climbButton||'Wspinaj się';
+ $('questClimb').textContent=q?.climbButton||(q&&q.requirement!=='climb'&&minigameRequirements.includes(q.requirement)?questRequirementLabels[q.requirement]:'Wspinaj się');
  // Jak w main: w walce fabularnej jest sam „Walcz”; przycisk z napisem etapu pojawia się dopiero po wygranej.
  $('questClaim').hidden=!q?.started||climbPending||storyFightPending(q);
  $('questClaim').disabled=blocked||!q?.started||q.counterReady===false||q.requirementReady===false||ascensionPicker.blocked()||(upgrade&&(!$('questItem').value||!loaded));
@@ -3854,6 +3876,14 @@ initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
 const chat=initChat(api,hudCharacter);
+const rebirthTree=initRebirthTree({root:document.querySelector('section[data-page=skills]'),api,characterId:hudCharacter,changed:async()=>{await rebirthPanel.refresh();await run(refresh,true);}});
+const rebirthPanel=initRebirth({root:document.querySelector('section[data-page=rebirth]'),api,characterId:hudCharacter,visible:()=>currentPage==='rebirth',changed:()=>void run(refresh,true),menu:data=>{
+ rebirthTree.set(data);
+ const entries=[...railEntries.values()].find(list=>list.some(button=>button.dataset.page==='skills'));
+ if(!data){for(const button of [rebirthButton,pressureButton]){const i=entries.indexOf(button);if(i>=0)entries.splice(i,1);button.remove();}return;}
+ if(!entries.includes(rebirthButton))entries.push(rebirthButton,pressureButton);
+ pressureButton.textContent='Boska presja: −'+data.pressurePct+'% statystyk, −'+data.expPenaltyPct.toLocaleString('pl-PL',{maximumFractionDigits:1})+'% EXP';
+}});
 const cardsPanel=initCards({root:document.querySelector('section[data-page=cards]'),menuButton:cardsButton,api,characterId:hudCharacter,visible:()=>currentPage==='cards',onTab:name=>void cardTable.tab(name)});
 const cardTable=initCardTable({root:document.querySelector('section[data-page=cards]'),api,characterId:hudCharacter,enabled:()=>cardsPanel.enabled(),
  open:()=>{showPage('cards','Karty DBOIdle');if(currentPage==='cards'){cardsPanel.openTab('play');void cardsPanel.show();}}});
@@ -4110,10 +4140,14 @@ $('questStart').onclick=()=>run(async()=>{
  if(world?.available){const next=await api.questCatalog(character);world={...world,catalog:next.catalog};}
 },true);
 $('questClimb').onclick=()=>{
- const q=selectedQuest();if(busy||!q?.started||q.requirement!=='climb')return;
+ const q=selectedQuest();if(busy||!q?.started||!minigameRequirements.includes(q.requirement))return;
  const characterId=id();busy=true;render();$('status').textContent='';
  const finish=async()=>{try{await refresh();}catch(e){$('status').textContent='Błąd: '+e.message;}finally{busy=false;render();}};
- void openTowerDialog(api,{characterId,questId:q.id,expectedStep:q.stepIndex,drawHero:(ctx,pose,time)=>{const dashSprite=heroSprite();if(dashSprite.naturalWidth&&!worldForms.draw(ctx,dashSprite,pose,1,time))ctx.drawImage(dashSprite,pose*80,96,80,96,-20,-34,40,50);},onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
+ // Wiersz arkusza: 1 = tył (wieża), 2 = w lewo, 3 = w prawo.
+ const drawHero=(ctx,pose,time,row=1)=>{const dashSprite=heroSprite();if(dashSprite.naturalWidth&&!worldForms.draw(ctx,dashSprite,pose,row,time))ctx.drawImage(dashSprite,pose*80,row*96,80,96,-20,-34,40,50);};
+ const open=q.requirement==='climb'?openTowerDialog:openKaioDialog;
+ const race=['ziemianin','nameczanin','demon-mrozu','majin'].includes(view?.profile?.race_id)?view.profile.race_id:'goku';
+ void open(api,{characterId,questId:q.id,expectedStep:q.stepIndex,kind:q.requirement,race,drawHero,onClose:()=>void finish()}).catch(e=>{$('status').textContent='Błąd: '+e.message;busy=false;render();});
 };
 $('questFight').onclick=()=>run(async()=>{
  const q=selectedQuest();if(!q?.started||q.requirement!=='story'||q.counterReady===true||q.scriptedDefeat)return;

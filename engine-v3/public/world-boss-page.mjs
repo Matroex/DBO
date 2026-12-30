@@ -31,7 +31,7 @@ export function initWorldBossPage({api,characterId,travel,openWorld,claimed}){
   return box;
  }
  const lasts=boss=>Math.max(0,boss.leavesMs-(Date.now()-loadedAt));
- const stateText=boss=>left(boss)?'Odradza się: '+clock(left(boss)):!boss.mapId?'Niedostępny':boss.maxHp?'Żyje · HP '+percent.format(100*boss.hp/boss.maxHp)+'% · zniknie za '+clock(lasts(boss)):'Żyje'+(boss.fighting?' (w walce)':'');
+ const stateText=boss=>left(boss)?'Odnawia się: '+clock(left(boss)):!boss.mapId?'Niedostępny':boss.maxHp?'Żyje · HP '+percent.format(100*boss.hp/boss.maxHp)+'% · zniknie za '+clock(lasts(boss)):'Żyje'+(boss.fighting?' (w walce)':'');
  function render(){
   $('groupBossStatus').textContent=group.bosses.length||group.rewards.length?'':'Brak Światowych World Bossów.';
   $('groupBossRewards').replaceChildren(...group.rewards.map(rewardRow));

@@ -39,3 +39,10 @@ test('flat allStats and individual equipment attributes add up; gear ki is not t
   assert.equal(x.attributes.ki,120);
  }
 });
+
+test('[T-015] jedna energia z „KI %” i „Maks. KI %” dolicza do puli KI oba',async()=>{
+ const worn=[{definition_id:'test',quality_id:'common',upgrade_level:0,attributes:{},data:{slot:'bron',qualityIds:['common'],base:{kiPct:10,maxKiPct:20}}}];
+ const x=await loadPlayerSnapshot(fixture({ki:100},{},null,{},worn),'hero','revision');
+ near(x.attributes.ki,110);
+ near(x.maxKi,(500+110*.01)*1.3);
+});

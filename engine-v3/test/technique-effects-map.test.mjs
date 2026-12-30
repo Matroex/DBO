@@ -5,6 +5,7 @@ import {advanceWorldBattle} from '../dist/domain/world-battle.js';
 import {applyPassive} from '../src/battle/world-player.mjs';
 import {publicWorldStatus} from '../src/battle/world-status-http.mjs';
 import {towerCast} from '../src/battle/power-tower.mjs';
+import {worldHitInputs} from '../src/battle/world-hit-input.mjs';
 import {initialManualTower} from '../src/battle/manual-high-tower.mjs';
 
 const r={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:100,minimumDamagePct:10,armorDivisor:2};
@@ -276,4 +277,18 @@ test('[41a] mapa: seria dzieli pancerz, Działo KI bez zmian',()=>{
  assert.equal(dealt(undefined),100);
  assert.equal(dealt({seriesBonus:{pct:10}}),140);
  assert.equal(dealt(undefined,'dzialo_ki'),100+80+62+46);
+});
+
+test('[T-015] „Redukcja KI wroga” obniża KI bossa Wieży Mocy w jego technice i przy Wchłonięciu',()=>{
+ const gear=[{enemyKiReductionPct:20}],cast={id:'fala_uderzeniowa',level:1,powerPct:100};
+ const full=towerCast({...t,kiAttackFactor:1},hero(),enemy({stats:{ki:400}}),cast,{...hit,attack:300},gear).input;
+ assert.equal(full.attack,300+400*.8);
+ const h=hero({absorb:{pct:50,rounds:2}},{},{baseDamage:0}),boss=enemy({stats:{attack:300,ki:400}});
+ const input=worldHitInputs({attack:{min:100,max:100},armor:0,attributes:{speed:1,endurance:0},equipment:gear,bonuses:{},character:{}},boss,()=>0);
+ heroWorldAttack(r,t,h,[boss],0,()=>input.outgoing(true),()=>0,{boss:true,storySoldier:false,guardian:false,enemyAttack:()=>300});
+ assert.equal(h.absorbed.ki,160);
+ // Boss mapy, World Boss i Wysoka Wieża: KI jest w definicji, przeciwnik w walce nie ma `stats`, więc nie ma czego zabrać.
+ const other=hero({absorb:{pct:50,rounds:2}},{},{baseDamage:0});
+ heroWorldAttack(r,t,other,[enemy()],0,()=>input.outgoing(true),()=>0,{boss:true,storySoldier:false,guardian:false,enemyAttack:()=>300});
+ assert.equal(other.absorbed.ki,0);
 });

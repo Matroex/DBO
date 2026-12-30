@@ -88,18 +88,24 @@ export function merge(number,gh,source){
  return 0;
 }
 
-async function main(argument,next){
- if(argument==='--hook'){
+// Anything but these two shapes is refused: `<number> --review` must not fall through to the merge.
+export function parseArguments(args){
+ const reviewing=args[0]==='--review',rest=reviewing?args.slice(1):args;
+ if(rest.length===1&&/^\d+$/.test(rest[0]))return {run:reviewing?review:merge,number:rest[0]};
+}
+
+async function main(args){
+ if(args[0]==='--hook'){
   let input='';
   for await(const chunk of process.stdin)input+=chunk;
   if(!bareMerge(JSON.parse(input).tool_input?.command??''))return 0;
   console.error('Nie scalaj przez `gh pr merge`. Użyj: node engine-v3/tools/merge-gate.mjs <numer PR>');
   return 2;
  }
- const [run,number]=argument==='--review'?[review,next]:[merge,argument];
- if(!/^\d+$/.test(number??'')){console.error('Usage: node engine-v3/tools/merge-gate.mjs [--review] <PR number>');return 1;}
+ const parsed=parseArguments(args);
+ if(!parsed){console.error('Usage: node engine-v3/tools/merge-gate.mjs [--review] <PR number>');return 1;}
  const gh=(...args)=>execFileSync('gh',args,{encoding:'utf8',maxBuffer:1<<26});
- return run(number,gh,readFileSync(new URL(import.meta.url),'utf8'));
+ return parsed.run(parsed.number,gh,readFileSync(new URL(import.meta.url),'utf8'));
 }
 
-if(import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv[2],process.argv[3]);
+if(import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv.slice(2));

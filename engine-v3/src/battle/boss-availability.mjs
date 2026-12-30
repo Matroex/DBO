@@ -2,7 +2,7 @@ import {loadSpiritBonuses,spiritRewardModifiers} from '../character/spirit.mjs';
 import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 // Dostępność bossa jak w main (world.js bossAvailability): dzienny limit zwycięstw oraz
-// odrodzenie 30 min po ostatnim zwycięstwie, skracane przez Rozwój Duchowy i „Czas odrodzenia bossa”.
+// odrodzenie 30 min po ostatnim zwycięstwie, skracane przez Rozwój Duchowy i „Czas odnowienia bossa”.
 export const bossRespawnBaseMinutes=30;
 // Bonus „Dzienny limit walk z bossami” z założonego sprzętu PvM (Zagubiony Zwój wzmocnienia).
 // `equipment`: sprzęt z migawki PvM już odczytanej w tej samej transakcji i rewizji; bez niego czytamy migawkę.

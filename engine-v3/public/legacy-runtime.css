@@ -527,6 +527,12 @@ dialog.tower-climb .tower-keys{display:grid;grid-template-columns:1fr 1fr 1fr;ga
 dialog.tower-climb button{width:100%;min-height:44px;font:700 15px Georgia,serif;color:#fff4dc;background:linear-gradient(#a87a2e,#725017);border:1px solid #e7bc60;border-radius:5px;cursor:pointer;user-select:none}
 dialog.tower-climb button:active{filter:brightness(1.25)}
 dialog.tower-climb button[data-close]{background:linear-gradient(#254558,#132a3c);border-color:#5ca2bc}
+/* Minigry na planecie Kaio: ramka i przyciski wieży, kwadratowa plansza. */
+dialog.kaio-game canvas{width:min(100%,400px,52vh);aspect-ratio:1}
+dialog.kaio-game .tower-keys{grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none}
+dialog.kaio-game .tower-keys button{min-height:56px;touch-action:none;-webkit-touch-callout:none}
+dialog.kaio-game [data-retry]{margin-bottom:8px}
+dialog.kaio-game [hidden]{display:none}
 
 .item-tooltip .tip-icon:has(>.material-plus){position:relative;width:fit-content;margin-inline:auto}
 i.material-plus{

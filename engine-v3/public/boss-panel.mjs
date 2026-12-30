@@ -74,7 +74,7 @@ export function createBossPanel(ctx){
   const own=make('div');own.className='fields';
   field(own,'Nazwa',boss.name,v=>boss.name=v,{maxLength:100});
   field(own,'Poziom (tylko do wyświetlenia)',boss.level??1,v=>boss.level=v,{type:'number',min:'1',step:'1'});
-  field(own,'Odrodzenie po pokonaniu (min)',boss.respawnMinutes,v=>boss.respawnMinutes=v,number);
+  field(own,'Odnowienie po pokonaniu (min)',boss.respawnMinutes,v=>boss.respawnMinutes=v,number);
   pick(own,'Esencja w łupie',boss.essence,ctx.essences(),v=>boss.essence=v);
   const image=field(own,'Grafika (ścieżka)',boss.image,v=>boss.image=v,{maxLength:200});
   const upload=make('label','Wgraj PNG'),file=make('input');file.type='file';file.accept='image/png';file.disabled=ctx.locked();

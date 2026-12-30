@@ -30,5 +30,7 @@ export function questGoalView(q,{level=1,step=q?.stepIndex,won=q?.counterReady==
  }
  if(q.requirement==='quest')return line('Ukończ „'+(q.requiredQuestName??'Brak zadania')+'” ('+(q.requirementReady===true?1:0)+'/1)',q.requirementReady===true);
  if(q.requirement==='climb')return line((towerClimbs[step]??'Ukończ wspinaczkę')+progress,won);
+ if(q.requirement==='catch-monkey')return line('Złap małpę'+progress,won);
+ if(q.requirement==='hit-grasshopper')return line('Uderz pasikonika młotkiem'+progress,won);
  return null;
 }

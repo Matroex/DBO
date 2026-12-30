@@ -15,7 +15,7 @@ export function storyEnemySnapshot(enemy){
 export async function loadStoryParticipants(c,{characterId,revisionId,step}){
  if(step?.requirement!=='story'||step.scriptedDefeat)throw Error('quest_step_unsupported');
  const npc=storyEnemySnapshot(step.enemy);
- const p=await loadPlayerSnapshot(c,characterId,revisionId,{mode:'pvm'});
+ const p=await loadPlayerSnapshot(c,characterId,revisionId,{mode:'pvm',pve:true});
  const moves=await loadCombatLayoutMoves(c,characterId,revisionId,'story');
  return {player:buildDuelParticipant(p,npc,await loadDuelTechniqueMoves(c,characterId,revisionId,moves),{mode:'pvm'}),enemy:buildDuelParticipant(npc,p,[],{mode:'pvm'})};
 }

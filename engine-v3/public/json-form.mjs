@@ -2,7 +2,8 @@
 // do katalogu są listą wyboru, więc nie trzeba pisać JSON-a ani przepisywać identyfikatorów.
 const labels={containers:'Skrzynie',shop:'Sklep Smoczych Monet',enabled:'Włączone',price:'Cena (Smocze Monety)',itemId:'Przedmiot',quantity:'Ilość',tasks:'Zadania',id:'ID',title:'Nazwa',goals:'Cele',kills:'Pokonane moby',bosses:'Pokonani bossowie',quests:'Ukończone misje',reward:'Nagroda',coins:'Smocze Monety',items:'Przedmioty',completePoints:'Punkty za komplet',displayTarget:'Cel licznika',arena:'Arena',tournament:'Turniej',pvp:'PvP na mapie',zenkaiBoostPerLevel:'Zenkai Boost: mnożnik × poziom zwycięzcy',fightLimit:'Limit pojedynków',refreshLimit:'Limit losowań',cooldownMinutes:'Odnowienie (min)',fameBand:'Próg sławy',fameTransfer:'Transfer sławy',fee:'Wpisowe',goldReward:'Złoto za zwycięstwo',categories:'Kategorie',premium:'Zeni',chest:'Skrzynia',chances:'Szanse bazowe +1…+9 (%)',goldPerStep:'Złoto za krok ulepszenia',endlessPenaltyPerStep:'Kara szansy za poziom powyżej +9 (%)',endlessChanceFloor:'Minimalna szansa powyżej +9 (%)',blockedSlots:'Rodzaje bez ulepszania i jakości',commissionBps:'Prowizja (1000 = 10%)',maxQuantity:'Maks. ilość w ofercie',maxPrice:'Maks. cena',maxHours:'Najdłuższa wspinaczka (godziny, 1–24)',groups:'Grupy mobów na 1. piętrze',groupsEveryFloors:'Co tyle pięter dochodzi grupa',mobsPerGroup:'Mobów w grupie (1–3)',mob:'Strażnik Wieży (moby)',boss:'Strażnik Piętra (boss)',strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI',attack:'Atak',defense:'Obrona',hp:'HP',floorGrowthPct:'Wzrost na piętro (%)',groupGrowthPct:'Wzrost na grupę w piętrze (%)',bossHealPct:'Regeneracja bossa (% maks. HP)',bossHealSeconds:'Regeneracja bossa co (s)',bossHiddenDropBonusPct:'Ukryty drop z bossa: większa szansa o (%)',resetZeni:'Koszt resetu (Zeni)',zenkaiPerLevel:'Zenkai za piętro × poziom postaci',techniques:'Techniki bossów',fromFloor:'Od piętra',toFloor:'Do piętra',everySeconds:'Co ile sekund',attacks:'Techniki (na zmianę)',level:'Poziom techniki (1–5)',powerPct:'Siła techniki (% ataku i KI bossa)',drops:'Listy dropu dla pięter (puste = jak moby o podobnym poziomie)',chancePct:'Szansa (%)',rewards:'Nagrody za piętra',floor:'Piętro',gold:'Złoto',zeni:'Zeni'};
 const itemKeys=new Set(['itemId','chest','rawId','deadId','friedId']);
-export function jsonForm(host,data,{items=[],names={},onChange=()=>{},templates={}}={}){
+// choices: klucz → [[wartość,nazwa]] jako lista wyboru. fixed: klucze list o stałej długości (bez dodawania i usuwania).
+export function jsonForm(host,data,{items=[],names={},onChange=()=>{},templates={},choices={},fixed=new Set()}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  const button=(text,action)=>{const b=el('button',text);b.type='button';b.onclick=action;return b;};
  const itemSelect=(value,write)=>{
@@ -11,12 +12,15 @@ export function jsonForm(host,data,{items=[],names={},onChange=()=>{},templates=
   s.value=value??'';s.onchange=()=>write(s.value);return s;
  };
  const blank=sample=>Array.isArray(sample)?[]:sample&&typeof sample==='object'?Object.fromEntries(Object.entries(sample).map(([k,v])=>[k,blank(v)])):typeof sample==='number'?1:typeof sample==='boolean'?false:'';
+ const choiceSelect=(list,value,write)=>{
+  const s=el('select');s.append(...list.map(([id,name])=>new Option(name,id)));s.value=value??'';s.onchange=()=>{write(s.value);changed();};return s;
+ };
  function render(){host.replaceChildren(node(data,[],(value)=>{data=value;}));}
  const changed=()=>onChange(data);
  function field(parent,key,value,write,path){
   const wrap=el(value&&typeof value==='object'?'fieldset':'label');
   wrap.append(el(value&&typeof value==='object'?'legend':'span',names[key]??labels[key]??key));
-  wrap.append(itemKeys.has(key)?itemSelect(value,v=>{write(v);changed();}):node(value,[...path,key],write));
+  wrap.append(choices[key]?choiceSelect(choices[key],value,write):itemKeys.has(key)?itemSelect(value,v=>{write(v);changed();}):node(value,[...path,key],write));
   parent.append(wrap);return wrap;
  }
  function node(value,path,write){
@@ -24,11 +28,12 @@ export function jsonForm(host,data,{items=[],names={},onChange=()=>{},templates=
    const box=el('div');
    value.forEach((entry,i)=>{
     const row=el('div');row.className='fields';
+    if(fixed.has(path.at(-1)))row.append(el('strong','Węzeł '+(i+1)));
     if(entry&&typeof entry==='object')row.append(node(entry,[...path,i],v=>value[i]=v));
     else field(row,'#'+(i+1),entry,v=>value[i]=v,path);
-    row.append(button('Usuń',()=>{value.splice(i,1);changed();render();}));box.append(row);
+    if(!fixed.has(path.at(-1)))row.append(button('Usuń',()=>{value.splice(i,1);changed();render();}));box.append(row);
    });
-   box.append(button('Dodaj pozycję',()=>{value.push(templates[path.at(-1)]?structuredClone(templates[path.at(-1)]):value.length?blank(value[0]):path.at(-1)==='blockedSlots'?'':{itemId:'',quantity:1});changed();render();}));
+   if(!fixed.has(path.at(-1)))box.append(button('Dodaj pozycję',()=>{value.push(templates[path.at(-1)]?structuredClone(templates[path.at(-1)]):value.length?blank(value[0]):path.at(-1)==='blockedSlots'?'':{itemId:'',quantity:1});changed();render();}));
    return box;
   }
   if(value&&typeof value==='object'){

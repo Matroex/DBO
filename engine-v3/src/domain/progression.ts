@@ -51,6 +51,26 @@ export function gainExperience(r:ExperienceRules,level:number,experience:bigint,
  }
  return {level,experience,accepted:amount-remaining};
 }
+// [T-008] EXP z mnożnikiem zależnym od poziomu (ściana, premie za odrodzenia), w milionowych.
+// Ułamek nie przepada: z prawdopodobieństwem równym reszcie dochodzi 1 EXP, więc średnia jest dokładna.
+export function scaledExperience(r:ExperienceRules,level:number,experience:bigint,amount:bigint,ppm:(level:number)=>number,random:()=>number){
+ if(!Number.isSafeInteger(level)||level<1||experience<0n||amount<0n)throw Error('Invalid progression state');
+ // Nazbierany EXP po zmianie krzywej rozliczamy najpierw, już bez mnożnika.
+ if(level<r.maxLevel&&experience>=requiredExperience(r,level))({level,experience}=reconcileExperience(r,level,experience,0n));
+ let remaining=amount,accepted=0n;
+ while(remaining>0n&&level<r.maxLevel){
+  const factor=BigInt(ppm(level)),value=remaining*factor,need=requiredExperience(r,level),room=need-experience;
+  if(value<room*1000000n){
+   const gained=value/1000000n+(random()*1e6<Number(value%1000000n)?1n:0n);
+   accepted+=gained;experience+=gained;
+   if(experience>=need){experience=0n;level++;}
+   break;
+  }
+  accepted+=room;experience=0n;level++;
+  remaining-=(room*1000000n+factor-1n)/factor;
+ }
+ return {level,experience:level>=r.maxLevel?0n:experience,accepted};
+}
 export function reconcileExperience(r:ExperienceRules,level:number,experience:bigint,amount:bigint){
  if(!Number.isSafeInteger(level)||level<1||experience<0n||amount<0n)throw Error('Invalid progression state');
  if(level>=r.maxLevel)return {level,experience,accepted:0n};

@@ -74,6 +74,10 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   await online(c);
   // Poza wojną Zenkai Boost nie występuje, nawet gdy los byłby szczęśliwy (random zawsze 0).
   const plain=await fight(a,c,()=>0);assert.ok(plain.outcome);assert.equal(plain.zenkai,null);
+  // [T-008] Fragi do odrodzenia to tylko wygrane w wojnie gildii. Wynik walki jest losowy, więc próbne zapisy mają go ustalony.
+  const frags=async()=>(await pool.query("SELECT COALESCE(sum(value),0)::int AS n FROM character_rebirth_counters WHERE metric='frags' AND character_id=$1",[c.hero.id])).rows[0].n;
+  const record=async warId=>{await pool.query("INSERT INTO pvp_map_fights(operation_id,battle_id,attacker_id,defender_id,outcome,war_id) VALUES($1,$1,$2,$3,'win',$4)",[randomUUID(),c.hero.id,a.hero.id,warId]);await pool.query('DELETE FROM pvp_map_fights WHERE attacker_id=$1',[c.hero.id]);};
+  await record(null);assert.equal(await frags(),0);
   const boosts=await pool.query('SELECT count(*)::int AS n FROM pvp_map_fights WHERE attacker_id=$1 AND war_id IS NULL AND zenkai IS NOT NULL',[a.hero.id]);assert.equal(boosts.rows[0].n,0);
   // Wypowiedzenie wojny: tylko z prawem, po skrócie (bez względu na wielkość liter), nie sobie, nie dwa razy, w limicie.
   await assert.rejects(declareWar(pool,a2.account.id,a2.hero.id,{tag:'B'+suffix}),/guild_forbidden/);
@@ -93,6 +97,7 @@ test('map PvP has an hour cooldown that shrinks to five minutes in a guild war, 
   const war=await fight(a,b,()=>0);
   assert.ok(war.war);assert.equal(war.cooldownSeconds,300);
   const score=await pool.query('SELECT score_a,score_b FROM guild_wars WHERE guild_a=$1 AND guild_b=$2',[ga,gb]);
+  await record((await pool.query('SELECT id FROM guild_wars WHERE guild_a=$1 AND guild_b=$2',[ga,gb])).rows[0].id);assert.equal(await frags(),1);
   if(war.outcome==='draw'){assert.equal(score.rows[0].score_a+score.rows[0].score_b,0);assert.equal(war.zenkai,null);}
   else{
    assert.equal(score.rows[0].score_a+score.rows[0].score_b,1);
