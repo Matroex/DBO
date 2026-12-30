@@ -6,7 +6,7 @@ import {confirmClick} from '/confirm-click.mjs';
 const paths=[
  ['intelligence','Inteligencja','a',[[48,5.4],[48.8,20.6],[49.7,38.3],[49.2,50.1],[32.4,54.5],[33.2,43.2],[66.7,44.5],[68.3,55.3],[33.7,31.3],[65.7,31.8],[85.8,38.7],[84.1,16.1],[12.7,15.3],[8.9,39.4],[87,59.3],[10.4,61.2]],67],
  ['ki','Energia KI','b-plomien',[[50.4,5.3],[47.9,25.3],[47.9,35.3],[34.4,45.3],[61.2,45.3],[31.1,23.8],[63.9,25.3],[67.1,35.3],[28.3,33.8],[83.1,36.1],[12.3,27.8],[17.8,13.5],[34.4,12.6],[58.1,15.3],[74.5,13.3],[50.4,55.3]],61],
- ['strength','Siła','c-piesc',[[47.8,5.3],[53.2,15.3],[37.2,15.3],[21.2,14.5],[69.2,12.2],[49.9,26.2],[74.4,22.2],[51.8,39.2],[53,58.1],[54.7,75.6],[85.2,12.2],[12.1,24.5],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]],100],
+ ['strength','Siła','c-piesc',[[47.8,5.3],[53.2,15.3],[37.2,15.3],[21.2,14.5],[69.2,12.2],[49.9,26.2],[74.4,22.2],[51.8,39.2],[53,58.1],[54.7,75.6],[85.2,12.2],[12.1,24.5],[12.5,39.4],[11.9,56.8],[11.7,73.3],[82.9,39.8]],81],
  ['speed','Szybkość','d-but',[[47.3,5.9],[46.9,21.7],[33.5,33.2],[59.2,41.7],[33.5,43.9],[54.2,51.7],[37.3,54.8],[76.4,56.1],[83,36.6],[70.6,25.4],[82.8,15.4],[9.3,13.2],[20.7,23.2],[17.5,37.6],[9.5,55.8],[51.1,31.7]],66],
  ['endurance','Wytrzymałość','e-sylwetka',[[49.9,5.7],[51.8,18.4],[54.9,28.5],[72.6,28.4],[35.8,27.2],[55.1,38.5],[39.1,41],[71.1,42],[53.7,53.2],[52.3,63.2],[36.3,61.1],[68.3,63.2],[88.6,15.2],[13.2,14.7],[13.6,37.9],[90.2,38.1]],69]
 ];
@@ -65,10 +65,11 @@ export function initRebirthTree({root,api,characterId,changed}){
   const stage=h('div',{class:'dbi-tree-stage '+shown},h('img',{class:'dbi-tree-art',src:art('tlo-'+background),alt:''}),...places.map(([x,y],i)=>{
    const state=open(i)?'dostepny':levels[i]?'kupiony':'zablokowany';
    const button=h('button',{type:'button',class:'dbi-tree-node '+state,'aria-pressed':String(i===selected),'aria-label':'Węzeł '+(i+1)+(nodes[i].name?': '+nodes[i].name:'')+', '+(levels[i]?'poziom '+levels[i]+', ':'')+(open(i)?'dostępny':levels[i]?'kupiony':'zablokowany'),onclick:()=>{selected=i;message='';paint();parts.box.querySelector('.dbi-tree-info').scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}},
-    shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},String(levels[i])):'');
+    shown==='ki'?h('img',{src:art('ki-'+String(i+1).padStart(2,'0')),alt:''}):i?String(i+1):h('img',{src:art('rdzen-zenkai'),alt:''}),levels[i]?h('small',{},h('i',{},String(levels[i]))):'');
    button.style.left=x+'%';button.style.top=y*100/height+'%';button.style.backgroundImage='url('+art('wezel-'+state)+')';
    return button;
   }));
+  const board=h('div',{class:'dbi-tree-board'},stage);board.style.setProperty('--ratio',String(62.5/height));
   stage.style.aspectRatio='500 / '+8*height;stage.firstChild.style.height=1e4/height+'%';
   const node=nodes[selected],level=levels[selected],info=[h('h3',{},'Węzeł '+(selected+1)+(node.name?' · '+node.name:''))];
   if(node.description)info.push(h('p',{},node.description));
@@ -96,10 +97,10 @@ export function initRebirthTree({root,api,characterId,changed}){
    reset.disabled=busy;info.push(reset);
   }
   parts.box.replaceChildren(
-   h('p',{class:'dbi-rb-points'},'Wolne punkty odrodzenia: '+tree.free),
+   h('p',{class:'dbi-tree-points'},'Wolne punkty odrodzenia:',h('strong',{},String(tree.free))),
    h('div',{class:'dbi-tree-paths'},...paths.map(([id,name])=>h('button',{type:'button','aria-pressed':String(id===shown),onclick:()=>{shown=id;selected=0;message='';paint();}},name+(tree.path===id?' ✓':'')))),
-   h('p',{},tree.path?(locked?'Podgląd. Wybrana ścieżka: '+paths.find(p=>p[0]===tree.path)[1]+'.':'Twoja ścieżka.'):'Możesz obejrzeć wszystkie ścieżki. Wybierzesz jedną na zawsze.'),
-   stage,h('div',{class:'dbi-tree-info'},...info),h('p',{class:'dbi-rb-message','aria-live':'polite'},message));
+   h('p',{class:'dbi-tree-note'},tree.path?(locked?'Podgląd. Wybrana ścieżka: '+paths.find(p=>p[0]===tree.path)[1]+'.':'Twoja ścieżka.'):'Możesz obejrzeć wszystkie ścieżki. Wybierzesz jedną na zawsze.'),
+   h('div',{class:'dbi-tree-main'},board,h('div',{class:'dbi-tree-info'},...info)),h('p',{class:'dbi-rb-message','aria-live':'polite'},message));
  }
  return {set(next){
   if(!next){parts?.tabs.remove();parts?.box.remove();parts=null;data=null;root.classList.remove('show-tree');return;}
