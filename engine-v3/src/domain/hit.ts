@@ -11,8 +11,6 @@ export interface HitInput {
  averageDamagePct:number;outgoingRacePct:number;incomingRacePct:number;techniqueReductionPct:number;
  // [T-009] Tyle % obrażeń techniki pomija redukcję technik (inteligencja i bonusy).
  techniqueIgnorePct?:number;
- // [46b] PvP: dodatkowa redukcja technik tnie resztę po inteligencji, zamiast się do niej dodawać.
- stacked?:boolean;
  extraTechniqueReductionPct?:number;intelligenceReduction:number;guardReduction:number;forcedCriticalMultiplier?:number;
 }
 // Redukcja z inteligencji ma własny limit 50% (reguły technik); razem z bonusami zewnętrznymi nie przekroczy 80%.
@@ -31,7 +29,8 @@ export function resolveHit(r:CombatRules,i:HitInput,random:()=>number):HitResult
  if(roll(i.bypassPct??0))i={...i,intelligenceReduction:0,extraTechniqueReductionPct:0,incomingRacePct:0,techniqueReductionPct:0,criticalReductionPct:0,guardReduction:0};
  const armor=effectiveArmor(r,i.armor,i.penetrationPct,i.technique);
  const extra=i.technique?positive(i.extraTechniqueReductionPct??0)/100:0;
- const techniqueCut=i.stacked?1-(1-fraction(i.intelligenceReduction))*(1-fraction(extra)):positive(i.intelligenceReduction+extra);
+ // [46b] Dodatkowa redukcja technik tnie resztę po inteligencji.
+ const techniqueCut=1-(1-fraction(i.intelligenceReduction))*(1-fraction(extra));
  const left=(1-Math.min(maxTechniqueReduction,techniqueCut))*Math.max(0,1-(i.technique?positive(i.techniqueReductionPct):0)/100);
  const ignore=i.technique?fraction((i.techniqueIgnorePct??0)/100):0;
  const base=damageAfterArmor(r,attack,armor)*Math.max(0,1+finite(i.averageDamagePct)/100)

@@ -2,7 +2,7 @@
 // Plik czyta też kreator w przeglądarce, dlatego nie ma importów.
 export const bonusDepartments=Object.freeze({atak:'Atak',obrona:'Obrona',atrybuty:'Atrybuty',nagrody:'Nagrody i rozwój',pvp:'Tylko PvP',efekty:'Mikstury i ryby'});
 
-const stacks=' W PvP kolejne źródła mnożą się (każde tnie to, co zostało po poprzednich), a poza PvP się sumują.';
+const stacks=' Kolejne źródła mnożą się: każde tnie to, co zostało po poprzednich.';
 const races=['earthling','saiyan','namekian','frostDemon','majin'];
 const list=text=>text.trim().split('\n').map(line=>line.split('|'));
 const enemy=(key,what)=>['enemy'+key+'ReductionPct','Redukcja '+what+' wroga','Obniża '+what+' przeciwnika na czas walki.'+stacks];
@@ -24,7 +24,7 @@ critChance|Szansa na trafienie krytyczne|Szansa, że zwykły atak trafi krytyczn
 critDamage|Obrażenia krytyczne|Zwiększa mnożnik obrażeń krytycznych zwykłych ataków.
 techniqueCritChance|Szansa na krytyk technik|Szansa, że technika trafi krytycznie.
 techniqueCritDamage|Obrażenia krytyczne technik|Zwiększa mnożnik obrażeń krytycznych technik.
-armorPenetration|Przebicie pancerza|Pomija część obrony przeciwnika. W PvP kolejne źródła mnożą się, a poza PvP się sumują.
+armorPenetration|Przebicie pancerza|Pomija część obrony przeciwnika. Kolejne źródła mnożą się.
 attackSpeedPct|Szybkość ataku|Skraca przerwę między atakami w walce na mapie.
 bleedChance|Szansa na krwawienie|Szansa, że trafienie wywoła krwawienie zadające obrażenia w kolejnych turach.
 stunChance|Szansa na ogłuszenie|Szansa, że trafienie ogłuszy przeciwnika. Zmniejsza ją jego odporność na omdlenia.

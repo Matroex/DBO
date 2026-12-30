@@ -1,0 +1,22 @@
+# 0021. Redukcje ze źródeł mnożą się w każdym trybie
+
+Data: 2026-12-30. Status: przyjęte. Zadanie [T-016]. Zmienia [0007](0007-redukcje-w-pvp-mnozone.md).
+
+## Kontekst
+
+Po [46b] redukcje mnożyły się tylko w PvP. Przeciw potworom, bossom i w fabule nadal się sumowały, więc pięć elementów po −20% statystyk zostawiało wrogowi zero, a redukcja obrażeń 180% dawała nietykalność. Właściciel 2026-12-30: „przeciwko potworom, bossom i fabule też to tak działało wszystko”.
+
+## Decyzja
+
+Wszystko, co 0007 wymienia dla PvP, mnoży się tak samo we wszystkich walkach: potwory i bossy na mapie, World Boss, bossowie grupowi i gildyjni, Wieża Mocy, Wysoka Wieża, fabuła, obrońca NPC planety. Jeden wzór: `stackedBonus` w `engine-v3/src/domain/equipment-bonuses.ts`.
+
+`combatBonuses` sam mnoży źródła przebicia pancerza i redukcji krytyków, więc walka i ekran Statystyki biorą tę samą liczbę. World Boss, który jest wzmocnioną kopią postaci, dostaje redukcje i przebicie liczone tak samo.
+
+Bez zmian: `monsterDamageReductionPct` i `bossDamageReductionPct` (nie istnieją w PvP, więc nie było ich na liście; nadal się sumują, z dotychczasowymi limitami), „redukcja szansy na krytyk” i „wzmocnienie pancerza” (odejmują punkty), premie, redukcja z inteligencji i łączny limit 80%. `techniqueCriticalReductionPct` nadal działa tylko w PvP.
+
+## Skutki
+
+- Postacie z dużą redukcją dostają od potworów i bossów więcej obrażeń niż dotąd; kto miał 100% i więcej, przestaje być nietykalny.
+- Redukcja i przebicie z kilku źródeł są niższe od dawnej sumy także poniżej 100%.
+- Obrażenia od mobów mogą nadal spaść do zera samą `monsterDamageReductionPct` (100% i więcej).
+- Dodatkowa redukcja technik (np. z butów) w PvM tnie resztę po inteligencji, zamiast dodawać punkty.

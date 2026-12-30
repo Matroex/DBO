@@ -410,8 +410,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  for(const e of [shot&&fx?.execute,mine?.execute])if(e&&d.hp<(d.maxHp??d.hp)*e.belowHpPct/100)attack*=1+e.bonusPct/100;
  if(shot)attack*=(1+(a.kiOverload??0)/100)*(1+(fx?.boost?.pct??0)/100)*(1+(shot.divine?mine?.divineTechPct?.pct??0:0)/100);
  const shotPierce=shot?fx?.pierce?.pct??0:0,formPierce=mine?.pierce?.pct??0;
- // [46b] PvP: przebicie techniki i formy mnoży się jak inne źródła; poza PvP liczy się wyższe.
- const pierce=a.normal.stacked?shotPierce+(100-shotPierce)*formPierce/100:Math.max(shotPierce,formPierce);
+ // [46b] Przebicie techniki i formy mnoży się jak inne źródła.
+ const pierce=shotPierce+(100-shotPierce)*formPierce/100;
  const volley=shot?.id==='dzialo_ki';
  let factors=strikeFactors(shot?shot.shots:mine?.series?.shots,shot?fx?.seriesBonus?.pct:mine?.seriesBonus?.pct,volley);
  // [42a] Seria zwykłych ataków: każdy cios pełny (inaczej niż seria technik).

@@ -46,11 +46,11 @@ test('guild boss and dungeon: one try per day for the whole guild, race-safe; bo
    assert.equal(pvm.attackerSize,3);
    assert.ok(pvm.player.fighter.attack>=pvp.player.fighter.attack+777,'PvM attack includes the PvM-only bonus of the member');
 
-   // [46b] Obrońca NPC to nie PvP: przebicie z dwóch przedmiotów atakującego sumuje się, nie mnoży (19%).
+   // [T-016] Obrońca NPC: przebicie z dwóch przedmiotów atakującego mnoży się jak w PvP (1−0,9×0,9).
    for(const who of ids)for(const [slot,item] of [['kolczyki','pvp-99-kolczyki'],['rekawice','pvp-saiyan-1-rekawice']])
     await client.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot,attributes) VALUES($1,$2,'common',1,$3,$4::jsonb)",[who,item,'pvp:'+slot,JSON.stringify({plans:[['armorPenetration',10,0]]})]);
    const geared=await squadParticipants(client,{attackerIds:ids,npcValue:3,npcBase:guildBossBase,revisionId:revision.id});
-   assert.equal(geared.player.fighter.normal.penetrationPct,20);
+   assert.equal(geared.player.fighter.normal.penetrationPct,19);
   }finally{client.release();}
  }finally{await pool.end();}
 });
