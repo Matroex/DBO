@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url';
 import {ESLint} from 'eslint';
 
 // Runs the project config, so loosening the rule in eslint.config.mjs fails here.
+// With CI=true typescript-eslint would parse the file on disk instead of the probe text.
+process.env.TSESTREE_SINGLE_RUN='false';
 const eslint=new ESLint({cwd:fileURLToPath(new URL('..',import.meta.url))});
 const rejected=async sql=>(await eslint.lintText(`export const sql=\`${sql}\`;\n`,{filePath:'src/content/studio-repository.mjs'}))[0].messages.some(message=>message.message.includes('FOR NO KEY UPDATE'));
 
