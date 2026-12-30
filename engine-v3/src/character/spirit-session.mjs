@@ -1,5 +1,5 @@
 import {spiritProgressView,spiritMinute,spiritBonuses,legacySpiritRules,validateSpiritRules} from './spirit.mjs';
-import {loadSpiritModifiers} from './spirit-modifiers.mjs';
+import {loadSpiritModifiers,spiritModifiersLoader} from './spirit-modifiers.mjs';
 import {addMedalProgress} from './medals.mjs';
 import {hasEffect} from './premium-effects.mjs';
 export const spiritDurations=Object.freeze([1,5,30,60,120,240,360]);
@@ -38,6 +38,14 @@ export async function settleSpiritJob(c,characterId,{cancel=false,onlyExpired=fa
  // nextMs: tyle zostało (zegar serwera) do kolejnej minuty sesji; klient nie zależy od zegara gracza.
  const nextMs=status==='active'?new Date(job.starts_at).getTime()+(elapsed+1)*60000-new Date(job.cutoff).getTime():undefined;
  return {id:job.id,starts_at:job.starts_at,ends_at:job.ends_at,state,advances,processed:elapsed,status,nextMs,progress:spiritProgressView(state,rules)};
+}
+
+// Rozliczenie składu gildii. Najpierw blokady wszystkich sesji (w kolejności postaci, jak przy rozliczaniu po kolei),
+// potem bonusy jednym odczytem: zmiana ekwipunku czeka na tę samą blokadę, więc nie wejdzie pomiędzy.
+export async function settleSpiritJobs(c,characterIds,{random=Math.random}={}){
+ const {rows:jobs}=await c.query("SELECT character_id FROM training_jobs WHERE character_id=ANY($1::uuid[]) AND kind='spirit' AND status='active' ORDER BY character_id FOR UPDATE",[characterIds]);
+ const loadModifiers=await spiritModifiersLoader(c,jobs.map(j=>j.character_id));
+ for(const job of jobs)await settleSpiritJob(c,job.character_id,{loadModifiers,random});
 }
 
 export class SpiritService{

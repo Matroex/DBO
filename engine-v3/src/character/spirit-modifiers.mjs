@@ -1,6 +1,8 @@
-import {loadGuildBonuses} from './guild-bonuses.mjs';
+import {loadGuildBonuses,guildFrom} from './guild-bonuses.mjs';
 import {rebirthBonuses} from './rebirth-counters.mjs';
-import {loadResolvedEquipment} from '../battle/player-snapshot.mjs';
+import {loadResolvedEquipment,readCharacterStates,resolveEquipment,guildRules} from '../battle/player-snapshot.mjs';
+import {revisionDefinitions} from '../content/content-cache.mjs';
+import {withTree} from '../content/rebirth-rules.mjs';
 import {validateItemScalingRules} from '../../dist/domain/item-scaling.js';
 import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 
@@ -20,4 +22,19 @@ export async function loadSpiritModifiers(c,characterId,revisionId){
  const modifiers=spiritEquipmentModifiers(items,stats);
  const guild=await loadGuildBonuses(c,characterId,revisionId);
  return {...modifiers,earnChancePct:modifiers.earnChancePct+guild.education+Number((await rebirthBonuses(c,characterId,revisionId)).spirit??0)};
+}
+// To samo co loadSpiritModifiers dla wielu postaci: stany czytane raz, treść z pamięci. Zwraca loadModifiers dla settleSpiritJob;
+// liczy dopiero na żądanie, więc sesja bez nowej minuty nie sprawdza ekwipunku, tak jak przy rozliczaniu po kolei.
+export async function spiritModifiersLoader(c,characterIds){
+ const states=characterIds.length?await readCharacterStates(c,characterIds):new Map();
+ return async(_,id,revisionId)=>{
+  const state=states.get(id),rules=await revisionDefinitions(c,revisionId,'combat_rules',['item_scaling','sign_bonuses','rebirth']);
+  const items=await resolveEquipment(c,state,revisionId,validateItemScalingRules(rules.get('item_scaling')),rules.get('sign_bonuses'),'main');
+  const stats=Object.fromEntries(Object.entries(state.stats??{}).map(([k,v])=>[k,Number(v)]));
+  const modifiers=spiritEquipmentModifiers(items,stats);
+  const guild=guildFrom(state.guild,await guildRules(c,revisionId));
+  const rebirthRules=rules.get('rebirth'),reborn=state.rebirth;
+  const rebirth=reborn&&String(rebirthRules?.enabled)==='true'?withTree(reborn.bonuses,rebirthRules.tree,reborn.path,reborn.nodes,reborn.levels):{};
+  return {...modifiers,earnChancePct:modifiers.earnChancePct+guild.education+Number(rebirth.spirit??0)};
+ };
 }
