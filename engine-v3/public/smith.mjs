@@ -3,6 +3,7 @@ import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {WISH_ID,createWishWindow,statDefs} from '/wish.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup,artSource} from '/legacy-ui.mjs';
+import {setItemDragImage} from '/drag-image.mjs';
 // Dymki przedmiotów jak w main: plecak, kapsuła i wynik; poziom postaci pochodzi z rodzica.
 let characterLevel=1;
 const tooltipCtx=()=>({level:characterLevel});
@@ -238,7 +239,7 @@ function bindInventory(host,pick,setMessage){
       if(locked()){event.preventDefault();return;}
       const box=cell.getBoundingClientRect();
       bagDrag={itemId,wish:isWish,offset:{x:event.clientX-box.left,y:event.clientY-box.top}};
-      setDragging(true);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-dbo-item',itemId);
+      setDragging(true);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-dbo-item',itemId);setItemDragImage(event,cell);
       if(isWish){event.dataTransfer.setData('application/x-dbo-wish',itemId);void loadWishTargets();}
       else if(!cell.classList.contains('is-locked'))event.dataTransfer.setData('application/x-dbo-smith',itemId);
     };
