@@ -12,13 +12,16 @@ export async function settleStaleWorldBattles(pool,service,{onError=()=>{},now=D
  // Postać usunięta nie ma już właściciela: jej walka zostaje w bazie, ale nie próbujemy jej liczyć.
  const at=now(),slowMs=warsawDay.format(at-idleMs)===warsawDay.format(at+idleMs)?idleMs:staleMs;
  // Częściej zostają: World Boss (wspólne HP), walka po limicie czasu (kończy się od razu) i postać, której przemiana sięga poza rozliczony czas (kontekst bierze ją z chwili rozliczenia).
+ // jsonb_to_record rozpakowuje state raz na walkę (każde b.state-> robiło to od nowa). Świeże walki odpadają przed warunkami "idle": próg idle nigdy nie jest późniejszy niż $1.
+ // Nie zawężaj po updated_at: porcja nadrabiania i odbiór łupu odświeżają go, choć walka dalej ma zaległość.
  const {rows}=await pool.query(`SELECT b.id,b.character_id,c.account_id,i.idle FROM active_world_battles b JOIN characters c ON c.id=b.character_id
-  CROSS JOIN LATERAL (SELECT jsonb_typeof(b.state->'worldBoss') IS DISTINCT FROM 'object'
+  CROSS JOIN LATERAL jsonb_to_record(b.state) AS s("processedThrough" numeric,started numeric,"clockRules" jsonb,"worldBoss" jsonb,"manualTower" jsonb)
+  CROSS JOIN LATERAL (SELECT jsonb_typeof(s."worldBoss") IS DISTINCT FROM 'object'
    AND NOT EXISTS(SELECT 1 FROM characters o WHERE o.account_id=c.account_id AND o.last_seen_at>now()-make_interval(secs=>$3))
-   AND NOT EXISTS(SELECT 1 FROM character_transformation_state t WHERE t.character_id=c.id AND t.active_until>to_timestamp((b.state->>'processedThrough')::numeric/1000))
-   AND (b.state->>'started')::numeric+COALESCE((b.state->'clockRules'->>'maxDurationMs')::numeric,43200000)>$4 AS idle) i
-  WHERE c.deleted_at IS NULL AND b.status='running' AND b.state->'manualTower' IS NULL AND (b.state->>'processedThrough')::numeric<CASE WHEN i.idle THEN $2::numeric ELSE $1::numeric END
-  ORDER BY (b.state->>'processedThrough')::numeric`,[at-staleMs,at-slowMs,idleMs/1000,at]);
+   AND NOT EXISTS(SELECT 1 FROM character_transformation_state t WHERE t.character_id=c.id AND t.active_until>to_timestamp(s."processedThrough"/1000))
+   AND s.started+COALESCE((s."clockRules"->>'maxDurationMs')::numeric,43200000)>$4 AS idle) i
+  WHERE c.deleted_at IS NULL AND b.status='running' AND s."manualTower" IS NULL AND s."processedThrough"<$1::numeric AND s."processedThrough"<CASE WHEN i.idle THEN $2::numeric ELSE $1::numeric END
+  ORDER BY s."processedThrough"`,[at-staleMs,at-slowMs,idleMs/1000,at]);
  let behind=0,next=0;
  // Po jednej porcji na walkę w każdym przejściu: długa zaległość jednej postaci nie blokuje pozostałych.
  await Promise.all(Array.from({length:Math.min(parallel,rows.length)},async()=>{
