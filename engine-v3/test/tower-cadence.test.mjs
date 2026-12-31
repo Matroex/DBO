@@ -85,14 +85,47 @@ test('[M13] szczyt osiągnięty w trakcie żądania jest wysyłany zaraz po nim'
  assert.deepEqual(sent,[1,2]);
 });
 
-test('[T-056] puls wieży ręcznej to 25 ms, a wspinaczka wysyła paczkę co sekundę',()=>{
+test('[T-056] puls wieży ręcznej to 25 ms i strona nie może go zmienić',t=>{
+ t.mock.timers.enable({apis:['setInterval']});
+ let pulses=0;
+ // Drugi argument nie istnieje: play.mjs nie podstawi własnego, wolniejszego zegara.
+ runManualTowerPulse(()=>pulses++,step=>setInterval(step,100));
+ t.mock.timers.tick(1000);
+ assert.equal(pulses,40);
+});
+
+test('[T-056] wspinaczka wysyła paczkę co sekundę',()=>{
  const timers=[],every=(step,ms)=>timers.push({step,ms});
- let pulses=0,sends=0;
- runManualTowerPulse(()=>pulses++,every);
+ let sends=0;
  new TowerSession({},{characterId:'c',questId:'q',expectedStep:0}).autoSend(()=>sends++,every);
- assert.deepEqual(timers.map(t=>t.ms),[25,1000]);
- for(const t of timers)t.step();
- assert.deepEqual([pulses,sends],[1,1]);
+ assert.deepEqual(timers.map(t=>t.ms),[1000]);
+ timers[0].step();
+ assert.equal(sends,1);
+});
+
+const boss=(windupMs,hp=10,isBoss=true)=>({foes:[{boss:false,hp:10,windupMs:null},{boss:isBoss,hp,windupMs}]});
+function firstBatch(tower,elapsed=400){
+ const clock=createManualTowerClock();clock.reset(0);
+ return clock.take(elapsed,1,false,tower)?.length??0;
+}
+
+test('[T-056] tylko zamach żywego bossa skraca paczkę do 10 ticków',()=>{
+ assert.equal(firstBatch(boss(500)),10);
+ assert.equal(firstBatch(boss(0)),10);
+ assert.equal(firstBatch(boss(null)),16);
+ assert.equal(firstBatch(boss(500,0)),16);
+ assert.equal(firstBatch(boss(500,10,false)),16);
+ assert.equal(firstBatch(undefined),16);
+ // Zmiana klawiszy dalej idzie po 5 tickach, także w zamachu.
+ assert.equal(firstBatch(boss(500),125),5);
+});
+
+test('[T-056] czas ponad krótką paczkę przepada, a po zamachu wraca pełna',()=>{
+ const clock=createManualTowerClock();clock.reset(0);
+ assert.equal(clock.take(400,1,false,boss(500)).length,10);
+ clock.accept(10);clock.done();
+ assert.equal(clock.take(500,1,false,boss(500)),null,'150 ms ponad limit nie jest doganiane');
+ assert.equal(clock.take(800,1,false,boss(null)).length,16);
 });
 
 test('[T-056] zawieszone żądanie wspinaczki wstrzymuje grę, a nie kończy sesji',async()=>{
