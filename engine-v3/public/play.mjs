@@ -43,6 +43,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition,walkPace} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
+import {redrawEvery} from '/world-redraw.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
@@ -3555,8 +3556,13 @@ function portalInView(map){
 setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
- const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||worldForms.devil()===true||visiblePeers().some(p=>p.devilForm)||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
- if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ const every=redrawEvery({
+  rafRunning:Boolean(worldAnimationFrame),fastFrame:worldForms.needsFastFrame(now),portal:portalInView(map),
+  moving:()=>worldWalkUntil>0||pvpFloat||worldForms.active()||worldForms.devil()===true||visiblePeers().some(p=>p.devilForm)||world.pickups?.length||map.scenery?.some(p=>p.effect),
+  // Na terenie poza kaflami ruszają się tylko woda, wykrzyknik misji i napis „GM”.
+  terrainMoving:()=>Boolean(map.terrain)&&(globalThis.DBIEditorTerrain.hasWater(map)||questMapMarkers(world).length>0||Boolean(view?.profile?.gm)||visiblePeers().some(p=>p.gm)),
+ });
+ if(now-lastWorldAnimation<every)return;
  lastWorldAnimation=now;
  renderWorldOverview();
  if(now>=worldWalkUntil)worldWalkUntil=0;

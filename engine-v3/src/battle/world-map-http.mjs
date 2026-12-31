@@ -56,7 +56,7 @@ async function mobPreviewPlayer(c,characterId){
  try{
   const p=await loadPlayerSnapshot(c,characterId,rev.id);
   const now=Date.now(),buff=effectsAt(await loadEffects(c,characterId,now),now);
-  return {equipment:p.equipment,level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:playerLootBonuses(p,buff),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
+  return {equipment:p.equipment,spirit:p.spirit,level:p.character.level,mobLevel:p.guild.mobLevel??0,bonuses:playerLootBonuses(p,buff),smithPct:await mobSmithDropPct(c,characterId,rev.id,p.equipment)};
  }catch(error){await c.query('ROLLBACK TO SAVEPOINT mob_preview');console.error('mob_preview_failed',error.message);return null;}
 }
 // Read-only public map metadata for the owned character's current map.
@@ -95,7 +95,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
     for(const e of bosses){await c.query('SAVEPOINT boss_availability');try{e.availability=await bossAvailability(c,{characterId:m[1],bossId:e.id,revisionId:rev.id,equipment:player?.equipment});}catch{await c.query('ROLLBACK TO SAVEPOINT boss_availability');}}
    }
    if(map.id===highTowerDungeon.mapId&&map.dungeon&&await hasDungeonCatalog(c)){
-    const availability={mode:highTowerDungeon.mode,requiredLevel:(await loadHighTowerRules(c)).requiredLevel,...await dungeonEntriesRemaining(c,m[1])};
+    const availability={mode:highTowerDungeon.mode,requiredLevel:(await loadHighTowerRules(c)).requiredLevel,...await dungeonEntriesRemaining(c,m[1],null,player??undefined)};
     displayed.push({id:manualHighTowerDungeonId,name:highTowerDungeon.name+' (ręcznie)',...availability},{id:highTowerDungeon.id,name:highTowerDungeon.name+' (automatycznie)',...availability});
    }
    let movementPolicy=null;
