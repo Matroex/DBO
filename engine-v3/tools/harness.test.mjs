@@ -85,30 +85,34 @@ test('skill scripts parse and import names that exist',async()=>{
  }
 });
 
-// A variable that .env sets but Compose does not pass is silently ignored ([M10]: "off" did not reach the game and history was deleted).
+// A variable that .env sets but Compose does not pass is silently ignored ([M10]: "off" did not reach the game and history was deleted; T-055: DBO_DB_POOL and DBO_PUBLIC_URL).
 // A new DBO_* read by the game is a setting by default: both Compose files pass it from .env and .env.example names it.
 test('every DBO_ variable the game reads reaches it through Compose',()=>{
  const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\r','');
- const sources=readdirSync(new URL('../src/',import.meta.url),{recursive:true}).map(name=>String(name).replaceAll('\\','/')).filter(name=>/\.(mjs|ts)$/.test(name));
+ const sources=readdirSync(new URL('../src/',import.meta.url),{recursive:true}).map(name=>String(name).replaceAll('\\','/')).filter(name=>/\.(mjs|cjs|js|ts)$/.test(name));
  // A name built at run time would be invisible here; legal.mjs exports its list instead.
  assert.deepEqual(sources.filter(name=>/['"`]DBO_(['"`]|\$\{)/.test(read('src/'+name))),['legal.mjs']);
  const names=new Set([...legalSettings,...sources.flatMap(name=>read('src/'+name).match(/\bDBO_[A-Z0-9_]+/g)??[])]);
+ assert.ok(sources.includes('server.mjs'),'the scan found the game sources');
 
- // Not set by the operator: Compose writes the value itself (listed per file), or nothing does.
+ // Compose writes these values itself; every other variable the game reads comes from .env.
  const fixed={
   'compose.yaml':['DBO_BIND_HOST','DBO_LOCAL_DOCKER','DBO_WORLD_RUNTIME','DBO_WORLD_LAB'],
   'compose.online.yaml':['DBO_BIND_HOST','DBO_WORLD_RUNTIME','DBO_TRUST_PROXY','DBO_ADMIN_EDITORS']
  };
- const onlineOnly=['DBO_PUBLIC_HOST','DBO_MAIL_API_KEY','DBO_MAIL_FROM','DBO_REGISTRATION'];
- const notPassed=['DBO_DB_POOL','DBO_PUBLIC_URL'];
- const settings=[...names].filter(name=>!notPassed.includes(name)&&!Object.values(fixed).flat().includes(name));
- assert.ok(settings.includes('DBO_BATTLE_RETENTION_DAYS')&&settings.includes('DBO_TERMS_DATE'),'the scan found the known settings');
+ // Read by the game but handled in the other file: fixed there, or an online-only setting.
+ const elsewhere={
+  'compose.yaml':['DBO_TRUST_PROXY','DBO_ADMIN_EDITORS','DBO_PUBLIC_HOST','DBO_MAIL_API_KEY','DBO_MAIL_FROM','DBO_REGISTRATION'],
+  'compose.online.yaml':['DBO_LOCAL_DOCKER','DBO_WORLD_LAB']
+ };
+ const settings=[...names].filter(name=>!Object.values(fixed).flat().includes(name));
+ assert.ok(settings.includes('DBO_BATTLE_RETENTION_DAYS')&&settings.includes('DBO_TERMS_DATE')&&settings.includes('DBO_DB_POOL')&&settings.includes('DBO_PUBLIC_URL'),'the scan found the known settings');
 
  for(const [file,literal] of Object.entries(fixed)){
   const engine=read(file).split(/^ {2}engine:\n/m)[1].split(/^ {2}\w[\w-]*:\n/m)[0];
   const missing=[
    ...literal.filter(name=>!new RegExp(`^ {6}${name}: `,'m').test(engine)),
-   ...settings.filter(name=>(file==='compose.online.yaml'||!onlineOnly.includes(name))&&!new RegExp(`^ {6}${name}: \\$\\{${name}[:}]`,'m').test(engine))
+   ...[...names].filter(name=>!literal.includes(name)&&!elsewhere[file].includes(name)&&!new RegExp(`^ {6}${name}: \\$\\{${name}[:}]`,'m').test(engine))
   ];
   assert.deepEqual(missing,[],`${file}: add these to the engine environment`);
  }
