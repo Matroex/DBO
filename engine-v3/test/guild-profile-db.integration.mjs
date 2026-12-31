@@ -72,5 +72,42 @@ test('guild profile shows only public data; description and join requests respec
   await assert.rejects(act(leader,'approve',b.hero.id),/request_missing/);
   const notes=await guildHandler({authenticate:async()=>leader.account},pool)(Object.assign(Readable.from([]),{method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}}),'/api/v1/characters/'+leader.hero.id+'/guild/notes');
   assert.deepEqual([notes.body.description,notes.body.message],['Zapraszamy','sekret']);
+
+  // Wyścigi. Blokada zapisu do guild_members zatrzymuje oba przyjęcia tuż przed wstawieniem członka, już po
+  // sprawdzeniu miejsc i członkostwa, więc bez blokad w guild-invites.mjs oba przechodzą za każdym razem.
+  const race=async(...actions)=>{
+   const blocker=await pool.connect();
+   try{
+    await blocker.query('BEGIN');await blocker.query('LOCK TABLE guild_members IN SHARE MODE');
+    const done=Promise.allSettled(actions.map(f=>f()));
+    for(let tries=0;(await pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rowCount<actions.length;tries++){
+     assert.ok(tries<500,'przyjęcia nie doszły do blokady');await new Promise(resolve=>setTimeout(resolve,10));
+    }
+    await blocker.query('COMMIT');
+    return (await done).map(r=>r.status==='fulfilled'?'ok':r.reason.message).sort();
+   }finally{await blocker.query('ROLLBACK');blocker.release();}
+  };
+  const memberships=async who=>(await pool.query('SELECT 1 FROM guild_members WHERE character_id=$1',[who.hero.id])).rowCount;
+  const removeFiller=i=>pool.query('DELETE FROM guild_members WHERE character_id=$1',[filler[i]]);
+  const c=await make('gp_c'),d=await make('gp_d'),e=await make('gp_e'),f=await make('gp_g');
+  await pool.query("UPDATE guild_members SET permissions='{recruit}' WHERE character_id=$1",[plain.hero.id]);
+  await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[other,b.hero.id]);
+
+  // Dwóch rekrutujących i jedno wolne miejsce: wchodzi jedna osoba.
+  await removeFiller(1);
+  await act(c,'request',mine);await act(d,'request',mine);
+  assert.deepEqual(await race(()=>act(leader,'approve',c.hero.id),()=>act(plain,'approve',d.hero.id)),['guild_full','ok']);
+  assert.equal((await pool.query('SELECT 1 FROM guild_members WHERE guild_id=$1',[mine])).rowCount,50);
+
+  // Dwie gildie przyjmują tę samą prośbę naraz, potem prośba równolegle z przyjęciem zaproszenia.
+  await removeFiller(2);await removeFiller(3);
+  await act(e,'request',mine);await act(e,'request',other);
+  assert.deepEqual(await race(()=>act(leader,'approve',e.hero.id),()=>act(b,'approve',e.hero.id)),['ok','request_missing']);
+  assert.equal(await memberships(e),1);
+  await act(f,'request',mine);await act(b,'invite',f.hero.name);
+  const mixed=await race(()=>act(leader,'approve',f.hero.id),()=>act(f,'accept',other));
+  assert.equal(mixed.filter(result=>result==='ok').length,1);
+  assert.ok(mixed.some(result=>/^(request|invite)_missing$/.test(result)),String(mixed));
+  assert.equal(await memberships(f),1);
  }finally{await pool.end();}
 });
