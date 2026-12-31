@@ -1,6 +1,11 @@
-import {fitsItemRace} from './item-categories.mjs';
-import {fitsEquipmentSet,wornKey} from './item-categories.mjs';
+import {fitsItemRace,fitsEquipmentSet,wornKey,itemCategories} from './item-categories.mjs';
 const bagColumns=6,bagPageSize=60;
+// Zakładki I–III (pola 0–179) na wszystko poza materiałami, IV–VI (180–359) tylko na materiały.
+export const bagSize=360,materialStart=180;
+export const isMaterialItem=(definitionId,definition)=>itemCategories(definitionId,definition).includes('materials');
+export const bagSection=(material,capacity=bagSize)=>material?[materialStart,capacity]:[0,Math.min(materialStart,capacity)];
+export const inBagSection=(cell,material,capacity=bagSize)=>{const [start,end]=bagSection(material,capacity);return cell>=start&&cell<end;};
+export const bagSectionText='Zakładki IV–VI są tylko na materiały, a materiały nie mieszczą się w zakładkach I–III.';
 const tallTypes=new Set(['bron','zbroja','stroj']);
 // Wysokość w kratkach: false = 1, true = 2, wędka 3.
 export const isTallItem=slot=>slot==='wedka'?3:tallTypes.has(slot);
@@ -25,9 +30,9 @@ export function fitsBag(used,cell,tall,capacity){
  const below=lowerCells(cell,tall);
  return below!==null&&below.every(bottom=>bottom<capacity&&!used.has(bottom));
 }
-export function allocateBagCells(used,tall,count,capacity){
+export function allocateBagCells(used,tall,count,capacity,start=0){
  const slots=[];
- for(let cell=0;cell<capacity&&slots.length<count;cell++){
+ for(let cell=start;cell<capacity&&slots.length<count;cell++){
   if(!fitsBag(used,cell,tall,capacity))continue;
   slots.push(cell);used.add(cell);
   for(const bottom of lowerCells(cell,tall))used.add(bottom);

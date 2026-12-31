@@ -4,7 +4,7 @@ import {bindTooltip,itemArtMarkup,boxLines} from '/legacy-ui.mjs';
 const errors={box_full:'Ta skrzynia jest już zapakowana.',box_empty:'Ta skrzynia jest pusta.',box_character:'Tej postaci nie można spakować.',
  box_name_mismatch:'Wpisany nick się nie zgadza.',box_blocked:'Najpierw zakończ sprawy tej postaci.',
  box_slot_limit:'Osiągnięto limit postaci na tym koncie! Zwiększ limit',box_name_taken:'Masz już postać o takim nicku. Zmień go, zanim otworzysz skrzynię.',
- item_unavailable:'Tego przedmiotu nie ma już w plecaku.',inventory_full:'Brak miejsca w ekwipunku.'};
+ item_unavailable:'Tego przedmiotu nie ma już w plecaku.',inventory_full:'Zrób miejsce w ekwipunku.'};
 const el=(tag,className,...children)=>{const n=document.createElement(tag);if(className)n.className=className;n.append(...children.filter(x=>x!==null&&x!==undefined&&x!==false));return n;};
 const button=(text,onclick,className='prem-button')=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
 

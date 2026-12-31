@@ -29,7 +29,7 @@ const errors=new Map([
  ['mark_not_allowed','mark_not_allowed'],['marks_unavailable','marks_unavailable'],
  ['orb_waiting_quality','orb_waiting_quality'],['orb_bar_not_full','orb_bar_not_full'],['orb_requirements','orb_requirements'],
  ...['box_full','box_empty','box_character','box_name_mismatch','box_blocked','box_slot_limit','box_name_taken'].map(code=>[code,code]),
- ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied']
+ ['Wrong equipment slot','wrong_slot'],['Wrong item category','wrong_item_category'],['Inventory full','inventory_full'],['Item is bound','item_bound'],['Bag slot occupied','bag_slot_occupied'],['wrong_bag_section','wrong_bag_section']
 ]);
 const reply=(status,body)=>({status,body});
 const isCount=value=>typeof value==='string'&&/^[1-9]\d{0,39}$/.test(value);

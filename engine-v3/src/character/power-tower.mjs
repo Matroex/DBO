@@ -6,7 +6,7 @@ import {buildTowerStart,powerTowerEncounterId} from '../battle/power-tower.mjs';
 import {publicWorldStatus,enrichWorldLoot} from '../battle/world-status-http.mjs';
 import {lootSaleGold} from '../battle/world-loot-claim.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
-import {grantItem,defaultBagCapacity} from '../inventory/repository.mjs';
+import {grantOrMail} from './mail.mjs';
 import {defaultItemQuality} from '../content/item-definition.mjs';
 import {loadPowerTowerRules,towerStatKeys} from '../content/power-tower-rules.mjs';
 
@@ -55,7 +55,7 @@ export class PowerTowerService{
   });
   return this.view(accountId,characterId);
  }
- // Wszystkie zdobyte i nieodebrane progi naraz; brak miejsca cofa całość.
+ // Wszystkie zdobyte i nieodebrane progi naraz; czego plecak nie przyjmie, idzie pocztą.
  async claimRewards(accountId,characterId){
   await this.#transaction(accountId,characterId,async c=>{
    const tower=(await c.query('SELECT best_floor,claimed_floors FROM character_power_tower WHERE character_id=$1',[characterId])).rows[0];
@@ -67,7 +67,7 @@ export class PowerTowerService{
      const {rows:[def]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,item.itemId]);
      const qualityId=defaultItemQuality(def?.data);
      if(!qualityId)throw Error('tower_reward_invalid');
-     await grantItem(c,{characterId,revisionId,definitionId:item.itemId,qualityId,quantity:item.quantity,capacity:defaultBagCapacity});
+     await grantOrMail(c,{characterId,revisionId,definitionId:item.itemId,qualityId,quantity:item.quantity,senderLabel:'Wieża Mocy'});
     }
     for(const currencyId of ['gold','zeni'])if(reward[currencyId]>0)await changeWallet(c,{characterId,currencyId,delta:BigInt(reward[currencyId]),operationId:randomUUID(),reason:'power_tower_floor:'+reward.floor});
    }
@@ -119,7 +119,6 @@ export function powerTowerHandler(auth,service){
    if(e.message==='invalid_request')return reply(400,{error:e.message});
    if(conflicts.includes(e.message))return reply(409,{error:e.message});
    if(e.message==='Insufficient funds')return reply(409,{error:'not_enough_zeni'});
-   if(e.message==='Inventory full')return reply(409,{error:'inventory_full'});
    if(e.message==='Item cannot be sold')return reply(409,{error:'item_not_sellable'});
    if(e.code==='23505')return reply(409,{error:'world_battle_busy'});
    throw e;

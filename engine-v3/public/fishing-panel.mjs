@@ -1,7 +1,7 @@
 // Łowiectwo: strona w Aktywnościach, okno łowienia z mapy i rozmowa z Rybakiem. Wszystko liczy serwer.
 import {itemArtMarkup,bindTooltip,hideItemPopups} from '/legacy-ui.mjs';
 import {confirmClick} from '/confirm-click.mjs';
-const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',price_changed:'Ceny się zmieniły. Spróbuj jeszcze raz.',item_unavailable:'Tego przedmiotu już nie ma.',
+const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Zrób miejsce w ekwipunku.',price_changed:'Ceny się zmieniły. Spróbuj jeszcze raz.',item_unavailable:'Tego przedmiotu już nie ma.',
  fishing_locked:'Najpierw porozmawiaj z Rybakiem na Górze Grzmotów.',fisher_too_far:'Podejdź bliżej Rybaka.',fishing_too_far:'Stań na łowisku.',fishing_busy:'Najpierw zakończ walkę albo trening.',
  fishing_active:'Trwa łowienie. Najpierw je przerwij.',fishing_target:'Ta postać łowi ryby i nie można jej zaatakować.',fishing_unclaimed:'Najpierw odbierz poprzedni połów.',fishing_no_rod:'Nie masz wędki w ekwipunku.',
  fishing_no_bait:'Nie masz przynęty. Kup ją w Aktywności → Łowiectwo.',fishing_no_item:'Nie masz czego użyć.',fishing_points:'Wędka ma za mało punktów.',fishing_rod_maxed:'To już Doskonała wędka.',
@@ -136,7 +136,7 @@ export function initFishingPanel({api,characterId,page,onChange,isVisible,status
   }
   dialog.append(el('h3','','Złowione'+(s.finished?' i niezużyte przynęty':'')),lootGrid(s.loot));
   const actions=el('div','fishing-actions');
-  if(s.finished){const claim=button('Odbierz',async()=>{const next=await act('claim');if(next?.session){message='Brak miejsca w ekwipunku — reszta czeka tutaj.';renderWindow();}},'fishing-action primary');claim.disabled=pending;actions.append(claim);}
+  if(s.finished){const claim=button('Odbierz',async()=>{const next=await act('claim');if(next?.session){message='Zrób miejsce w ekwipunku — reszta czeka tutaj.';renderWindow();}},'fishing-action primary');claim.disabled=pending;actions.append(claim);}
   else{const stop=button('Przerwij łowienie',()=>{if(confirmClick('Przerwać łowienie?'))void act('stop');},'fishing-action');stop.disabled=pending;actions.append(stop);}
   actions.append(button('Zamknij',closeWindow,'fishing-action'));dialog.append(actions);
  }

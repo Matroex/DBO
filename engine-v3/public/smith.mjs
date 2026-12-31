@@ -1,5 +1,5 @@
 import {displayNumber} from './display-number.mjs';
-import {bagPage,bagOccupancy,fitsBag,isTallItem} from '/inventory-view.mjs';
+import {bagPage,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection} from '/inventory-view.mjs';
 import {confirmClick} from '/confirm-click.mjs';
 import {WISH_ID,createWishWindow,statDefs} from '/wish.mjs';
 import {bindTooltip,hideItemPopups,positionPopup,setDragging,itemArtMarkup,artSource} from '/legacy-ui.mjs';
@@ -40,7 +40,7 @@ const errors = {
   insufficient_materials: 'Brakuje materiałów.',
   quote_changed: 'Warunki próby się zmieniły. Sprawdź nowy koszt.',
   craft_pending: 'Odbierz lub odrzuć wcześniej wytworzony przedmiot.',
-  inventory_full: 'Brakuje miejsca w plecaku. Przedmiot nadal czeka na odbiór.',
+  inventory_full: 'Zrób miejsce w ekwipunku. Przedmiot nadal czeka na odbiór.',
   upgrade_unavailable: 'Ulepszanie tego przedmiotu jest niedostępne.',
   wish_not_needed: 'Ten przedmiot nie może się spalić, więc Smocze Życzenie nie jest potrzebne.',
   not_found: 'Postać lub przedmiot są niedostępne.',
@@ -189,7 +189,7 @@ function bagDestination(event,grid){
 function bagCellFits(cell,tall){
   const start=inventoryTab*60,dragged=rowById(bagDrag.itemId),capacity=inventory?.capacity??60;
   const {used}=bagOccupancy((inventory?.items??[]).filter(i=>Number.isSafeInteger(i.bag_slot)&&i.bag_slot>=start&&i.bag_slot<start+60&&i.bag_slot!==dragged?.bag_slot),capacity);
-  return cell>=0&&cell<60&&(!tall||cell<54)&&fitsBag(used,start+cell,tall,capacity);
+  return cell>=0&&cell<60&&(!tall||cell<54)&&inBagSection(start+cell,isMaterialItem(dragged?.definition_id,dragged?.definition),capacity)&&fitsBag(used,start+cell,tall,capacity);
 }
 function bindBagMove(grid,setMessage){
   if(!grid)return;

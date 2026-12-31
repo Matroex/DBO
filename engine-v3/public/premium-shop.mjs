@@ -1,7 +1,7 @@
 // Sklep Premium za Zeni (okno po kliknięciu w Zeni). Ceny i limity pilnuje serwer.
 import {artSource} from '/legacy-ui.mjs';
 
-const errors={not_enough_zeni:'Masz za mało Zeni.',inventory_full:'Brak miejsca w ekwipunku.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',
+const errors={not_enough_zeni:'Masz za mało Zeni.',inventory_full:'Zrób miejsce w ekwipunku.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',
  premium_unavailable:'Tego teraz nie można kupić.',premium_owned:'To już masz.',premium_limit:'Przekroczysz limit czasu (ulepszenia 90 dni, wzmocnienie gildii 24 h).'};
 const payErrors={price_changed:'Cena pakietu się zmieniła. Sprawdź i spróbuj jeszcze raz.',pack_unavailable:'Tego pakietu już nie ma.',payments_unavailable:'Sprzedaż jest teraz wyłączona.',
  consent_required:'Zaznacz zgodę, żeby przejść do płatności.',payment_limit:'Za dużo prób płatności. Spróbuj za kilka minut.',payment_provider_failed:'Nie udało się otworzyć płatności. Spróbuj później.'};

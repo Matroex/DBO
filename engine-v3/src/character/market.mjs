@@ -1,6 +1,7 @@
 import {loadMarketRules,marketCommission} from '../content/market-rules.mjs';
 import {createHash} from 'node:crypto';
-import {nextBagCell,isBound} from '../inventory/repository.mjs';
+import {nextBagCell,stackRow,isBound} from '../inventory/repository.mjs';
+import {bagSection,isMaterialItem} from '../client/inventory-view.mjs';
 import {kiTradeable,assertKiRoom} from '../inventory/ki-energy.mjs';
 import {hasEffect} from './premium-effects.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -73,7 +74,9 @@ export async function changeMarket(pool,accountId,characterId,input){
    const card=offer.attributes.cardId;
    const energy=def?.data.slot==='energia-ki';
    if(energy)await assertKiRoom(c,characterId,offer.definition_id,offer.quality_id);
-   const slot=energy||card?null:await nextBagCell(c,{characterId,slot:def?.data.slot});
+   // Identyczny stos przyjmuje zakup także przy pełnej części plecaka.
+   const held=def?.data.stackable&&!card?await stackRow(c,characterId,{definitionId:offer.definition_id,qualityId:offer.quality_id,upgradeLevel:offer.upgrade_level,attributes:offer.attributes},bagSection(isMaterialItem(offer.definition_id,def.data))):null;
+   const slot=energy||card?null:held?held.bag_slot:await nextBagCell(c,{characterId,definitionId:offer.definition_id,slot:def?.data.slot});
    const price=BigInt(offer.price),fee=marketCommission(price,offer.commission_bps),net=price-fee;
    if(!cancel){
     const debit=await changeWallet(c,{characterId,currencyId:'gold',delta:-price,operationId:offer.id,reason:'market_buy'});

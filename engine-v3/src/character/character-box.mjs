@@ -72,7 +72,7 @@ export async function packCharacter(c,{accountId,characterId,itemId,targetId,nam
   const attributes=JSON.stringify({characterBox:token});
   if(BigInt(item.quantity)===1n)await c.query('UPDATE inventory_items SET attributes=$2::jsonb WHERE id=$1',[item.id,attributes]);
   else{
-   const slot=await nextBagCell(c,{characterId,slot:'uzytkowy'});
+   const slot=await nextBagCell(c,{characterId,definitionId:boxItemId,slot:'uzytkowy'});
    await c.query('UPDATE inventory_items SET quantity=quantity-1 WHERE id=$1',[item.id]);
    await c.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,$2,$3,1,$4,$5::jsonb)',[characterId,boxItemId,item.quality_id,slot,attributes]);
   }
@@ -105,7 +105,8 @@ export async function openCharacterBox(c,{accountId,characterId,itemId,operation
 export async function holdsPackedBox(c,characterId){
  return (await c.query(`SELECT 1 FROM inventory_items WHERE character_id=$1 AND attributes ? 'characterBox'
   UNION ALL SELECT 1 FROM stored_items WHERE character_id=$1 AND attributes ? 'characterBox'
-  UNION ALL SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open' AND attributes ? 'characterBox' LIMIT 1`,[characterId])).rowCount>0;
+  UNION ALL SELECT 1 FROM market_offers WHERE seller_id=$1 AND status='open' AND attributes ? 'characterBox'
+  UNION ALL SELECT 1 FROM character_mail WHERE recipient_id=$1 AND claimed_at IS NULL AND attachment->'attributes' ? 'characterBox' LIMIT 1`,[characterId])).rowCount>0;
 }
 
 const itemColumns='id,definition_id,quality_id,upgrade_level,quantity,attributes,equipment_slot,bag_slot,character_id';

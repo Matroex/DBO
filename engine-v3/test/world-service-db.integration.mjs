@@ -49,7 +49,7 @@ test('world battle settles server-derived rewards and claims once',async()=>{
  const originalGold=(await pool.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id])).rows[0].balance;
  for(const [loot,error] of [
   [[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:1},{definitionId:'dragon-ball-dust',qualityId:'invalid-quality',quantity:1}],/Invalid item definition or quality/],
-  [[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:6000000001}],/Inventory full/]
+  [[{definitionId:'dragon-ball-dust',qualityId:'common',quantity:1},{definitionId:'george',qualityId:'common',quantity:181}],/Inventory full/] // George się nie łączy w stos, a IV–VI mają 180 pól.
  ]){
   const pending={...row.state,pendingLoot:loot,lootClaimed:false};
   await pool.query('UPDATE active_world_battles SET state=$2::jsonb WHERE id=$1',[battle.id,JSON.stringify(pending)]);

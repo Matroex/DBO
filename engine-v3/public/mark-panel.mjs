@@ -1,6 +1,6 @@
 // Mistrz Znaków: w panelu po prawej Sakwa za Szczątki znaków i narzędzia za złoto.
 import {npcBox,npcRewards} from '/hunter-panel.mjs';
-const errors={keeper_too_far:'Podejdź bliżej.',keeper_unavailable:'Mistrz Znaków jest teraz niedostępny.',not_enough_remnants:'Masz za mało Szczątków znaków.',not_enough_gold:'Masz za mało złota.',inventory_full:'Brak miejsca w ekwipunku.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',shop_busy:'Najpierw dokończ walkę.',travel_active:'Jesteś w podróży.'};
+const errors={keeper_too_far:'Podejdź bliżej.',keeper_unavailable:'Mistrz Znaków jest teraz niedostępny.',not_enough_remnants:'Masz za mało Szczątków znaków.',not_enough_gold:'Masz za mało złota.',inventory_full:'Zrób miejsce w ekwipunku.',price_changed:'Cena się zmieniła. Spróbuj jeszcze raz.',shop_busy:'Najpierw dokończ walkę.',travel_active:'Jesteś w podróży.'};
 const number=n=>BigInt(n).toLocaleString('pl-PL');
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};
 

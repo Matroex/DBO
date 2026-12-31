@@ -5,7 +5,7 @@ import {displayNumber} from '/display-number.mjs';
 
 const errors={activity_busy:'Najpierw zakończ inne zajęcie (trening, lot, rozwój duchowy).',world_battle_busy:'Trwa inna walka.',world_loot_pending:'Najpierw odbierz łup z poprzedniej walki.',
  fishing_active:'Trwa łowienie. Zakończ je, żeby się wspinać.',tower_running:'Najpierw przerwij wspinaczkę.',tower_nothing_to_reset:'Jesteś już na samym dole.',not_enough_zeni:'Masz za mało Zeni.',
- tower_no_rewards:'Nie ma nagród do odebrania.',tower_reward_invalid:'Jedna z nagród jest źle ustawiona. Zgłoś to twórcy gry.',inventory_full:'Brak miejsca w plecaku. Sprzedaj część łupu albo zrób miejsce.',
+ tower_no_rewards:'Nie ma nagród do odebrania.',tower_reward_invalid:'Jedna z nagród jest źle ustawiona. Zgłoś to twórcy gry.',inventory_full:'Zrób miejsce w ekwipunku albo sprzedaj część łupu.',
  item_not_sellable:'Tego przedmiotu nie można sprzedać.',tower_loot_changed:'Lista łupu się zmieniła. Zaznacz jeszcze raz.',battle_conflict:'Nie udało się odebrać łupu. Sprawdź miejsce w plecaku.'};
 const stats=[['strength','Siła'],['speed','Szybkość'],['endurance','Wytrzymałość'],['intelligence','Inteligencja'],['ki','KI']];
 const el=(tag,className,...children)=>{const n=document.createElement(tag);if(className)n.className=className;n.append(...children.filter(x=>x!==null&&x!==undefined&&x!==false));return n;};

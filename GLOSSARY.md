@@ -243,3 +243,8 @@ Warstwy dropu wspólne dla wielu potworów, z własnym działem; przy potworze j
 
 **Droga przez pojemniki**:
 Źródło przedmiotu, który leży w czymś innym, np. Łowienie → Małż → Perła.
+
+## Plecak
+
+**Materiał**:
+Przedmiot, który pokazuje filtr „Materiały”. Leży tylko w zakładkach IV–VI plecaka; plany, zwoje i czipy to „Użytkowe”, nie materiały.
