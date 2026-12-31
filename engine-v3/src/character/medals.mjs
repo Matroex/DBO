@@ -14,12 +14,15 @@ export const medalBonusText=(m,tier)=>{const b=medalBonuses[m.bonus],v=m.tiers[t
 export async function addMedalProgress(c,characterId,metric,delta=1){
  if(!Object.hasOwn(medalMetrics,metric))throw Error('invalid_medal_metric');
  const add=BigInt(Math.trunc(Number(delta)));if(add<=0n)return;
- const {rows:[counter]}=await c.query('INSERT INTO medal_counters(character_id,metric,value) VALUES($1,$2,$3) ON CONFLICT(character_id,metric) DO UPDATE SET value=medal_counters.value+EXCLUDED.value RETURNING value',[characterId,metric,add.toString()]);
+ // Zapisane stopnie wracają tym samym zapytaniem, więc bez awansu nie ma upsertu. Stopnie tylko rosną: odczyt
+ // spóźniony przy równoległych przyrostach daje co najwyżej zbędny upsert, który odrzuci warunek tier<EXCLUDED.tier.
+ const {rows:[counter]}=await c.query(`WITH counter AS (INSERT INTO medal_counters(character_id,metric,value) VALUES($1,$2,$3) ON CONFLICT(character_id,metric) DO UPDATE SET value=medal_counters.value+EXCLUDED.value RETURNING value)
+  SELECT value,(SELECT json_object_agg(medal_id,tier) FROM character_medals WHERE character_id=$1) AS held FROM counter`,[characterId,metric,add.toString()]);
  if(!counter)return;
  const value=BigInt(counter.value),divisor=BigInt(medalMetrics[metric].divisor);
  for(const m of (await publishedMedals(c)).filter(x=>x.metric===metric)){
   let tier=0;for(const t of m.tiers){if(value>=BigInt(t.required)*divisor)tier++;else break;}
-  if(!tier)continue;
+  if(tier<=(counter.held?.[m.id]??0))continue;
   const {rows:[won]}=await c.query('INSERT INTO character_medals(character_id,medal_id,tier) VALUES($1,$2,$3) ON CONFLICT(character_id,medal_id) DO UPDATE SET tier=EXCLUDED.tier,earned_at=now() WHERE character_medals.tier<EXCLUDED.tier RETURNING tier',[characterId,m.id,tier]);
   if(won)await deliverMail(c,{recipientId:characterId,senderLabel:'Medale',kind:'report',subject:('Zdobyłeś medal: '+m.name).slice(0,200),body:'Medal „'+m.name+'” — stopień: '+medalTierNames[tier-1]+'.\nBonus: '+medalBonusText(m,tier)+'.'});
  }
