@@ -4715,7 +4715,7 @@ runManualTowerPulse(async()=>{
  if(manualBattleId!==battle.id){manualBattleId=battle.id;manualClock.reset(performance.now());return;}
  for(const [action,until] of manualPending)if(until<performance.now())manualPending.delete(action);
  const bits=[...manualHeld.values(),...manualPending.keys()].reduce((mask,action)=>mask|manualBits[action],0);
- const inputs=manualClock.take(performance.now(),bits,busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout);
+ const inputs=manualClock.take(performance.now(),bits,busy||battlePollTask||!battle.manualTower.slots&&!manualLoadout,battle.manualTower);
  if(!inputs)return;
  const ticks=inputs.length,character=id(),loadout=battle.manualTower.slots?null:manualLoadout;
  const step=async()=>{
