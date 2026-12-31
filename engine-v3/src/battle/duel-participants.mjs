@@ -51,5 +51,5 @@ export async function loadCompetitiveParticipants(c,{characterId,enemyCharacterI
  const enemyMoves=await loadCombatLayoutMoves(c,enemyCharacterId,revisionId,'pvp');
  const p=await loadPlayerSnapshot(c,characterId,revisionId,{mode:'pvp'});
  const e=await loadPlayerSnapshot(c,enemyCharacterId,revisionId,{mode:'pvp'});
- return {player:buildDuelParticipant(p,e,await loadDuelTechniqueMoves(c,characterId,revisionId,playerMoves)),enemy:buildDuelParticipant(e,p,await loadDuelTechniqueMoves(c,enemyCharacterId,revisionId,enemyMoves))};
+ return {playerEquipment:p.equipment,player:buildDuelParticipant(p,e,await loadDuelTechniqueMoves(c,characterId,revisionId,playerMoves)),enemy:buildDuelParticipant(e,p,await loadDuelTechniqueMoves(c,enemyCharacterId,revisionId,enemyMoves))};
 }
