@@ -53,7 +53,7 @@ import {pendingLootBattle,receiveBattleLoot} from '/loot-receipt.mjs';
 import {questGoalView,storyFightPending} from '/quest-goal.mjs';
 import {openTowerDialog} from '/tower-dialog.mjs';
 import {openKaioDialog} from '/kaio-dialog.mjs';
-import {createTowerScene,createTowerHud,createManualTowerClock} from '/manual-tower-view.mjs';
+import {createTowerScene,createTowerHud,createManualTowerClock,runManualTowerPulse} from '/manual-tower-view.mjs';
 import {initPowerTower} from '/power-tower-panel.mjs';
 import {remainingSeconds,formatRemaining,activityRefreshDue,battleRefreshDue,battleRefreshPlan,applyBattlePlayer,mergeRefreshedCombat,spiritRefresher} from '/activity-clock.mjs';
 const tabStorage=(()=>{try{return sessionStorage;}catch{return null;}})(),characterKey='dboidle_character';
@@ -4709,7 +4709,7 @@ for(const button of document.querySelectorAll('[data-tower]')){
  button.onpointerdown=event=>{event.preventDefault();button.setPointerCapture(event.pointerId);manualHeld.set(event.pointerId,action);manualPress(action);};
  button.onpointerup=button.onpointercancel=button.onlostpointercapture=event=>{manualHeld.delete(event.pointerId);};
 }
-setInterval(async()=>{
+runManualTowerPulse(async()=>{
  if(!manualBattleVisible()){manualBattleId=null;resetManualControls();return;}
  const battle=world.battle;
  if(manualBattleId!==battle.id){manualBattleId=battle.id;manualClock.reset(performance.now());return;}
@@ -4738,7 +4738,7 @@ setInterval(async()=>{
   }
  };
  battlePollTask=step().finally(()=>{battlePollTask=null;manualClock.done();});
-},25);
+});
 
 const rail=$('nav'),railFlyout=$('dbiNavFlyout');
 const railEntries=new Map();

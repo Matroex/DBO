@@ -14,10 +14,11 @@ export class TowerSession {
    this.session=session;this.onState(session.state);return session.state;
   }catch(e){this.failed=true;throw e;}finally{this.busy=false;}
  }
+ // Kolejka pełna to zawieszone żądanie: okno czeka na serwer, zamiast kończyć grę.
+ get full(){return this.queue.length>=100;}
  enqueue(input){
   if(!Number.isInteger(input)||input<0||input>this.maxInput)throw Error('invalid_climb_input');
-  if(!this.session||this.session.state.cleared||this.failed)return false;
-  if(this.queue.length>=100)throw Error('climb_queue_full');
+  if(!this.session||this.session.state.cleared||this.failed||this.full)return false;
   this.queue.push(input);return true;
  }
  // Gdy szczyt wypadł w trakcie wcześniejszej paczki, resztę wysyłamy zaraz po jej powrocie.
@@ -25,6 +26,8 @@ export class TowerSession {
   const state=await this.flush();
   return state&&!state.cleared&&atTop()?this.send(atTop):state;
  }
+ // Wysyłka co sekundę; między paczkami idzie tylko szczyt i koniec minigry.
+ autoSend(send,every=setInterval){return every(()=>{void send();},1000);}
  async flush(){
   if(this.busy||this.failed||!this.session||!this.queue.length||this.session.state.cleared)return null;
   this.busy=true;
