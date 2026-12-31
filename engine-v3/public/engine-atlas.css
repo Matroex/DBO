@@ -5259,8 +5259,8 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-mail .mail-menu p{margin:0;color:#b9c8d6;font-size:13px}
 .dbi-mail .mail-body button,.dbi-mail .mail-menu .mail-quiet{min-height:36px;padding:7px 20px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 15px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
 .dbi-mail .mail-menu .mail-quiet{border-color:#6f849d;background:linear-gradient(180deg,#1d3654,#10233a);box-shadow:none;font-size:14px}
-.dbi-mail .mail-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.dbi-mail .mail-top h3{flex:1;min-width:0}
+.dbi-mail .mail-top{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.dbi-mail .mail-top h3{flex:1 1 220px;min-width:0}
 .dbi-mail .dbi-mail-message{margin:0 0 14px;padding:14px 16px;min-height:92px;border:1px solid #95663c;border-radius:6px;background:#0b1624;color:#e9eef4}
 .dbi-mail .dbi-mail-message h4{margin:0 0 4px;color:#f3d399;font:700 17px Georgia,serif}
 .dbi-mail .dbi-mail-message small{color:#9fb0c0}

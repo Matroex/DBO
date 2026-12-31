@@ -1,7 +1,8 @@
-import {grantItem,restoreStack,defaultBagCapacity} from '../inventory/repository.mjs';
+import {grantItem,restoreStack,restackBag,defaultBagCapacity} from '../inventory/repository.mjs';
 import {chatText} from './chat.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const unclaimedSql='recipient_id=$1 AND attachment IS NOT NULL AND claimed_at IS NULL AND expires_at>now()';
 export const mailPageSize=10,mailKinds=['message','report','system'];
 // kind: undefined = wszystkie; 'support' = wspólna skrzynka GM (tylko dla GM/admina).
 export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
@@ -11,6 +12,7 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
   await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
  const {rows:[own]}=await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2',[id,accountId]);
  if(!own)throw Error('not_found');
+ const {rows:[{n:claimable}]}=await c.query('SELECT count(*)::int AS n FROM character_mail WHERE '+unclaimedSql,[id]);
  const {rows:kindRows}=await c.query('SELECT m.kind,count(*) FILTER (WHERE m.read_at IS NULL)::int AS unread FROM character_mail m WHERE m.recipient_id=$1 AND m.expires_at>now() GROUP BY m.kind',[id]);
  const unreadKinds=Object.fromEntries(mailKinds.map(k=>[k,kindRows.find(r=>r.kind===k)?.unread??0]));
  const isGm=(await c.query("SELECT 1 FROM account_roles WHERE account_id=$1 AND role IN ('gm','admin')",[accountId])).rowCount>0;
@@ -18,7 +20,7 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
   if(!isGm)throw Error('forbidden');
   const {rows:[s]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE read_at IS NULL)::text AS unread FROM support_mail WHERE expires_at>now()');
   const {rows:support}=await c.query('SELECT id,sender_label,subject,body,created_at,read_at,NULL::timestamptz AS claimed_at,NULL::jsonb AS attachment FROM support_mail WHERE expires_at>now() ORDER BY created_at DESC,id DESC LIMIT $1 OFFSET $2',[mailPageSize,(page-1)*mailPageSize]);
-  await c.query('COMMIT');return {messages:support,page,pageSize:mailPageSize,total:s.total,unread:s.unread,unreadKinds,isGm};
+  await c.query('COMMIT');return {messages:support,page,pageSize:mailPageSize,total:s.total,unread:s.unread,unreadKinds,isGm,claimable};
  }
  const {rows:[counts]}=await c.query('SELECT count(*)::text AS total,count(*) FILTER (WHERE m.read_at IS NULL)::text AS unread FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($3::text IS NULL OR m.kind=$3)',[id,accountId,kind??null]);
  const {rows:messages}=await c.query('SELECT m.id,m.kind,m.sender_id,m.sender_label,m.subject,m.body,m.created_at,m.read_at,m.claimed_at,m.attachment,m.action FROM character_mail m JOIN characters c ON c.id=m.recipient_id WHERE c.id=$1 AND c.account_id=$2 AND m.expires_at>now() AND ($4::text IS NULL OR m.kind=$4) ORDER BY m.created_at DESC,m.id DESC LIMIT '+mailPageSize+' OFFSET $3',[id,accountId,(page-1)*mailPageSize,kind??null]);
@@ -27,7 +29,7 @@ export async function characterInbox(pool,accountId,id,page=1,kind=undefined){
   const items=await revisionItems(c,await publishedRevisionId(c));
   for(const {attachment:a} of messages)if(a)a.name=items.get(a.definitionId)?.name;
  }
- await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm};
+ await c.query('COMMIT');return {messages,page,pageSize:mailPageSize,total:counts.total,unread:counts.unread,unreadKinds,isGm,claimable};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 // Plakietka poczty w HUD. Warunki jak w skrzynce, liście znajomych i zaproszeniach do gildii.
@@ -152,5 +154,36 @@ export async function claimMailAttachment(pool,accountId,id,messageId){
   if(a.enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),id,a.enhancement]);
   await c.query('UPDATE character_mail SET claimed_at=now(),read_at=COALESCE(read_at,now()) WHERE id=$1',[messageId]);
   await c.query('COMMIT');return {ok:true,items};
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+}
+// „Odbierz wszystkie”: ta sama ścieżka co pojedynczy odbiór, każda wiadomość w swojej transakcji, więc porażka jednej nie cofa innych.
+export async function claimAllMailAttachments(pool,accountId,id){
+ if(typeof id!=='string'||!uuid.test(id))throw Error('invalid_request');
+ if(!(await pool.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2',[id,accountId])).rowCount)throw Error('not_found');
+ // Najpierw te z terminem: przepadłyby, gdyby zabrakło na nie miejsca.
+ const {rows}=await pool.query('SELECT id FROM character_mail WHERE '+unclaimedSql+' ORDER BY expires_at,created_at,id',[id]);
+ let claimed=0;
+ for(const {id:messageId} of rows){
+  const claim=async()=>{if(!(await claimMailAttachment(pool,accountId,id,messageId)).replayed)claimed++;};
+  try{
+   try{await claim();}
+   catch(e){
+    if(e.message!=='Inventory full')throw e;
+    // Ten sam materiał mógł zająć kilka pól; scalenie (jak przy odczycie plecaka) może zwolnić miejsce.
+    await restack(pool,accountId,id);await claim();
+   }
+  }catch(e){
+   if(!['Inventory full','not_found','mail_invalid_attachment','Unknown item','Invalid item definition or quality'].includes(e.message))console.error('Mail claim failed:',messageId,e.code??e.message);
+  }
+ }
+ const {rows:[{n:left}]}=await pool.query('SELECT count(*)::int AS n FROM character_mail WHERE '+unclaimedSql,[id]);
+ return {claimed,left};
+}
+async function restack(pool,accountId,id){
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  if((await c.query('SELECT id FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[id,accountId])).rowCount)await restackBag(c,id);
+  await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
