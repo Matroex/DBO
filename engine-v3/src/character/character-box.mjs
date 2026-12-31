@@ -10,6 +10,7 @@ import {orbView} from '../inventory/ki-orb.mjs';
 import {publishedCardRules} from '../content/card-rules.mjs';
 import {boxItemId} from './character-box-id.mjs';
 import {staffTitles} from './staff-titles.mjs';
+import {openPaymentSql} from './payment-pending.mjs';
 
 export {boxItemId};
 const roleTitles=['title-tworca',...Object.values(staffTitles).map(t=>t.id)];
@@ -26,7 +27,8 @@ const blockers=[
  ['SELECT 1 FROM character_mail WHERE recipient_id=$1 AND attachment IS NOT NULL AND claimed_at IS NULL AND expires_at>now()','Odbierz załączniki z poczty.'],
  ['SELECT 1 FROM dragon_balls WHERE holder_id=$1','Postać ma Smocze Kule — wypowiedz życzenie albo poczekaj, aż ktoś je odbierze.'],
  ["SELECT 1 FROM card_games WHERE status='active' AND (a_id=$1 OR b_id=$1)",'Dokończ albo poddaj grę w karty.'],
- ['SELECT 1 FROM card_queue WHERE character_id=$1','Przestań szukać przeciwnika w grze w karty.']
+ ['SELECT 1 FROM card_queue WHERE character_id=$1','Przestań szukać przeciwnika w grze w karty.'],
+ [openPaymentSql,'Trwa płatność za Zeni. Poczekaj na jej zakończenie (porzucona wygasa najpóźniej po godzinie).']
 ];
 export async function packBlockers(c,characterId){
  const found=[];

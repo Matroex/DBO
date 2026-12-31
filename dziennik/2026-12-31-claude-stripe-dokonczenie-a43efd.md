@@ -1,0 +1,4 @@
+# [T-053] Stripe: klucz testowy tylko dla admina, płatność trzyma postać
+Harness: docs/adr/0012-platnosci-stripe.md, engine-v3/test/zeni-payments-db.integration.mjs, engine-v3/test/zeni-payments.test.mjs
+Nauka: płatność trwa poza grą, więc wszystko, co usuwa albo przenosi postać, sprawdza `openPaymentSql`, a webhook nie zakłada, że postać zamówienia nadal istnieje. Zamówienie zapisuje się pod blokadami konto, potem postać (klucz obcy sam blokuje oba wiersze).
+Zrobione: zakup kluczem testowym na serwerze tylko dla admina; sesja Stripe 31 minut; blokada usunięcia i Skrzyni Postaci; Zeni po spóźnionym webhooku dla innej postaci płacącego albo 503 do ponowienia. Sprawdzone: npm test, test bazy płatności z usuwaniem kolejnych zabezpieczeń, przeglądarka na atrapie Stripe. Nie sprawdzone: prawdziwe konto Stripe. Zostało: właściciel ustawia klucz i webhook (lista zdarzeń w ADR 0012).

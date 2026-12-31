@@ -3853,7 +3853,7 @@ async function roster(){
    if(!mustConfirm('Usunięcie postaci „'+character.name+'” jest nieodwracalne.'))return;
    void run(async()=>{
     try{await api.deleteCharacter(character.id,character.name);}
-    catch(error){const reason={guild_leader:'Najpierw przekaż przywództwo gildii innemu członkowi.',holds_character_box:'Ta postać ma zapakowaną Skrzynię Postaci. Najpierw ją otwórz, sprzedaj albo odłóż do magazynu konta.'}[error.message];if(!reason)throw error;$('rosterStatus').textContent=reason;return;}
+    catch(error){const reason={guild_leader:'Najpierw przekaż przywództwo gildii innemu członkowi.',holds_character_box:'Ta postać ma zapakowaną Skrzynię Postaci. Najpierw ją otwórz, sprzedaj albo odłóż do magazynu konta.',payment_pending:'Trwa płatność za Zeni dla tej postaci. Poczekaj na jej zakończenie (porzucona wygasa najpóźniej po godzinie).'}[error.message];if(!reason)throw error;$('rosterStatus').textContent=reason;return;}
     if($('character').value===character.id){$('character').value='';view=world=null;}
     await roster();$('rosterStatus').textContent='Usunięto postać „'+character.name+'”.';
    });

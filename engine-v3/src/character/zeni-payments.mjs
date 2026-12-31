@@ -8,13 +8,17 @@ import {emptyZeniRules,validateZeniRules,zeniRuleId} from '../content/zeni-pack-
 
 const stripeApi='https://api.stripe.com/v1/checkout/sessions',stripeVersion='2026-12-16.endive';
 export const signatureToleranceSeconds=300;
+// Stripe przyjmuje od 30 minut; minuta zapasu na różnicę zegarów.
+const sessionSeconds=31*60;
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // Klucze i adres gry z ustawień serwera. Bez kompletu sklep nie pokazuje płatności.
 export function stripeSettings(env={}){
  const key=env.STRIPE_SECRET_KEY?.trim(),secret=env.STRIPE_WEBHOOK_SECRET?.trim();
  const base=(env.DBO_PUBLIC_URL||(env.DBO_PUBLIC_HOST?'https://'+env.DBO_PUBLIC_HOST:env.DBO_LOCAL_DOCKER==='1'?'http://localhost:3000':'')).replace(/\/$/,'');
- return key&&secret&&base?{key,secret,base}:null;
+ // Na serwerze klucz testowy sprzedaje tylko adminom: karta testowa dawałaby każdemu darmowe Zeni.
+ const adminOnly=env.DBO_LOCAL_DOCKER!=='1'&&!/^(sk|rk)_live_/.test(key??'');
+ return key&&secret&&base?{key,secret,base,adminOnly}:null;
 }
 
 export function verifySignature(raw,header,secret,now=Date.now()){
@@ -42,8 +46,8 @@ export class ZeniPaymentService{
   const {rows:[row]}=await this.pool.query(published+"d.kind='combat_rules' AND d.definition_id=$1",[zeniRuleId]);
   return validateZeniRules(row?.data??emptyZeniRules());
  }
- async onSale(){
-  if(!this.settings)return [];
+ async onSale(account){
+  if(!this.settings||this.settings.adminOnly&&!account.roles?.includes('admin'))return [];
   const rules=await this.rules();
   return rules.enabled?rules.packs:[];
  }
@@ -52,14 +56,27 @@ export class ZeniPaymentService{
   if(!row)throw Error('not_found');
   return row.name;
  }
- async read(accountId,characterId){
-  const character=await this.character(accountId,characterId),packs=await this.onSale();
+ async read(account,characterId){
+  const accountId=account.id,character=await this.character(accountId,characterId),packs=await this.onSale(account);
   const {rows}=await this.pool.query(orderRows+' WHERE o.account_id=$1 AND'+visible+' ORDER BY o.created_at DESC LIMIT 100',[accountId]);
   return {available:packs.length>0,packs,character,orders:rows.map(({login,...order})=>order)};
  }
- async checkout(accountId,characterId,{packId,expectedPrice,consent}){
+ // Blokady trzymają usunięcie i pakowanie postaci, aż zamówienie będzie widoczne. Konto przed postacią, jak w usuwaniu.
+ async createOrder(id,accountId,characterId,pack){
+  const c=await this.pool.connect();
+  try{
+   await c.query('BEGIN');
+   await c.query('SELECT 1 FROM accounts WHERE id=$1 FOR KEY SHARE',[accountId]);
+   const live=await c.query('SELECT 1 FROM characters WHERE id=$1 AND account_id=$2 AND deleted_at IS NULL AND packed_box IS NULL FOR SHARE',[characterId,accountId]);
+   if(!live.rowCount)throw Error('not_found');
+   await c.query('INSERT INTO payment_orders(id,account_id,character_id,pack_id,zeni,amount,terms_version) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,accountId,characterId,pack.id,pack.zeni,pack.price,termsVersion]);
+   await c.query('COMMIT');
+  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ }
+ async checkout(account,characterId,{packId,expectedPrice,consent}){
+  const accountId=account.id;
   if(consent!==true)throw Error('consent_required');
-  const packs=await this.onSale();
+  const packs=await this.onSale(account);
   if(!packs.length)throw Error('payments_unavailable');
   const pack=packs.find(p=>p.id===packId);
   if(!pack)throw Error('pack_unavailable');
@@ -67,11 +84,11 @@ export class ZeniPaymentService{
   await this.character(accountId,characterId);
   if(this.starts.add(accountId)>10)throw Error('payment_limit');
   const id=randomUUID();
-  await this.pool.query('INSERT INTO payment_orders(id,account_id,character_id,pack_id,zeni,amount,terms_version) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,accountId,characterId,pack.id,pack.zeni,pack.price,termsVersion]);
+  await this.createOrder(id,accountId,characterId,pack);
   const {base,key}=this.settings;
   const form=new URLSearchParams({mode:'payment',locale:'pl',client_reference_id:id,
    success_url:base+'/play?platnosc=ok',cancel_url:base+'/play?platnosc=anulowana',
-   'line_items[0][quantity]':'1','line_items[0][price_data][currency]':'pln',
+   'line_items[0][quantity]':'1',expires_at:String(Math.floor(Date.now()/1000)+sessionSeconds),'line_items[0][price_data][currency]':'pln',
    'line_items[0][price_data][unit_amount]':String(pack.price),
    'line_items[0][price_data][product_data][name]':pack.zeni+' Zeni — DBOidle',
    'metadata[order_id]':id,'payment_intent_data[metadata][order_id]':id});
@@ -85,6 +102,8 @@ export class ZeniPaymentService{
   }catch(error){
    // Tylko status i kod błędu: komunikaty i nagłówki mogą zawierać fragment klucza.
    this.log('Stripe checkout failed: '+(error.name==='Error'?error.message:error.name));
+   // Gracz nie dostał adresu płatności, więc to zamówienie nie może blokować postaci.
+   await this.pool.query("UPDATE payment_orders SET status='failed' WHERE id=$1",[id]);
    throw Error('payment_provider_failed',{cause:error});
   }
   await this.pool.query('UPDATE payment_orders SET stripe_session_id=$2 WHERE id=$1',[id,session.id]);
@@ -113,18 +132,28 @@ export class ZeniPaymentService{
   try{
    await c.query('BEGIN');
    const {rows:[found]}=await c.query('SELECT character_id FROM payment_orders WHERE id=$1',[orderId]);
+   let delivered=true;
    if(found){
     // Ta sama kolejność blokad co w Sklepie Premium (postać, potem portfel), inaczej zakleszczenie.
     await c.query('SELECT 1 FROM characters WHERE id=$1 FOR UPDATE',[found.character_id]);
     const {rows:[order]}=await c.query('SELECT * FROM payment_orders WHERE id=$1 FOR UPDATE',[orderId]);
-    if(order.stripe_session_id===session.id)await this.settle(c,order,type,session);
+    if(order.stripe_session_id===session.id)delivered=await this.settle(c,order,type,session);
     else this.log('Stripe webhook: session does not match order '+orderId);
    }else this.log('Stripe webhook: unknown order '+orderId);
    await c.query('COMMIT');
+   return delivered;
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
+ // Postać zamówienia, a gdy już jej nie ma na koncie (spóźniony webhook), inna żywa postać płacącego.
+ async recipient(c,order){
+  const {rows:[row]}=await c.query(`SELECT id FROM characters WHERE account_id=$2 AND deleted_at IS NULL AND packed_box IS NULL
+    ORDER BY id<>$1,slot LIMIT 1 FOR UPDATE`,[order.character_id,order.account_id]);
+  return row?.id;
+ }
  async settle(c,order,type,session){
-  const set=status=>c.query("UPDATE payment_orders SET status=$2 WHERE id=$1 AND status<>'paid'",[order.id,status]);
+  // Opłacone zostaje opłacone: powtórka nie może dopisać Zeni drugi raz innej postaci.
+  if(order.status==='paid')return true;
+  const set=async status=>{await c.query('UPDATE payment_orders SET status=$2 WHERE id=$1',[order.id,status]);return true;};
   if(type==='expired')return set('expired');
   if(type==='async_payment_failed')return set('failed');
   if(session.mode!=='payment'||session.currency!==order.currency||session.amount_total!==order.amount){
@@ -133,8 +162,17 @@ export class ZeniPaymentService{
   }
   if(session.payment_status!=='paid')return set('pending');
   // Dokładnie raz: operationId = id zamówienia, więc powtórka trafia na istniejący wpis w wallet_ledger.
-  await changeWallet(c,{characterId:order.character_id,currencyId:'zeni',delta:BigInt(order.zeni),operationId:order.id,reason:'stripe:zeni'});
-  await c.query("UPDATE payment_orders SET status='paid',paid_at=coalesce(paid_at,now()),stripe_payment_intent=$2 WHERE id=$1",[order.id,typeof session.payment_intent==='string'?session.payment_intent:null]);
+  const characterId=await this.recipient(c,order),intent=typeof session.payment_intent==='string'?session.payment_intent:null;
+  if(!characterId){
+   // Zostaje w historii płatności jako opłacone i niedostarczone; odpowiedź 503 każe Stripe ponowić.
+   this.log('Stripe webhook: no character for paid order '+order.id);
+   await c.query("UPDATE payment_orders SET status='pending',paid_at=coalesce(paid_at,now()),stripe_payment_intent=$2 WHERE id=$1",[order.id,intent]);
+   return false;
+  }
+  if(characterId!==order.character_id)this.log('Stripe webhook: character gone, order '+order.id+' credited to '+characterId);
+  await changeWallet(c,{characterId,currencyId:'zeni',delta:BigInt(order.zeni),operationId:order.id,reason:'stripe:zeni'});
+  await c.query("UPDATE payment_orders SET status='paid',paid_at=coalesce(paid_at,now()),stripe_payment_intent=$2 WHERE id=$1",[order.id,intent]);
+  return true;
  }
  async adminHistory(){
   const {rows:orders}=await this.pool.query(orderRows+' WHERE'+visible+' ORDER BY o.created_at DESC LIMIT 200');
@@ -162,8 +200,7 @@ export function paymentHandler(auth,service){
    if(!raw||!verifySignature(raw,req.headers['stripe-signature'],service.settings.secret))return reply(400,{error:'invalid_signature'});
    let event;try{event=JSON.parse(raw.toString('utf8'));}catch{return reply(400,{error:'invalid_request'});}
    // Błąd bazy daje 500 i Stripe ponowi zdarzenie.
-   await service.webhook(event);
-   return reply(200,{received:true});
+   return await service.webhook(event)===false?reply(503,{error:'undelivered'}):reply(200,{received:true});
   }
   const admin=path==='/api/v1/gm/payments',m=route.exec(path);
   if(!admin&&!m)return null;
@@ -176,7 +213,7 @@ export function paymentHandler(auth,service){
   if(buying)try{input=JSON.parse(String(await rawBody(req,4096)));
    if(typeof input?.packId!=='string'||!Number.isSafeInteger(input.expectedPrice))throw Error();
   }catch{return reply(400,{error:'invalid_request'});}
-  try{return reply(200,buying?await service.checkout(account.id,characterId,input):await service.read(account.id,characterId));}
+  try{return reply(200,buying?await service.checkout(account,characterId,input):await service.read(account,characterId));}
   catch(e){
    if(e.message==='not_found')return reply(404,{error:'not_found'});
    if(e.message==='payment_provider_failed')return reply(502,{error:e.message});
