@@ -119,8 +119,8 @@ export async function openKaioDialog(api,{kind,race='goku',drawHero,onClear,onCl
   if(!last||!predicted)last=now;acc+=Math.min(100,now-last);last=now;
   try{while(predicted&&acc>=TICK_MS&&!session.failed&&!predicted.cleared&&!predicted.over){
    const input=held();
-   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania.
-   if(!session.enqueue(input)){if(session.full)acc=0;break;}
+   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania. Pełny takt trzyma obraz w miejscu.
+   if(!session.enqueue(input)){if(session.full)acc=TICK_MS;break;}
    acc-=TICK_MS;previous=predicted;predicted=advanceKaio(predicted,input);
    // Wygraną i koniec czasu wysyłamy od razu, bez czekania na kolejną paczkę.
    if(predicted.cleared||predicted.over)void send();

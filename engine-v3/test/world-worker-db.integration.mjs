@@ -86,3 +86,36 @@ test('a battle of an idle account is settled less often and ends with the same r
   assert.equal(await due(),1);
  }finally{await pool.end();}
 });
+
+// Który wiersz i w jakiej kolejności: zaległość liczy się od processedThrough, nie od updated_at (odświeża go też porcja nadrabiania i odbiór łupu).
+test('the worker picks overdue battles oldest first, whatever updated_at says',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ const at=Date.parse('2030-01-01T12:00:00Z'),mine=new Map();
+ try{
+  const {rows:[{id:revision}]}=await pool.query('SELECT id FROM content_revisions LIMIT 1');
+  const battle=async(name,behind,{state={},seen=false,status='running',deleted=false}={})=>{
+   const account=(await pool.query('INSERT INTO accounts(login,password_hash) VALUES($1,$2) RETURNING id',['pick_'+randomUUID(),'test'])).rows[0].id;
+   const id=(await pool.query("INSERT INTO characters(account_id,name,race_id,slot,last_seen_at) VALUES($1,$2,'saiyan',0,CASE WHEN $3::boolean THEN now()+interval '1 day' END) RETURNING id",[account,'P'+randomUUID().slice(0,10),seen])).rows[0].id;
+   if(deleted)await pool.query('UPDATE characters SET deleted_at=now(),account_id=NULL WHERE id=$1',[id]);
+   await pool.query('INSERT INTO active_world_battles(character_id,revision_id,encounter_id,status,state,updated_at) VALUES($1,$2,$3,$4,$5,now())',[id,revision,'forest:mob:0',status,{started:at-3600000,processedThrough:at-behind,...state}]);
+   mine.set(id,name);
+  };
+  await battle('watched 31 s',31000,{seen:true});
+  await battle('watched 30 s',30000,{seen:true});
+  await battle('idle 299 s',299000);
+  await battle('idle 301 s',301000);
+  await battle('offline catch-up',7200000,{state:{started:at-86400000}});
+  await battle('world boss',40000,{state:{worldBoss:{id:1}}});
+  await battle('past the time limit',41000,{state:{clockRules:{maxDurationMs:60000}}});
+  await battle('manual tower',600000,{state:{manualTower:{v:2}}});
+  await battle('finished',600000,{status:'finished'});
+  await battle('deleted hero',600000,{deleted:true});
+  const picked=[];
+  await settleStaleWorldBattles(pool,{settle:async(account,character)=>{if(mine.has(character))picked.push(mine.get(character));return {status:'finished'};}},{now:()=>at});
+  // Po 4 walki rozliczamy równolegle, ale pobierane są z listy po kolei.
+  assert.deepEqual(picked,['offline catch-up','idle 301 s','past the time limit','world boss','watched 31 s']);
+ }finally{
+  await pool.query('DELETE FROM active_world_battles WHERE character_id=ANY($1)',[[...mine.keys()]]);
+  await pool.end();
+ }
+});
