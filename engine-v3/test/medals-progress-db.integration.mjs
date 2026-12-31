@@ -91,3 +91,17 @@ test('concurrent increments across a threshold award each tier once',async()=>{
   assert.deepEqual(await tiers(pool,h.id),{a:3});assert.equal(await reports(pool,h),3);
  }finally{await pool.end();}
 });
+
+// 'constructor' przechodzi walidację id, a bez własnego wiersza w character_medals trafia w prototyp obiektu.
+test('a medal id shared with an object prototype key is skipped below the first tier and earned at it',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  await publish(pool,[medal('a'),medal('constructor',[4,5,6,7,8])]);
+  const h=await hero(pool);
+  await addMedalProgress(pool,h.id,'kills',2);
+  await addMedalProgress(pool,h.id,'kills');
+  assert.deepEqual(await tiers(pool,h.id),{a:2});
+  await addMedalProgress(pool,h.id,'kills');
+  assert.deepEqual(await tiers(pool,h.id),{a:3,constructor:1});
+ }finally{await pool.end();}
+});
