@@ -82,7 +82,7 @@ export async function refreshUnread(state,request,current){
  applyUnread(now.seen,now.unread,sent,data);
 }
 
-export function initChat(api,characterId){
+export function initChat(api,characterId,openGuild){
  let channel='general',shownFor='',loadedAt=0,loading=false,version=0,last='',enabled=true;
  // Nieprzeczytane od zalogowania: ostatnio widziane ID na kanał i licznik nowszych cudzych wiadomości.
  let seen=new Map(),unread=new Map(),countedAt=0,counting=false;
@@ -184,7 +184,9 @@ export function initChat(api,characterId){
   const who=make('div',{className:'chat-who'});
   if(message.gm)who.append(make('span',{className:'chat-gm',textContent:'GM'}));
   who.append(author);
-  if(message.guildTag)who.append(make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
+  if(message.guildTag)who.append(message.guildId
+   ?make('button',{type:'button',className:'chat-guild',title:'Profil gildii',textContent:'['+message.guildTag+']',onclick:()=>openGuild(message.guildId)})
+   :make('span',{className:'chat-guild',textContent:'['+message.guildTag+']'}));
   if(message.level)who.append(make('span',{className:'chat-level',textContent:'Poz. '+message.level}));
   const meta=make('div',{className:'chat-meta'},who,make('time',{textContent:timeLabel(message.createdAt),dateTime:message.createdAt}));
   const item=make('li',{className:'chat-row'+(message.mine?' mine':'')+(message.rank?' rank-'+message.rank:'')},avatar,make('div',{className:'chat-content'},meta,make('p',{className:'chat-text',textContent:message.body})));
@@ -195,7 +197,7 @@ export function initChat(api,characterId){
   return item;
  }
  function draw({messages,canModerate}){
-  const state=JSON.stringify([canModerate,messages.map(message=>[message.id,message.name,message.level,message.avatar,message.guildTag,message.gm])]);
+  const state=JSON.stringify([canModerate,messages.map(message=>[message.id,message.name,message.level,message.avatar,message.guildTag,message.guildId,message.gm])]);
   if(state===last)return;
   last=state;
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<40;

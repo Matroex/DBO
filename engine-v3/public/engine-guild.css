@@ -367,3 +367,34 @@
 .game.atlas-app .atlas-view #pageBody .dbi-training-bonus{color:#63f06b;font-weight:700}
 .game.atlas-app .atlas-view #pageBody .dbi-training-helpers{color:#ffb84d;font-weight:700}
 .game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-training-list button.guild-link{min-height:0;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important;text-shadow:none;color:#ffb84d!important;font-weight:700;cursor:pointer}
+
+/* Profil gildii (okno po kliknięciu skrótu lub nazwy). */
+#dbiGuildCard .dbi-ranking-dialog{width:min(1100px,100%);padding-top:44px}
+.gprof-close{position:absolute;top:6px;right:8px;width:34px;height:34px;margin:0;padding:0;border:1px solid #a98a4c;border-radius:5px;background:#193347;color:#f3d9a5;font:700 20px/1 Georgia,serif;cursor:pointer}
+.gprof{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:stretch;color:#c9d9e6;text-align:left}
+.gprof-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.gprof-head,.gprof-about,.gprof-members{grid-column:1/-1}
+.gprof-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.gprof-head h2{margin:0;color:#edca86;font:800 22px Georgia,serif;overflow-wrap:anywhere}
+.gprof-join p{margin:4px 0 0;color:#ffb4a1;font-size:12px}
+.gprof-join button{min-height:40px;padding:8px 16px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 14px Georgia,serif;cursor:pointer}
+.gprof-join button:disabled{filter:grayscale(.85);opacity:.6;cursor:default}
+.gprof-panel,.gprof-art{margin:0;background:#0b1b2b;border:1px solid #3c5870;border-radius:6px;padding:12px;min-width:0}
+.gprof-panel h3{margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #4b6479;color:#edca86;font-size:15px}
+.gprof-art{display:flex;align-items:center;justify-content:center;min-height:200px}
+.gprof-art img{display:block;max-width:100%;max-height:280px;object-fit:contain}
+.gprof-stats dl{margin:0}.gprof-stats dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+.gprof-stats dd{margin:0;font-weight:800;color:#f3d9a5;overflow-wrap:anywhere}
+.gprof-about p{margin:0;min-height:80px;white-space:pre-wrap;overflow-wrap:anywhere}
+.gprof-members ol{list-style:none;margin:0;padding:0;max-height:320px;overflow:auto}
+.gprof-members li button{display:grid;grid-template-columns:34px 32px minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:40px;margin:0;padding:4px;border:0;border-bottom:1px solid #24394b;border-radius:0;background:none;box-shadow:none;color:#e9e2d5;font:inherit;text-align:left;cursor:pointer}
+.gprof-members li button:hover{background:#16314a}
+.gprof-members i{font-style:normal;color:#8fa9ba}
+.gprof-members span{overflow-wrap:anywhere;font-weight:700}.gprof-members em{font-style:normal;font-weight:400;font-size:12px}
+.gprof-members .gprof-leader span{color:#6fe08a}
+.gprof-avatar{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid #95663c;border-radius:5px;background:#10233a;overflow:hidden}
+.gprof-avatar img{width:100%;height:100%;object-fit:cover}
+.gprof-objects table{width:100%;border-collapse:collapse}
+.gprof-objects th,.gprof-objects td{padding:6px 4px;border-bottom:1px solid #24394b;text-align:left;font-size:13px}
+.gprof-objects th:last-child,.gprof-objects td:last-child{text-align:right}
+@media(max-width:760px){.gprof,.gprof-main{grid-template-columns:minmax(0,1fr)}}

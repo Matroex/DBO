@@ -23,6 +23,7 @@ export async function createGuild(pool,accountId,characterId,input){
   if(cost>0)await changeWallet(c,{characterId,currencyId:input.currency,delta:-BigInt(cost),operationId:randomUUID(),reason:'guild_creation'});
   await c.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[characterId,guild.id]);
   await c.query('DELETE FROM guild_invites WHERE character_id=$1',[characterId]);
+  await c.query('DELETE FROM guild_join_requests WHERE character_id=$1',[characterId]);
   await recordGuildActivity(c,guild.id,characterId,'create');
   await c.query('COMMIT');
   return guild;

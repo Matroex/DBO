@@ -58,6 +58,7 @@ export async function packCharacter(c,{accountId,characterId,itemId,targetId,nam
   if((await packBlockers(c,targetId)).length)throw Error('box_blocked');
   const token=randomUUID();
   await c.query('DELETE FROM guild_invites WHERE character_id=$1',[targetId]);
+  await c.query('DELETE FROM guild_join_requests WHERE character_id=$1',[targetId]);
   await c.query('DELETE FROM card_invites WHERE from_id=$1 OR to_id=$1',[targetId]);
   // Kupujący nie dostaje korespondencji ani znajomych sprzedającego. Nieodebranego załącznika nie kasujemy nigdy.
   await c.query("DELETE FROM character_mail WHERE recipient_id=$1::uuid AND (attachment IS NULL OR claimed_at IS NOT NULL) OR action->>'type'='friend_invite' AND action->>'fromId'=$1::uuid::text",[targetId]);

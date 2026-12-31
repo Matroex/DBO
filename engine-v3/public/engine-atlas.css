@@ -5105,10 +5105,10 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .profile-skill-slot span{font-size:10px;text-align:center;overflow-wrap:anywhere;color:#dbe7ef;padding:2px}
 .profile-sets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .profile-sets button[aria-pressed=false]{filter:grayscale(.8) brightness(.7)}
-.guild-card,.profile-message{display:grid;gap:10px;max-width:420px;margin:auto;color:#e9e2d4}
+.profile-message{display:grid;gap:10px;max-width:420px;margin:auto;color:#e9e2d4}
 .profile-message input,.profile-message textarea{padding:10px;background:#24333b;border:1px solid #77643d;border-radius:5px;color:#fff;font:inherit}
-#dbiGuildCard .dbi-ranking-dialog,#dbiMessage .dbi-ranking-dialog{width:min(520px,100%)}
-#dbiGuildCard,#dbiMessage{z-index:20001}
+#dbiMessage .dbi-ranking-dialog{width:min(520px,100%)}
+#dbiMessage{z-index:20001}
 
 /* Cały profil ma się mieścić na ekranie: wymiary zależą od wysokości okna, nie tylko szerokości. */
 .character-profile-layout .profile-attribute{min-height:clamp(26px,4.2vh,40px);padding-block:2px}
@@ -5440,6 +5440,8 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatLog button.chat-author:hover{color:#fff}
 #chatLog .chat-gm{font:800 10px Georgia,serif;letter-spacing:.06em;padding:1px 6px;border-radius:3px;color:#f0d4ff;background:#6a2fa0;box-shadow:0 0 7px #c77dff99}
 #chatLog .chat-guild{color:#8ec9ff;font-size:13px;font-weight:700}
+#chatLog button.chat-guild{width:auto;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;font-family:inherit;cursor:pointer}
+#chatLog button.chat-guild:hover{text-decoration:underline}
 #chatLog .chat-level{color:#8ea3b6;font-size:11px}
 #chatLog time{flex:none;margin:0;color:#9fb2c4;font-size:12px;white-space:nowrap}
 #chatLog .chat-delete{background:none;border:0;color:#ff9f8e;padding:0 4px;margin:0 0 0 6px;font-size:16px}
