@@ -22,7 +22,7 @@ export async function addMedalProgress(c,characterId,metric,delta=1){
  const value=BigInt(counter.value),divisor=BigInt(medalMetrics[metric].divisor);
  for(const m of (await publishedMedals(c)).filter(x=>x.metric===metric)){
   let tier=0;for(const t of m.tiers){if(value>=BigInt(t.required)*divisor)tier++;else break;}
-  if(tier<=(counter.held?.[m.id]??0))continue;
+  if(!tier||tier<=(counter.held?.[m.id]??0))continue;
   const {rows:[won]}=await c.query('INSERT INTO character_medals(character_id,medal_id,tier) VALUES($1,$2,$3) ON CONFLICT(character_id,medal_id) DO UPDATE SET tier=EXCLUDED.tier,earned_at=now() WHERE character_medals.tier<EXCLUDED.tier RETURNING tier',[characterId,m.id,tier]);
   if(won)await deliverMail(c,{recipientId:characterId,senderLabel:'Medale',kind:'report',subject:('Zdobyłeś medal: '+m.name).slice(0,200),body:'Medal „'+m.name+'” — stopień: '+medalTierNames[tier-1]+'.\nBonus: '+medalBonusText(m,tier)+'.'});
  }
