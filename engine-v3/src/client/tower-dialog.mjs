@@ -122,14 +122,15 @@ export async function openTowerDialog(api,options){
   ctx.fillStyle='#fff';ctx.fillRect(W-24,20+(H-44)*(1-ratioUp),14,3);
   ctx.font='bold 13px Georgia,serif';ctx.textAlign='right';ctx.lineWidth=3;ctx.strokeStyle='#0a1424';ctx.fillStyle='#ffe3a0';
   const label=Math.round(ratioUp*100)+'%';ctx.strokeText(label,W-28,32);ctx.fillText(label,W-28,32);
-  if(!session.failed)say(predicted.tick<predicted.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+label);
+  if(!session.failed)say(session.full?'Czekam na serwer…':predicted.tick<predicted.recoveryUntil?'Ptak cię strącił. Wracasz na dół.':'Wysokość: '+label);
  }
  function animate(now){
   if(closed)return;
   if(!last)last=now;acc+=Math.min(100,now-last);last=now;
   try{while(acc>=TOWER_TICK_MS&&!session.failed&&!confirmed?.cleared&&!predicted?.cleared){
    const input=held();
-   if(!session.enqueue(input))break;
+   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania.
+   if(!session.enqueue(input)){if(session.full)acc=0;break;}
    acc-=TOWER_TICK_MS;previous=predicted;predicted=advanceTower(predicted,input);
    if(predicted.recoveryUntil!==previous.recoveryUntil)fall={start:now,x:previous.x,height:previous.height};
    // Szczyt wysyłamy od razu, bez czekania na kolejną paczkę co sekundę.
@@ -138,6 +139,6 @@ export async function openTowerDialog(api,options){
   if(predicted)draw(now);frame=requestAnimationFrame(animate);
  }
  dialog.showModal();say('Rozpoczynanie sesji…');
- try{await session.start();if(closed)return;timer=setInterval(()=>{void send();},1000);frame=requestAnimationFrame(animate);}catch(e){fail(e);}
+ try{await session.start();if(closed)return;timer=session.autoSend(send);frame=requestAnimationFrame(animate);}catch(e){fail(e);}
  return {close};
 }

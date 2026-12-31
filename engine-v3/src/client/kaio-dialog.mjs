@@ -111,7 +111,7 @@ export async function openKaioDialog(api,{kind,race='goku',drawHero,onClear,onCl
   const left=Math.ceil((predicted.limit-Math.min(predicted.limit,predicted.tick))/KAIO_TICKS_PER_SECOND);
   ctx.font='bold 18px Georgia,serif';ctx.textAlign='left';ctx.lineWidth=4;ctx.strokeStyle='#0a1424';ctx.fillStyle=left<=10?'#ff9a7a':'#ffe3a0';
   ctx.strokeText(left+' s',10,24);ctx.fillText(left+' s',10,24);
-  if(!session.failed&&!wonAt){retry.hidden=!predicted.over;say(predicted.over?'Czas minął. Możesz spróbować od razu jeszcze raz.':hammer?'Traf pasikonika młotkiem!':'Dotknij małpy, żeby ją złapać!');}
+  if(!session.failed&&!wonAt){retry.hidden=!predicted.over;say(session.full?'Czekam na serwer…':predicted.over?'Czas minął. Możesz spróbować od razu jeszcze raz.':hammer?'Traf pasikonika młotkiem!':'Dotknij małpy, żeby ją złapać!');}
  }
  function animate(now){
   if(closed)return;
@@ -119,7 +119,8 @@ export async function openKaioDialog(api,{kind,race='goku',drawHero,onClear,onCl
   if(!last||!predicted)last=now;acc+=Math.min(100,now-last);last=now;
   try{while(predicted&&acc>=TICK_MS&&!session.failed&&!predicted.cleared&&!predicted.over){
    const input=held();
-   if(!session.enqueue(input))break;
+   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania.
+   if(!session.enqueue(input)){if(session.full)acc=0;break;}
    acc-=TICK_MS;previous=predicted;predicted=advanceKaio(predicted,input);
    // Wygraną i koniec czasu wysyłamy od razu, bez czekania na kolejną paczkę.
    if(predicted.cleared||predicted.over)void send();
@@ -135,6 +136,6 @@ export async function openKaioDialog(api,{kind,race='goku',drawHero,onClear,onCl
  retry.onclick=()=>{if(session.busy)return;void start();$('[data-key]').focus();};
  dialog.showModal();
  await start();
- if(!closed){timer=setInterval(()=>{void send();},1000);frame=requestAnimationFrame(animate);}
+ if(!closed){timer=session.autoSend(send);frame=requestAnimationFrame(animate);}
  return {close};
 }
