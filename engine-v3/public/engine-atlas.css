@@ -5105,10 +5105,10 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .profile-skill-slot span{font-size:10px;text-align:center;overflow-wrap:anywhere;color:#dbe7ef;padding:2px}
 .profile-sets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .profile-sets button[aria-pressed=false]{filter:grayscale(.8) brightness(.7)}
-.guild-card,.profile-message{display:grid;gap:10px;max-width:420px;margin:auto;color:#e9e2d4}
+.profile-message{display:grid;gap:10px;max-width:420px;margin:auto;color:#e9e2d4}
 .profile-message input,.profile-message textarea{padding:10px;background:#24333b;border:1px solid #77643d;border-radius:5px;color:#fff;font:inherit}
-#dbiGuildCard .dbi-ranking-dialog,#dbiMessage .dbi-ranking-dialog{width:min(520px,100%)}
-#dbiGuildCard,#dbiMessage{z-index:20001}
+#dbiMessage .dbi-ranking-dialog{width:min(520px,100%)}
+#dbiMessage{z-index:20001}
 
 /* Cały profil ma się mieścić na ekranie: wymiary zależą od wysokości okna, nie tylko szerokości. */
 .character-profile-layout .profile-attribute{min-height:clamp(26px,4.2vh,40px);padding-block:2px}
@@ -5317,7 +5317,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #game #movementPad .pad-e{width:84px;height:84px;border-radius:50%;border-color:#ffb44f;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);color:#fff8ea;font-size:34px;text-shadow:0 2px 3px #000}
 @media(any-pointer:fine) and (hover:hover){#game #movementPad{display:none}}
 /* Okno „Nowa wiadomość” w oprawie gry: rama, złote nagłówki, ciemne pola, pomarańczowy przycisk */
-#dbiMessage .dbi-ranking-dialog{width:min(560px,100%);padding:0;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%);box-shadow:0 18px 50px #000c}
+#dbiMessage .dbi-ranking-dialog,#dbiGuildCard .dbi-ranking-dialog{width:min(560px,100%);padding:0;border:16px solid transparent;border-image:url('/engine-art/ui/dojo-controls/planner-frame-clean.webp') 16 stretch;border-radius:0;background:linear-gradient(180deg,#152c45 0%,#0e2238 24%,#0b1b2d 64%,#091625 100%);box-shadow:0 18px 50px #000c}
 #dbiMessage .dbi-ranking-profile{padding:6px 12px 14px}
 #dbiMessage .profile-message{max-width:none;gap:12px}
 #dbiMessage .profile-message h2{margin:0 0 4px;padding:2px 2px 10px;color:#ffe1a4;font:700 clamp(19px,1.5vw,24px)/1.1 Georgia,serif;text-shadow:0 2px 3px #000;background:linear-gradient(90deg,#f29a37,#95663c 42%,transparent 88%) left bottom/100% 2px no-repeat}
@@ -5326,7 +5326,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #dbiMessage .profile-message input:focus,#dbiMessage .profile-message textarea:focus{outline:none;border-color:#ffb44f;box-shadow:0 0 0 2px #f0892e55}
 #dbiMessage .profile-message input[readonly]{color:#ffe1a4;background:#0e2238}
 #dbiMessage .profile-message-count{right:12px;bottom:10px;color:#8fa3b6;font-size:12px}
-#dbiMessage .profile-message>button{min-height:40px;padding:9px 22px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
+#dbiMessage .profile-message>button,#dbiGuildCard .gprof-head button{min-height:40px;padding:9px 22px;border:1px solid #ffb44f;border-radius:8px;background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);box-shadow:inset 0 0 0 1px #eca352,0 0 10px #f0892e30;color:#fff8ea;font:700 16px/1.1 Georgia,serif;text-shadow:0 1px 2px #000;cursor:pointer}
 #dbiMessage .profile-message>button:disabled{opacity:.6}
 #dbiMessage .profile-message p{margin:0;color:#ffb4a0;font-size:13px}
 /* Szybkie użycie: kwadraty w miejscu dawnej ścieżki (chmurka, Kaioken, SSJ) */
@@ -5401,7 +5401,7 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 .dbi-ranking-table th{color:#ffd085;font-family:Georgia,serif;border-bottom:2px solid #b58a4d;background:transparent}
 .dbi-ranking-table td{border-bottom:1px solid #38536a;color:#c9dbe8}
 .dbi-ranking-table tbody tr:hover td{background:#16314a}
-.dbi-ranking-name,.dbi-ranking .guild-link{color:#ffbf64;text-decoration:none;font-weight:700}
+.dbi-ranking-name,.dbi-ranking .guild-link,#dbiGuildCard .guild-link{color:#ffbf64;text-decoration:none;font-weight:700}
 .dbi-ranking-name:hover,.dbi-ranking .guild-link:hover{color:#fff;text-decoration:none}
 .dbi-ranking-footer button{background:linear-gradient(180deg,#d98d35,#a55418 82%,#8d4510);border:1px solid #ffb44f;color:#fff;border-radius:4px;font-weight:700}
 .dbi-ranking-footer button:disabled{opacity:.4;filter:grayscale(.5)}
@@ -5440,6 +5440,8 @@ body .game.atlas-app{margin:0 auto;width:100%;max-width:2000px;display:grid;grid
 #chatLog button.chat-author:hover{color:#fff}
 #chatLog .chat-gm{font:800 10px Georgia,serif;letter-spacing:.06em;padding:1px 6px;border-radius:3px;color:#f0d4ff;background:#6a2fa0;box-shadow:0 0 7px #c77dff99}
 #chatLog .chat-guild{color:#8ec9ff;font-size:13px;font-weight:700}
+#chatLog button.chat-guild{width:auto;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;font-family:inherit;cursor:pointer}
+#chatLog button.chat-guild:hover{text-decoration:underline}
 #chatLog .chat-level{color:#8ea3b6;font-size:11px}
 #chatLog time{flex:none;margin:0;color:#9fb2c4;font-size:12px;white-space:nowrap}
 #chatLog .chat-delete{background:none;border:0;color:#ff9f8e;padding:0 4px;margin:0 0 0 6px;font-size:16px}
@@ -5669,7 +5671,7 @@ body .item-tooltip,body .item-actions{z-index:2147482000}
 .prem-shop .prem-button.ghost{color:#f3f2ec;background:linear-gradient(#263b51,#142333);border-color:#667f9b;box-shadow:inset 0 0 0 1px #0a1828}
 .prem-shop .prem-button:disabled,.prem-shop .prem-tab:disabled{color:#a9b8c8;background:linear-gradient(#1d2b3b,#121f2e);border-color:#3f5167;box-shadow:none;cursor:default}
 .prem-shop .prem-button small{display:block;font:400 10px/1 Georgia,serif;letter-spacing:1px;text-transform:uppercase;color:#c99a5b}
-.prem-shop .prem-close{position:absolute;top:6px;right:8px;margin:0;width:34px;height:34px;padding:0;color:#ffd085;background:linear-gradient(#263b51,#142333);border:1px solid #667f9b;border-radius:6px;cursor:pointer}
+.prem-shop .prem-close,#dbiGuildCard .prem-close{position:absolute;top:6px;right:8px;margin:0;width:34px;height:34px;padding:0;color:#ffd085;background:linear-gradient(#263b51,#142333);border:1px solid #667f9b;border-radius:6px;cursor:pointer}
 .prem-card{display:flex;flex-direction:column;gap:9px;padding:4px 6px}
 .prem-card header{display:flex;align-items:center;gap:10px;min-height:72px;padding-bottom:9px;background:linear-gradient(90deg,#f08f35,#996e40 45%,transparent 92%) left bottom/100% 2px no-repeat}
 .prem-card h4{font-size:16px;line-height:1.2;text-transform:uppercase}

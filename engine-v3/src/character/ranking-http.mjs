@@ -1,3 +1,4 @@
+import {guildBuildingKeys,guildBuildingLevel} from '../content/guild-rules.mjs';
 import {friendsOf} from './friends.mjs';
 import {raceAllowed} from '../client/technique-levels.mjs';
 import {activeTitle} from './titles.mjs';
@@ -58,12 +59,19 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  shown.equipment=worn.map(({data,...row})=>{const view=itemTooltipView(rules,row,data,worn.filter(w=>w.equipment_slot.startsWith('pvp:')).map(w=>w.definition_id));return {...row,definition:itemDefinitionView(data,{},row),...(view?{view}:{})};});
  return {profile:shown};
 }
-// „Reklama” gildii dla obcych: tylko publiczne informacje, żadnych akcji ani wiadomości wewnętrznych.
+// Profil gildii widzi każdy gracz: tylko publiczne pola, żadnych wpłat, notatek ani ogłoszeń.
 export async function publicGuild(pool,id){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
- const {rows:[guild]}=await pool.query('SELECT g.name,g.tag,g.level,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind=\'logo\') AS logo,l.name AS leader_name,(SELECT count(*)::int FROM guild_members m WHERE m.guild_id=g.id) AS member_count FROM guilds g LEFT JOIN characters l ON l.id=g.leader_id WHERE g.id=$1',[id]);
- if(!guild)throw Error('not_found');
- return {guild};
+ const image=kind=>"(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='"+kind+"')";
+ const wars="(SELECT count(*)::int FROM guild_wars w WHERE w.status='finished' AND g.id IN (w.guild_a,w.guild_b) AND ";
+ const {rows:[row]}=await pool.query('SELECT g.id,g.name,g.tag,g.leader_id,g.guild_level,g.level AS planet_level,g.buildings,g.public_description AS description,'+image('logo')+' AS logo,'+image('art')+' AS art,'+wars+'w.winner=g.id) AS wars_won,'+wars+'w.winner<>g.id) AS wars_lost,'+wars+'w.winner IS NULL) AS wars_draws FROM guilds g WHERE g.id=$1',[id]);
+ if(!row)throw Error('not_found');
+ // Miejsce: poziom gildii, przy remisie EXP zdobyte w wojnach (guild_exp zawiera też wpłaty i maleje przy awansie).
+ // shortcut: sumuje wszystkie wojny przy każdym otwarciu profilu; przy tysiącach wojen trzymać sumę w guilds.
+ const {rows:[{rank}]}=await pool.query('WITH score AS (SELECT g.id,g.guild_level,COALESCE(w.exp,0) AS exp FROM guilds g LEFT JOIN (SELECT winner,sum(reward_exp) AS exp FROM guild_wars WHERE winner IS NOT NULL GROUP BY winner) w ON w.winner=g.id) SELECT 1+count(o.id)::int AS rank FROM score me LEFT JOIN score o ON (o.guild_level,o.exp)>(me.guild_level,me.exp) WHERE me.id=$1',[id]);
+ const {rows:members}=await pool.query('SELECT c.id,c.name,c.level,(SELECT sha256 FROM character_avatars v WHERE v.character_id=c.id) AS avatar FROM guild_members m JOIN characters c ON c.id=m.character_id WHERE m.guild_id=$1 AND c.deleted_at IS NULL ORDER BY c.level DESC,c.experience DESC,lower(c.name),c.id',[id]);
+ const {buildings,...guild}=row;
+ return {guild:{...guild,rank,members,buildings:Object.fromEntries(guildBuildingKeys.map(key=>[key,guildBuildingLevel(buildings,key)]))}};
 }
 // Każdy odczyt rankingu przechodzi całą tabelę, a odpowiedź nie zależy od pytającego. Dlatego proces trzyma jedną na
 // (kategoria, szukany tekst, strona). Cudze zmiany, także nazwy i usunięcie postaci, widać najpóźniej po rankingTtlMs.

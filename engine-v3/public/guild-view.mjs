@@ -32,7 +32,7 @@ export function activityText({action,actor,target,details}){
  return ({
   create:actor+' założył(a) gildię.',invite_cancel:actor+' anulował(a) zaproszenie dla '+(target??'nieznanej postaci')+'.',invite:'Wysłano zaproszenie do '+who+'.',join:actor+' dołączył(a) do gildii.',leave:actor+' opuścił(a) gildię.',
   promote:'Przekazano przywództwo postaci '+who+'.',kick:'Usunięto członka '+who+'.',permissions:actor+' zmienił(a) uprawnienia: '+who+'.',
-  update_notes:actor+' zmienił(a) notatki.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
+  update_notes:actor+' zmienił(a) notatki.',update_description:actor+' zmienił(a) publiczny opis gildii.',update_art:actor+(d.removed?' usunął(ęła) ':' ustawił(a) ')+'grafikę gildii: '+(guildArtSpecs[d.kind]?.label??d.kind)+'.',update_message:actor+' zmienił(a) ogłoszenie.',
   deposit_zeni:actor+' wpłacił(a) '+d.amount+' Zeni.',deposit_exp:actor+' przekazał(a) '+d.amount+' EXP.',deposit_dragon_coin:actor+' wpłacił(a) '+d.amount+' Smoczych Monet.',
   level_up:actor+' podniósł(a) poziom gildii na '+d.level+'.',
   hq_upgrade:actor+' ulepszył(a) w kwaterze: '+d.name+' · poziom '+d.level+'.',
@@ -180,17 +180,23 @@ function invites(data,self,act){
  return [h('h3',{},'Zaproszenia'),
   data.guild.canRecruit?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.invite(input.value.trim());}},h('label',{},'Nazwa postaci do zaproszenia',input),h('button',{type:'submit'},'Wyślij zaproszenie'))
    :h('p',{},'Do wysyłania zaproszeń potrzebujesz uprawnienia do rekrutacji.'),
+  ...(data.guild.canRecruit?[h('h4',{},'Prośby o dołączenie'),data.requests.length?h('div',{class:'guild-member-scroll dbi-guild-requests'},h('table',{class:'guild-member-table'},
+   h('thead',{},h('tr',{},['Postać','Poziom',''].map(label=>h('th',{},label)))),
+   h('tbody',{},data.requests.map(r=>h('tr',{},
+    h('td',{},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(r.character_id)},r.name)),h('td',{},String(r.level)),
+    h('td',{},h('button',{type:'button',onclick:()=>act.answerRequest('approve',r.character_id)},'Przyjmij'),' ',
+     h('button',{type:'button',onclick:()=>act.answerRequest('reject',r.character_id)},'Odrzuć'))))))):h('p',{},'Brak próśb o dołączenie.')]:[]),
   h('h4',{},'Oczekujące zaproszenia'),data.outgoing.length?data.outgoing.map(i=>h('p',{class:'dbi-guild-invited'},
    // Nick otwiera profil postaci, a X obok anuluje zaproszenie (dla przywódcy i członków z prawem rekrutacji).
    h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(i.character_id)},i.name),
    data.guild.canRecruit&&h('button',{type:'button',class:'dbi-guild-invite-x','aria-label':'Anuluj zaproszenie dla '+i.name,title:'Anuluj zaproszenie',onclick:()=>act.cancelInvite(i.character_id)},'✕'))):h('p',{},'Brak oczekujących zaproszeń.')];
 }
 
-function textForm(data,field,value,label,button,rows,act){
- const area=h('textarea',{rows:String(rows),maxlength:'2000','aria-label':label,readOnly:!data.notes.editable});
+function textForm(data,field,value,label,button,rows,act,max=2000){
+ const area=h('textarea',{rows:String(rows),maxlength:String(max),'aria-label':label,readOnly:!data.notes.editable});
  area.value=value;
  return h('form',{onsubmit:e=>{e.preventDefault();if(data.notes.editable)act.saveText(field,area.value);}},
-  field==='message'?h('label',{},label,area):area,data.notes.editable&&h('button',{type:'submit'},button));
+  field==='notes'?area:h('label',{},label,area),data.notes.editable&&h('button',{type:'submit'},button));
 }
 const notes=(data,self,act)=>[h('h3',{},'Notatki gildii'),textForm(data,'notes',data.notes.notes||data.notes.message||'','Notatki gildii','Zapisz notatki',6,act)];
 // Wymagane rozmiary grafik (PNG); te same stałe są w src/character/guild-art.mjs.
@@ -206,7 +212,8 @@ function artSettings(data,self,act){
  }));
 }
 const settings=(data,self,act)=>[h('h3',{},'Ustawienia'),h('p',{},'Tag: ['+(data.guild.tag??'—')+'] · Przywódca: '+leaderName(data)),
- data.notes.editable?textForm(data,'message',data.notes.message??'','Wiadomość wewnętrzna','Zapisz wiadomość',4,act):h('p',{},'Do edycji potrzebujesz uprawnienia do notatek.'),
+ data.notes.editable?[textForm(data,'description',data.notes.description??'','Publiczny opis gildii (widzi go każdy gracz, do 1000 znaków)','Zapisz opis',6,act,1000),
+  textForm(data,'message',data.notes.message??'','Wiadomość wewnętrzna','Zapisz wiadomość',4,act)]:h('p',{},'Do edycji potrzebujesz uprawnienia do notatek.'),
  artSettings(data,self,act)];
 
 // Wiadomość grupowa działa w tej wersji (w main to zapowiedź), więc zostaje.
@@ -353,7 +360,7 @@ const partLoaders={
  notes:async(api,c)=>({notes:await api.guildNotes(c)}),
  activity:async(api,c)=>({activity:(await api.guildActivity(c)).activity}),
  economy:async(api,c)=>({economy:(await api.guildEconomy(c)).economy}),
- invites:async(api,c)=>{const {invites,outgoing}=await api.guildInvites(c);return {invites:invites??[],outgoing:outgoing??[]};},
+ invites:async(api,c)=>{const {invites,outgoing,requests}=await api.guildInvites(c);return {invites:invites??[],outgoing:outgoing??[],requests:requests??[]};},
  wars:async(api,c)=>({wars:await api.guildWars(c).catch(()=>null)}),
  teleport:async(api,c)=>({teleport:await api.guildTeleport(c).catch(()=>null)}),
  hq:async(api,c)=>({hq:await api.guildHq(c).catch(()=>null)}),
@@ -385,6 +392,26 @@ export function warEndRefresh(refresh,retryMs=10000,now=Date.now){
 export function guildTabView(tab,data,self,act){
  if(!tabParts[tab].every(part=>part in data))return [h('p',{role:'status'},'Pobieranie danych gildii…')];
  return [views[tab](data,self,act)].flat(2);
+}
+
+// Publiczny profil gildii (układ: nazwa, grafika i statystyki, opis, członkowie; obiekty w prawej kolumnie).
+export function guildProfile(guild,{openMember,join}){
+ const picture=guild.art??guild.logo;
+ // Ramki, nagłówki, wiersze i tabele są te same co w profilu postaci i w zakładce „Członkowie”.
+ const card=(variant,title,...children)=>h('section',{class:'character-profile-card '+variant,'aria-label':title},h('h2',{},title),...children);
+ const table=(labels,rows)=>h('div',{class:'guild-member-scroll'},h('table',{class:'guild-member-table'},h('thead',{},h('tr',{},labels.map(label=>h('th',{scope:'col'},label)))),h('tbody',{},rows)));
+ return h('div',{class:'gprof'},
+  h('div',{class:'gprof-main'},
+   h('section',{class:'character-profile-card profile-details gprof-head'},h('h2',{},guild.name+' ['+(guild.tag??'—')+']'),join),
+   h('section',{class:'character-profile-card profile-portrait gprof-art','aria-label':'Grafika gildii'},h('div',{class:'character-portrait-frame'},
+    picture?h('img',{src:'/guild-art/'+picture+'.png',alt:'Grafika gildii'}):[h('img',{src:art+'guild/planet-badge.png',alt:''}),h('p',{},'Brak grafiki')])),
+   card('profile-details gprof-stats','Statystyki gildii',h('div',{class:'profile-attributes'},[['Poziom gildii',guild.guild_level],['Poziom planety gildii',guild.planet_level],['Wygrane wojny',guild.wars_won],['Przegrane wojny',guild.wars_lost],['Remisy',guild.wars_draws],['Ranking gildii',guild.rank]].map(([label,value])=>h('div',{class:'profile-attribute'},h('span',{},label),h('strong',{},String(value)))))),
+   card('profile-details gprof-about','Opis gildii',h('p',{},guild.description||'Ta gildia nie dodała jeszcze opisu.')),
+   card('profile-details gprof-members','Członkowie gildii',table(['Postać','Poziom'],guild.members.map((m,index)=>h('tr',{},
+    h('td',{},h('span',{class:'guild-member-name'},h('i',{class:'guild-member-number'},(index+1)+'.'),h('b',{class:'guild-member-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),
+     h('button',{type:'button',class:m.id===guild.leader_id?'guild-link gprof-leader':'guild-link',onclick:()=>openMember(m.id)},m.name),m.id===guild.leader_id&&h('em',{},'(przywódca)'))),
+    h('td',{},String(m.level))))))),
+  card('profile-details gprof-objects','Obiekty gildii',table(['Nazwa obiektu','Poziom'],Object.entries(buildings).map(([key,[name]])=>h('tr',{},h('td',{},name),h('td',{},String(guild.buildings[key]??0)))))));
 }
 
 export function leaveDialog(leader,onConfirm,onCancel){

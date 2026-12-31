@@ -234,7 +234,7 @@
 
 #pageBody .dbi-guild-tabcontent{background:linear-gradient(145deg,#1d3046,#0c1929 70%);border:1px solid #866b42;border-radius:7px}
 #pageBody .guild-member-scroll{overflow-x:auto}
-#pageBody .guild-member-table{width:100%;border-collapse:collapse;font:14px/1.45 'Segoe UI',sans-serif;color:#e5eff9}
+#pageBody .guild-member-table,#dbiGuildCard .guild-member-table{width:100%;border-collapse:collapse;font:14px/1.45 'Segoe UI',sans-serif;color:#e5eff9}
 .guild-member-table th,.guild-member-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #354c62;white-space:nowrap}
 .guild-member-table th{color:#ffc57c;background:#142739}
 .guild-member-table td{background:linear-gradient(125deg,#20364c,#122235)}
@@ -359,11 +359,34 @@
 .game.atlas-app .atlas-view #pageBody .dbi-training-list{padding:14px;color:#e7eef8}
 .game.atlas-app .atlas-view #pageBody .dbi-training-list h3{margin:0 0 8px;color:#fff0d6;font:700 22px Georgia,serif}
 .game.atlas-app .atlas-view #pageBody .dbi-training-all{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:10px 0}
-.game.atlas-app .atlas-view #pageBody .dbi-training-list button:not(.guild-link){min-height:34px;margin:0;padding:6px 16px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 14px Georgia,serif;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-training-list button:not(.guild-link),.game.atlas-app .atlas-view #pageBody .dbi-guild-requests button:not(.guild-link){min-height:34px;margin:0;padding:6px 16px;border:1px solid #ffd08a;border-radius:5px;background:linear-gradient(#ffc267,#e0801f);color:#2b1704;font:700 14px Georgia,serif;cursor:pointer}
 .game.atlas-app .atlas-view #pageBody .dbi-training-list button:not(.guild-link):disabled{filter:grayscale(.85);opacity:.6;cursor:default}
 .game.atlas-app .atlas-view #pageBody .dbi-training-scroll{overflow-x:auto}
 .game.atlas-app .atlas-view #pageBody .dbi-training-list table{width:100%;border-collapse:collapse;font-size:14px}
 .game.atlas-app .atlas-view #pageBody .dbi-training-list th,.game.atlas-app .atlas-view #pageBody .dbi-training-list td{padding:8px 6px;border-bottom:1px solid #2a405c;text-align:left;vertical-align:middle}
 .game.atlas-app .atlas-view #pageBody .dbi-training-bonus{color:#63f06b;font-weight:700}
 .game.atlas-app .atlas-view #pageBody .dbi-training-helpers{color:#ffb84d;font-weight:700}
-.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-training-list button.guild-link{min-height:0;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important;text-shadow:none;color:#ffb84d!important;font-weight:700;cursor:pointer}
+.game.atlas-app .atlas-view #pageBody .dbi-guild .dbi-training-list button.guild-link,.game.atlas-app .atlas-view #pageBody .dbi-guild-requests button.guild-link{min-height:0;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none!important;text-shadow:none;color:#ffb84d!important;font-weight:700;cursor:pointer}
+
+/* Profil gildii: tylko układ; ramki, nagłówki, tabele i przyciski są z profilu postaci, sklepu i okna wiadomości. */
+#dbiGuildCard.dbi-ranking-overlay .dbi-ranking-dialog{width:min(1150px,100%);padding:4px;scrollbar-color:#54718d #0b1b2d}
+.gprof{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;text-align:left;color:#dbe7ef;font:14px/1.45 'Segoe UI',sans-serif}
+.gprof-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
+.gprof-head,.gprof-about,.gprof-members{grid-column:1/-1}
+.gprof-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.gprof-head h2{flex:1;margin:0}
+.gprof h2{overflow-wrap:anywhere}
+.gprof-join p{margin:4px 0 0;color:#ffb4a0;font-size:13px}
+.gprof-join button:disabled{opacity:.6;cursor:default}
+#dbiGuildCard .gprof-art .character-portrait-frame{flex:1;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;height:auto;aspect-ratio:auto;min-height:200px}
+.gprof-about p{margin:0;min-height:60px;white-space:pre-wrap;overflow-wrap:anywhere}
+.gprof-members .guild-member-scroll{max-height:340px;overflow:auto}
+#dbiGuildCard .gprof-members .guild-link.gprof-leader{color:#8ff0a4}
+.gprof-objects td{padding-block:6px}
+#dbiGuildCard .prem-close{position:sticky;top:0;z-index:2;display:block;margin:0 0 6px auto}
+#dbiGuildCard .gprof .character-profile-card{margin:0}
+#pageBody .dbi-guild-requests :is(th,td){padding-inline:8px;white-space:normal}
+#pageBody .dbi-guild-requests button:not(.guild-link){margin:2px 0}
+.gprof-members .guild-member-name{flex-wrap:wrap}.gprof-members em{font-size:12px}
+#dbiGuildCard .gprof-members td{white-space:normal}
+@media(max-width:760px){.gprof,.gprof-main{grid-template-columns:minmax(0,1fr)}#dbiGuildCard .gprof :is(th,td){padding-inline:6px}}

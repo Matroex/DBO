@@ -35,7 +35,7 @@ import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from 
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
-import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
+import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,leaveDialog,leaderName,planetNames,guildArtSpecs,guildProfile} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -300,7 +300,7 @@ const guildTabLabels={home:'Główna',members:'Członkowie',hq:'Kwatera',planet:
 const trainingErrors={training_nothing_to_support:'Nie ma już kogo wesprzeć.',insufficient_funds:'Nie masz Smoczej Monety.'};
 const hqErrors={hq_busy:'Teraz nie możesz się przenieść: zakończ walkę, lot lub wróć z planety.',insufficient_exp:'Gildia ma za mało doświadczenia.',guild_level_conflict:'Stan kwatery się zmienił. Spróbuj jeszcze raz.',hq_guild_level:'Gildia ma za niski poziom.',hq_points:'Brakuje punktów.',hq_locked:'Najpierw kupcie to ulepszenie.',hq_used_today:'Dziś ta próba już została wykorzystana.',guild_building_max:'To ulepszenie jest już na maksimum.',guild_forbidden:'Potrzebujesz uprawnienia „Kwatera”.'};
 let guildTab='home',guildData=null,guildDirty=false,pendingGuildDeposit=null,pendingGuildGroup=null;
-const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa gildii jest już zajęta.',guild_tag_taken:'Taki skrót gildii już istnieje. Wybierz inny.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
+const guildErrors={already_member:'Ta postać już należy do gildii.',guild_name_taken:'Nazwa gildii jest już zajęta.',guild_tag_taken:'Taki skrót gildii już istnieje. Wybierz inny.',insufficient_funds:'Nie masz wystarczającej ilości waluty.',insufficient_exp:'Za mało EXP na bieżącym poziomie.',invite_exists:'Zaproszenie już oczekuje.',invite_missing:'Zaproszenie nie jest już dostępne.',request_missing:'Ta prośba nie jest już aktualna.',guild_full:'Gildia osiągnęła limit członków.',guild_transfer_required:'Przywódca musi najpierw przekazać przywództwo lub usunąć pozostałych członków.',guild_level_conflict:'Poziom obiektu uległ zmianie.',guild_planet_owned:'Brak możliwości zakupu planety.',guild_planet_required:'Brak możliwości ulepszenia.',guild_building_max:'Brak możliwości ulepszenia.',guild_forbidden:'Brak uprawnienia do tej akcji.',guild_price_conflict:'Cena uległa zmianie. Spróbuj ponownie.',guild_members_changed:'Skład gildii się zmienił. Spróbuj ponownie.',operation_conflict:'Nie udało się powtórzyć operacji. Spróbuj ponownie.',wallet_overflow:'Przekroczono limit salda.'};
 function showGuildMessage(message,error=false){
  const box=$('guildAlert');box.textContent=message;box.hidden=!message;box.classList.toggle('error',error);
 }
@@ -494,7 +494,8 @@ const guildActions={
  declareWar:tag=>{if(!tag||busy)return;void guildAction(c=>api.declareWar(c,tag),'Wypowiedziano wojnę gildii '+tag.toUpperCase()+'.',{guild_not_found:'Nie ma gildii o takim skrócie.',war_self:'Nie możesz wypowiedzieć wojny własnej gildii.',war_exists:'Wojna z tą gildią już trwa.',war_limit:'Osiągnięto limit jednoczesnych wojen (ulepsz Kwaterę wojenną).',guild_forbidden:'Brak uprawnienia do wypowiadania wojen.',invalid_request:'Podaj skrót gildii (1–5 liter lub cyfr).'});},
  member:(action,targetId,permissions)=>void guildAction(c=>api.changeGuildMember(c,action,targetId,permissions),{permissions:'Zapisano uprawnienia członka.',kick:'Usunięto członka.',promote:'Przekazano przywództwo.'}[action]),
  invite:name=>{if(name)void guildAction(c=>api.changeGuildInvite(c,'invite',name),'Zaproszenie wysłane do '+name+'.',{invalid_request:'Wybierz inną postać.',guild_forbidden:'Brak uprawnienia do rekrutacji.'});},
- saveText:(field,value)=>void guildAction(c=>api.saveGuildText(c,field,value),value.trim()?'Zapisano ogłoszenie gildii.':'Wyczyszczono ogłoszenie gildii.'),
+ saveText:(field,value)=>{const what=field==='description'?' publiczny opis gildii.':' ogłoszenie gildii.';void guildAction(c=>api.saveGuildText(c,field,value),(value.trim()?'Zapisano':'Wyczyszczono')+what);},
+ answerRequest:(action,characterId)=>{if(!busy)void guildAction(c=>api.changeGuildInvite(c,action,characterId),action==='approve'?'Przyjęto do gildii.':'Odrzucono prośbę.',{already_member:'Ta postać dołączyła już do gildii.',guild_forbidden:'Brak uprawnienia do rekrutacji.'});},
  buyPlanet:(planet,cost)=>{
   if(!guildData?.economy.canUpgrade){showGuildMessage('Brak możliwości zakupu planety.',true);return;}
   if(!busy&&confirmClick('Kupić planetę za '+cost+' Zeni z depozytu?'))void guildAction(c=>api.changeGuildEconomy(c,{action:'buy_planet',planet,expectedCost:cost}),'Zakupiono planetę '+planetNames[planet]+'.',{insufficient_funds:'Potrzeba '+cost+' Zeni w depozycie.',guild_forbidden:'Brak możliwości zakupu planety.'});
@@ -1061,15 +1062,29 @@ function openOverlay(overlayId,label){
  return {overlay,body};
 }
 async function openGuildCard(guildId){
- const {overlay,body}=openOverlay('dbiGuildCard','Wizytówka gildii');body.textContent='Pobieranie gildii…';
+ const {overlay,body}=openOverlay('dbiGuildCard','Profil gildii');body.textContent='Pobieranie gildii…';
+ // Na telefonie okno zajmuje prawie cały ekran, więc samo kliknięcie obok nie wystarcza.
+ body.before(h('button',{type:'button',class:'prem-close','aria-label':'Zamknij profil gildii',onclick:()=>overlay.remove()},'✕'));
+ const character=id();
  try{
-  const {guild}=await api.publicGuild(guildId);if(!overlay.isConnected)return;
-  const card=document.createElement('div');card.className='guild-card';
-  const title=document.createElement('h2');title.textContent=guild.name+' ['+(guild.tag??'—')+']';
-  if(guild.logo){const logo=document.createElement('img');logo.className='guild-logo-mini guild-logo-card';logo.src='/guild-art/'+guild.logo+'.png';logo.alt='';title.prepend(logo);}
-  card.append(title);
-  for(const [label,value] of [['Poziom gildii',guild.level],['Członkowie',guild.member_count],['Przywódca',guild.leader_name??'—']]){const r=document.createElement('p'),b=document.createElement('strong');b.textContent=String(value);r.append(label+': ',b);card.append(r);}
-  body.replaceChildren(card);
+  const {guild}=await api.publicGuild(guildId);
+  // Przycisk prośby tylko dla postaci bez gildii.
+  const own=character?(await api.guild(character)).guild:null;
+  const asked=character&&!own?(await api.guildInvites(character)).requested.includes(guild.id):false;
+  if(!overlay.isConnected||character!==id())return;
+  let join=null;
+  if(character&&!own){
+   const button=document.createElement('button'),note=document.createElement('p');note.setAttribute('role','status');
+   const sent=()=>{button.disabled=true;button.textContent='Prośba wysłana';};
+   button.type='button';button.textContent='Poproś o dołączenie';if(asked)sent();
+   button.onclick=async()=>{
+    button.disabled=true;
+    try{await api.changeGuildInvite(character,'request',guild.id);sent();note.textContent='';}
+    catch(e){if(e.message==='request_exists')return sent();button.disabled=false;note.textContent=guildErrors[e.message]??'Nie udało się wysłać prośby: '+e.message;}
+   };
+   join=h('div',{class:'gprof-join'},button,note);
+  }
+  body.replaceChildren(guildProfile(guild,{openMember:memberId=>void openProfile(memberId),join}));
  }catch(e){if(overlay.isConnected)body.textContent='Nie udało się pobrać gildii: '+e.message;}
 }
 // p: {id,name} (z profilu gracza), {support:true} albo null (wpisujesz nazwę postaci).
@@ -3906,7 +3921,7 @@ restoreRememberedLogin();
 initAccount(api);
 const hudCharacter=()=>api.authenticated()&&view&&!$('game').hidden?id():'';
 const dragonPanel=initDragonBalls({root:$('dragonBalls'),api,characterId:hudCharacter,visible:()=>currentPage==='dragon-balls',changed:()=>void run(refresh,true)});
-const chat=initChat(api,hudCharacter);
+const chat=initChat(api,hudCharacter,guildId=>void openGuildCard(guildId));
 const rebirthTree=initRebirthTree({root:document.querySelector('section[data-page=skills]'),api,characterId:hudCharacter,changed:async()=>{await rebirthPanel.refresh();await run(refresh,true);}});
 const rebirthPanel=initRebirth({root:document.querySelector('section[data-page=rebirth]'),api,characterId:hudCharacter,visible:()=>currentPage==='rebirth',changed:()=>void run(refresh,true),menu:data=>{
  rebirthTree.set(data);
