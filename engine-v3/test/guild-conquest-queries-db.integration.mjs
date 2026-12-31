@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
+import {resetMedalCache} from '../src/character/medals.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {attackPlanet} from '../src/character/guild-conquest.mjs';
@@ -40,6 +41,8 @@ test('planet attack: queries do not grow with idle warriors on either side and o
    await place(attackers,'ziemia');await place(defenders,'ziemia');
    await q("UPDATE character_world_location SET map_id=$2,position_x=128,position_y=128 WHERE character_id=$1",[attackers.leader,planetMapId('ziemia')]);
    await q("INSERT INTO planet_control(planet_id,guild_id) VALUES('ziemia',$1)",[defenders.guild]);
+   // Definicje medali żyją w pamięci 15 s: bez tego jedna walka pytałaby o nie bazę, a druga nie (zależnie od obciążenia).
+   resetMedalCache();
    queries=0;const started=performance.now(),random=Math.random;
    // Bez losowych awansów ducha, których zapisy zależą od szczęścia.
    Math.random=()=>0.999999;
