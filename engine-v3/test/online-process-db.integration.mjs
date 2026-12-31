@@ -580,6 +580,22 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#manualTowerStart').click();
   await page.keyboard.down('w');
   try{await moving;}finally{await page.keyboard.up('w');}
+  // [T-056] Przy wolnym łączu paczka ma 16 ticków, a gdy stan z serwera pokazuje zamach bossa, 10. Zamach dopisujemy do odpowiedzi.
+  const stepPath='**/world-battle/dungeon-step',batches=[];let windup=false;
+  await page.route(stepPath,async route=>{
+   const response=await route.fetch(),body=await response.json(),marked=windup;
+   batches.push({ticks:route.request().postDataJSON().inputs.length,marked});
+   if(marked)body.battle.manualTower.foes.find(foe=>foe.boss).windupMs=500;
+   await sleep(500);await route.fulfill({response,json:body});
+  });
+  const until=async done=>{for(let i=0;i<150&&!done();i++)await sleep(100);assert.ok(done(),'paczki: '+JSON.stringify(batches));};
+  await until(()=>batches.some(b=>b.ticks===16));
+  windup=true;
+  // Pierwsza oznaczona paczka poszła jeszcze po odpowiedzi bez zamachu; kolejne są już skrócone.
+  await until(()=>batches.filter(b=>b.marked).length>=4);
+  assert.deepEqual(batches.filter(b=>b.marked).slice(1,4).map(b=>b.ticks),[10,10,10]);
+  // Czekamy na opóźnioną paczkę: zdjęcie trasy w jej trakcie kończy ją dwa razy.
+  await page.unrouteAll({behavior:'wait'});
   await page.locator('#battleStop').click();
 
   await page.goto(base+'/world-editor-lab');
