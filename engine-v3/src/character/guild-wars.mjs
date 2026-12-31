@@ -12,7 +12,23 @@ async function notifyGuild(c,guildId,subject,body){
 }
 // Kończy wojny, którym minął czas: wynik, nagroda dla zwycięzcy i raport do członków obu gildii. Wywołujący trzyma transakcję.
 export async function settleEndedWars(c){
- const {rows:ended}=await c.query("SELECT * FROM guild_wars WHERE status='active' AND ends_at<=clock_timestamp() ORDER BY ends_at FOR UPDATE SKIP LOCKED");
+ const due="SELECT * FROM guild_wars WHERE status='active' AND ends_at<=clock_timestamp()";
+ await c.query('SAVEPOINT settle_wars');
+ let {rows:ended}=await c.query(due+' ORDER BY ends_at FOR UPDATE SKIP LOCKED');
+ if(ended.length){
+  // Poczta bierze przez klucz obcy blokady postaci, a walka blokuje postacie i dopiero potem pisze wiersz wojny lub gildii. Dlatego wszystkich adresatów
+  // wszystkich rozliczanych wojen blokujemy naraz po id, zanim cokolwiek zapiszemy. Gdy któryś jest zajęty, oddajemy wiersze wojen i czekamy bez nich (inaczej 40P01).
+  const members='SELECT id FROM characters WHERE id IN (SELECT character_id FROM guild_members WHERE guild_id=ANY($1::uuid[])) ORDER BY id FOR KEY SHARE';
+  const guildIds=ended.flatMap(war=>[war.guild_a,war.guild_b]);
+  try{await c.query(members+' NOWAIT',[guildIds]);}
+  catch(error){
+   if(error.code!=='55P03')throw error;
+   const ids=ended.map(war=>war.id);
+   await c.query('ROLLBACK TO SAVEPOINT settle_wars');
+   await c.query(members,[guildIds]);
+   ({rows:ended}=await c.query(due+' AND id=ANY($1::uuid[]) ORDER BY ends_at FOR UPDATE SKIP LOCKED',[ids]));
+  }
+ }
  for(const war of ended){
   const winner=war.score_a>war.score_b?war.guild_a:war.score_b>war.score_a?war.guild_b:null;
   const reward=winner?warRules.winnerGuildExp:0n;
