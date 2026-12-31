@@ -101,3 +101,21 @@ test('a review starts only on an up-to-date head with finished green CI, and mer
   {baseRefName:'main'}
  ])assert.equal(run(changes),1,JSON.stringify(changes));
 });
+
+test('a harness pull request is merged only when its score comment reports interrogate',()=>{
+ // PR 191 changed a harness test and was merged on a score whose comment did not mention interrogate.
+ const scored='Niezależna ocena: 9/10\n\n- Oceniany head: `1b1bcacf`\n- Zmiana dotyka testu harnessu, więc sprawdzona jako zmiana harnessu.';
+ const changed=(path,changeType='MODIFIED',body=scored)=>refusals(pr({files:[{path,changeType}],comments:[note(body)],
+  statusCheckRollup:pr().statusCheckRollup})).join('\n');
+ for(const [path,changeType] of [['engine-v3/tools/harness.test.mjs'],['engine-v3/test/a.test.mjs','DELETED'],['engine-v3/test/a.test.mjs','RENAMED'],
+  ['engine-v3/tools/merge-gate.mjs'],['engine-v3/eslint.config.mjs'],['.github/workflows/engine-v3.yml'],['.claude/skills/x/SKILL.md','ADDED'],
+  ['AGENTS.md'],['docs/adr/0099-x.md','ADDED'],['docs/agents/orchestration.md']])
+  assert.match(changed(path,changeType),/interrogate:/,path);
+ // A mention in prose is not the report.
+ assert.match(changed('AGENTS.md','MODIFIED',scored+'\nNie uruchamiałem interrogate: brak czasu.'),/interrogate:/);
+ for(const line of ['interrogate: dwóch atakujących, bez critical/high.','- `interrogate`: jeden atakujący, bez ustaleń.','Interrogate: z head 0a1b2c3, bez ustaleń.'])
+  assert.equal(changed('AGENTS.md','MODIFIED',scored+'\n'+line),'',line);
+ // The game's code, a new test file and the journal do not make a harness pull request.
+ for(const [path,changeType] of [['engine-v3/src/a.mjs'],['engine-v3/test/a.test.mjs','ADDED'],['engine-v3/tools/a.test.mjs','ADDED'],['dziennik/a.md','ADDED']])
+  assert.equal(changed(path,changeType),'',path);
+});

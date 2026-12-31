@@ -111,7 +111,8 @@ test('every DBO_ variable the game reads reaches it through Compose',()=>{
  for(const [file,literal] of Object.entries(fixed)){
   const engine=read(file).split(/^ {2}engine:\n/m)[1].split(/^ {2}\w[\w-]*:\n/m)[0];
   const missing=[
-   ...literal.filter(name=>!new RegExp(`^ {6}${name}: `,'m').test(engine)),
+   // A fixed value must not come from .env: ${...} there would let an empty .env switch it off.
+   ...literal.filter(name=>!new RegExp(`^ {6}${name}: [^$\n]+$`,'m').test(engine)),
    ...[...names].filter(name=>!literal.includes(name)&&!elsewhere[file].includes(name)&&!new RegExp(`^ {6}${name}: \\$\\{${name}[:}]`,'m').test(engine))
   ];
   assert.deepEqual(missing,[],`${file}: add these to the engine environment`);
