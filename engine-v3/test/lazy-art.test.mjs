@@ -24,13 +24,30 @@ test('[L7] atlasy terenu pobiera dopiero pierwsze rysowanie, a doczytany atlas o
  assert.equal(redraws,1);
 });
 
-test('[L7] sylwetka przemiany pobiera się dopiero przy włączonej formie',t=>{
+test('[L7] sylwetkę pobiera dopiero forma, która ją rysuje, a pierwsza przemiana na nią czeka',t=>{
  globalThis.matchMedia=()=>({matches:false});
  t.after(()=>delete globalThis.matchMedia);
  const before=requested().length;
  const forms=createWorldForms();
- forms.setUnlocked('1',['kaioken']);
- assert.equal(requested().length,before);
+ forms.setUnlocked('1',['kaioken','ssj4']);
  forms.set('kaioken');
- assert.ok(requested().includes('body-kaioken.png'));
+ assert.equal(requested().length,before);
+ forms.set('ssj4');
+ const body=images.find(image=>image.src?.endsWith('body-kaioken.png'));
+ assert.ok(body);
+ const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>ctx),set:(target,key,value)=>{target[key]=value;return true;}});
+ const draw=()=>forms.draw(ctx,{},0,0,1000);
+ body.complete=false;
+ draw();// arkusz formy zamówiony
+ images.at(-1).naturalWidth=576;
+ assert.equal(draw(),false);
+ body.complete=true;
+ assert.equal(draw(),true);
+});
+
+test('[L7] drugi adres renderera nie tworzy drugiej instancji z własnymi nasłuchami',async()=>{
+ await import('../public/world-editor-renderer.mjs');
+ const first=globalThis.DBIEditorTerrain;
+ await import('../public/world-editor-renderer.mjs?druga');
+ assert.equal(globalThis.DBIEditorTerrain,first);
 });

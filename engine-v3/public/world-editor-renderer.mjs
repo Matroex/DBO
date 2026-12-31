@@ -2,6 +2,8 @@
    Format terrain.version=1 oraz identyfikatory 0–9 pozostają kompatybilne. */
 import {realmFloors,realmGroups} from './world-realm.mjs';
 (()=>{'use strict';
+ // Edytor ładuje ten plik także jako /world-renderer.mjs: druga kopia miałaby własne atlasy i nasłuchy, więc zostaje pierwsza.
+ if(globalThis.DBIEditorTerrain)return;
  const TILE=32,ATLAS_TILE=64,MAX_X=200,MAX_Y=100,COLS=8,VARIANTS=4;
  const data=[
  ['grass','Trawa',0,'grass','#5c792b'],['grass_lush','Bujna trawa',0,'grass','#3d692f'],['path','Droga',0,'path','#9a7141'],['sand','Piasek',0,'sand','#d0ae6f'],['stone','Kamienna posadzka',0,'floor','#7b8484'],['water','Woda',1,'water','#2095b0'],['forest','Gęsty las',1,'forest','#2a5223'],['rock','Skały',1,'rock','#5b635e'],['wall','Mur',1,'wall','#6a6f78'],['dirt','Ziemia',0,'path','#745437'],

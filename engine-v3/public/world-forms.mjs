@@ -81,7 +81,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   nameczanin:[kaioken,...namekForms],majin:[kaioken,...majinForms]};
  const available=()=>byRace[getRace()]??forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- // Sylwetka ładowania przemiany: pobierana dopiero przy pierwszej włączonej formie.
+ // Sylwetka ładowania przemiany: rysują ją tylko formy ascension (bez demonich), więc dopiero one ją pobierają.
  let chargeBody;
  let owner, active, previous, entered, pending, synced;
  let unlocked=new Set(), names={}, running='', bar, list;
@@ -98,7 +98,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   previous=active;
   if(next?.frost&&!previous?.frost){previous=frostBase;sheet(previous);}
   active=next;pending=!!active;
-  if(active&&!chargeBody){chargeBody=new Image();chargeBody.src='/engine-art/forms/body-kaioken.png';}
+  if(active?.ascension&&!active.frost&&!chargeBody){chargeBody=new Image();chargeBody.src='/engine-art/forms/body-kaioken.png';}
  }
  function sheet(form){
   if(form?.sheet&&!form.image){
@@ -351,6 +351,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   if(pending&&active.frost&&!sheet(previous)?.naturalWidth)return false;
   // Wejście rusza dopiero z aurami (albo po ich błędzie), inaczej pierwsza przemiana idzie bez nich.
   if(pending&&active.layers?.some(s=>s.complete===false))return false;
+  // Tak samo na sylwetkę ładowania: bez niej pierwsza przemiana zaczyna się postacią bazową.
+  if(pending&&active.ascension&&!active.frost&&chargeBody.complete===false)return false;
   if(pending){entered=time;pending=false}
   const age=time-entered;
   if(active.aura){drawPact(ctx,base,image,frame,row,time,age);return true;}
