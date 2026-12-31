@@ -5,7 +5,7 @@ import {addMedalProgress} from '../character/medals.mjs';
 import {arenaAdmission,recordArenaMatch} from './arena-admission.mjs';
 import {recordHunterProgress} from '../character/hunter-progress.mjs';
 import {settleArenaFame} from './arena-fame.mjs';
-import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {loadCompetitiveParticipants} from './duel-participants.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function fightArena(pool,accountId,characterId,{opponentId,operationId}={}){
@@ -32,10 +32,10 @@ export async function fightArena(pool,accountId,characterId,{opponentId,operatio
   const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!revision)throw Error('missing_content');
   for(const row of locked.rows)await settleSpiritJob(c,row.id);
-  const player=await loadPlayerSnapshot(c,characterId,revision.id,{mode:'pvp'});
-  const bonus=Math.trunc(sumEquipment(player.equipment,['gloryBonus']));
+  const participants=await loadCompetitiveParticipants(c,{characterId,enemyCharacterId:opponentId,revisionId:revision.id});
+  const bonus=Math.trunc(sumEquipment(participants.playerEquipment,['gloryBonus']));
   if(!Number.isSafeInteger(bonus))throw Error('invalid_arena_bonus');
-  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId});
+  const battle=await resolveRecordedDuel(c,{characterId,revisionId:revision.id,mode:'pvp',enemyCharacterId:opponentId,competitiveParticipants:participants});
   const fame=await settleArenaFame(c,{characterId,enemyCharacterId:opponentId,battleId:battle.battleId,outcome:battle.outcome,gloryBonus:BigInt(bonus),rules});
   await recordArenaMatch(c,{battleId:battle.battleId,characterId,opponentId,operationId,fame,instant:admission.instant});
   if(battle.outcome==='win')for(let win=0;win<(battle.doubleWin?2:1);win++){await recordHunterProgress(c,{characterId,type:'pvp'});await addMedalProgress(c,characterId,'pvp_wins');}
