@@ -24,6 +24,13 @@ test('payments need both keys and a public address',()=>{
  for(const name of Object.keys(env))assert.equal(stripeSettings({...env,[name]:''}),null,name);
 });
 
+test('a test key sells only to admins on a public server; live keys and local Docker sell to everyone',()=>{
+ const adminOnly=(key,extra={DBO_PUBLIC_HOST:'gra.example'})=>stripeSettings({STRIPE_SECRET_KEY:key,STRIPE_WEBHOOK_SECRET:'whsec_x',...extra}).adminOnly;
+ for(const key of ['sk_test_x','rk_test_x','something_else'])assert.equal(adminOnly(key),true,key);
+ for(const key of ['sk_live_x','rk_live_x'])assert.equal(adminOnly(key),false,key);
+ assert.equal(adminOnly('sk_test_x',{DBO_LOCAL_DOCKER:'1'}),false);
+});
+
 test('zeni pack rules: off by default; bad packs are refused',()=>{
  assert.equal(validateZeniRules(emptyZeniRules()).enabled,false);
  const pack={id:'a',zeni:75,price:1000};
