@@ -6,6 +6,8 @@ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const warRules=Object.freeze({durationMinutes:60,baseLimit:1,winnerGuildExp:5000n,winnerPlanetPoints:100,pointsPerWin:5});
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/guild\/wars$/i;
 const label=g=>g.name+' ['+g.tag+']';
+// Wszyscy adresaci poczty wojennej naraz, po id: w tej samej kolejności blokuje postacie walka.
+const lockMembers='SELECT id FROM characters WHERE id IN (SELECT character_id FROM guild_members WHERE guild_id=ANY($1::uuid[])) ORDER BY id FOR KEY SHARE';
 // Jeden INSERT dla całej gildii. Klucz obcy blokuje adresatów w kolejności wstawiania, stąd ORDER BY: walka też blokuje postacie po id.
 async function notifyGuild(c,guildId,subject,body){
  await c.query("INSERT INTO character_mail(recipient_id,sender_label,subject,body,kind) SELECT character_id,'Wojna',$2,$3,'report' FROM guild_members WHERE guild_id=$1 ORDER BY character_id",[guildId,subject.slice(0,200),body]);
@@ -18,14 +20,13 @@ export async function settleEndedWars(c){
  if(ended.length){
   // Poczta bierze przez klucz obcy blokady postaci, a walka blokuje postacie i dopiero potem pisze wiersz wojny lub gildii. Dlatego wszystkich adresatów
   // wszystkich rozliczanych wojen blokujemy naraz po id, zanim cokolwiek zapiszemy. Gdy któryś jest zajęty, oddajemy wiersze wojen i czekamy bez nich (inaczej 40P01).
-  const members='SELECT id FROM characters WHERE id IN (SELECT character_id FROM guild_members WHERE guild_id=ANY($1::uuid[])) ORDER BY id FOR KEY SHARE';
   const guildIds=ended.flatMap(war=>[war.guild_a,war.guild_b]);
-  try{await c.query(members+' NOWAIT',[guildIds]);}
+  try{await c.query(lockMembers+' NOWAIT',[guildIds]);}
   catch(error){
    if(error.code!=='55P03')throw error;
    const ids=ended.map(war=>war.id);
    await c.query('ROLLBACK TO SAVEPOINT settle_wars');
-   await c.query(members,[guildIds]);
+   await c.query(lockMembers,[guildIds]);
    ({rows:ended}=await c.query(due+' AND id=ANY($1::uuid[]) ORDER BY ends_at FOR UPDATE SKIP LOCKED',[ids]));
   }
  }
@@ -89,17 +90,29 @@ export async function declareWar(pool,accountId,id,input){
  const tag=input.tag.trim().toUpperCase();
  if(!/^[\p{L}0-9]{1,5}$/u.test(tag))throw Error('invalid_request');
  id=id.toLowerCase();
+ // Osobna transakcja: rozliczenie trzyma wiersze wojen, gildii i postaci, z którymi nie wolno czekać na członków nowego przeciwnika.
+ await settleGuildWars(pool);
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
-  await settleEndedWars(c);
   const first=await ownGuild(c,id,accountId);
   if(!first.guild_id)throw Error('guild_forbidden');
   const {rows:[target]}=await c.query('SELECT id,name,tag FROM guilds WHERE lower(tag)=lower($1)',[tag]);
   if(!target)throw Error('guild_not_found');
   if(target.id===first.guild_id)throw Error('war_self');
-  // Obie gildie blokujemy w stałej kolejności, żeby równoległe wypowiedzenia nie przekroczyły limitu.
-  await c.query('SELECT id FROM guilds WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[[first.guild_id,target.id]]);
+  // Najpierw postacie, potem gildie, jak w walce i akcjach gildii (inaczej 40P01). Obie gildie blokujemy w stałej kolejności,
+  // żeby równoległe wypowiedzenia nie przekroczyły limitu. Kto dołączył w międzyczasie i jest zajęty: oddajemy wszystko i czekamy od nowa.
+  const guildIds=[first.guild_id,target.id];
+  await c.query('SAVEPOINT declare_locks');
+  for(;;){
+   await c.query(lockMembers,[guildIds]);
+   await c.query('SELECT id FROM guilds WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[guildIds]);
+   try{await c.query(lockMembers+' NOWAIT',[guildIds]);break;}
+   catch(error){
+    if(error.code!=='55P03')throw error;
+    await c.query('ROLLBACK TO SAVEPOINT declare_locks');
+   }
+  }
   const own=await ownGuild(c,id,accountId);
   if(!own.guild_id)throw Error('guild_forbidden');
   if(own.leader_id!==id&&!own.permissions.includes('war'))throw Error('guild_forbidden');
