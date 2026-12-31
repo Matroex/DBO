@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import {travelling} from '../character/travel.mjs';
 import {settleSpiritJob} from '../character/spirit-session.mjs';
 import {restoreVitals,saveVitals} from '../character/current-vitals.mjs';
@@ -43,6 +44,8 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  await c.query('COMMIT');return q.rows[0];
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+// Sam processedThrough bez żadnego zdarzenia nie wymaga zapisu: następne rozliczenie od starszej chwili przejdzie przez te same zdarzenia.
+const onlyClockMoved=(before,after)=>isDeepStrictEqual({...after,processedThrough:before.processedThrough},before);
 export async function updateWorldBattle(pool,{characterId,battleId,accountId},advance){
  const c=await pool.connect();
  try{await c.query('BEGIN');
@@ -52,9 +55,11 @@ export async function updateWorldBattle(pool,{characterId,battleId,accountId},ad
  // The callback may debit inventory and grant rewards using this same transaction.
  const state=await advance(c,structuredClone(row.state),row);validateState(state);
  if(state.started!==row.state.started||state.processedThrough<row.state.processedThrough)throw Error('Invalid battle clock transition');
- const saved=await c.query("UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now(),finished_at=CASE WHEN $3::text='finished' THEN now() END WHERE id=$1 RETURNING *",[battleId,JSON.stringify(state),state.status]);
- if(state.mode!=='tower')await saveVitals(c,characterId,state.hero);
- await c.query('COMMIT');return saved.rows[0];
+ let saved=row;
+ if(state.status===row.status&&onlyClockMoved(row.state,state))saved={...row,state};
+ else ({rows:[saved]}=await c.query("UPDATE active_world_battles SET state=$2::jsonb,status=$3,version=version+1,updated_at=now(),finished_at=CASE WHEN $3::text='finished' THEN now() END WHERE id=$1 RETURNING *",[battleId,JSON.stringify(state),state.status]));
+ if(state.mode!=='tower')await saveVitals(c,characterId,state.hero,{onlyChanged:state.status==='running'});
+ await c.query('COMMIT');return saved;
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
 export async function findRunningWorldBattle(c,characterId){

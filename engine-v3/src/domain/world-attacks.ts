@@ -2,6 +2,7 @@ import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type CombatRules,damageAfterArmor,effectiveArmor} from './combat.js';
 import {type KiTree,kiSkillIds,kiSkillCost,kiSkillOrder,kiFury,kiWeak} from './ki-tree.js';
 import {attackRules,strikeFactors,techniqueAttack,intelligenceReduction,type TechniqueRules} from './techniques.js';
+import {stackedBonus} from './equipment-bonuses.js';
 import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 import {beginTurn,heal,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPrice,basicSeriesHits,type Absorbed,type EffectState,type Effects,type TurnEvent} from './turn.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
@@ -154,7 +155,7 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
    bonus*=kiFury(h.kiTree,h.hp,h.maxHp);
    bonus*=1+(own?.boost?.pct??0)/100;
    for(const x of [own?.execute,mine?.execute])if(x&&e.hp<e.max*x.belowHpPct/100)bonus*=1+x.bonusPct/100;
-   const pierce=Math.max(own?.pierce?.pct??0,mine?.pierce?.pct??0);
+   const pierce=stackedBonus([own?.pierce??{},mine?.pierce??{}],'pct');
    const crit=own?.crit,pellets=shot&&volley;
    let full=flurry?Array<number>(basicSeriesHits(mine!.basicSeries!,h.strength??0,hitInput(e,false).endurance??0)).fill(1):factors;
    if(combed&&strikes[0]===current)full=Array<number>(Math.max(full.length,Math.round(combo!.value))).fill(1);

@@ -70,7 +70,7 @@ test('Redukcje w PvM: ogólna, per statystyka, krytyk, atak, ogólna redukcja ob
  assert.equal(hit.outgoing(false).armor,20);
  assert.equal(hit.incoming().attack,100*.6*.5);
  assert.equal(hit.incoming().criticalChancePct,3);
- assert.equal(hit.incoming().incomingRacePct,20);
+ assert.ok(Math.abs(hit.incoming().incomingRacePct-19.04)<1e-9,'12% i 8% mnożą się: 1−0,88×0,92');
  const other=worldHitInputs(player,{race:'majin',stats:{attack:100,defense:40,speed:20}},()=>0);
  assert.equal(other.incoming().incomingRacePct,12);
 });

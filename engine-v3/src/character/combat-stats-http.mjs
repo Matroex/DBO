@@ -2,6 +2,7 @@ import {bootUtilities} from '../inventory/pvp-boots.mjs';
 import {timedBonuses} from './timed-bonuses.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {loadPlayerSnapshot} from '../battle/player-snapshot.mjs';
+import {stackedBonus} from '../../dist/domain/equipment-bonuses.js';
 import {restoreVitals} from './current-vitals.mjs';
 import {applyIdleRegeneration} from './vitals-regen.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/combat-stats$/i;
@@ -21,10 +22,10 @@ export function statisticsExtras(p){
   moveSpeedPct:total('moveSpeedPct','moveSpeed'),
   techniqueAttack:techMin||techMax?{min:techMin+techFixed,max:techMax+techFixed}:techFixed?{fixed:techFixed}:null,
   averageAttackDamage:p.attack?Number((p.attack.min*(1+averagePct/100)).toFixed(2)):null,
-  criticalDamageReduction:total('criticalDamageReduction'),
+  criticalDamageReduction:stackedBonus([p.stats??{},...p.equipment??[]],'criticalDamageReduction'),
   stunResistance:total('stunResistance','faintResistance'),
   passive:{expBonusPct:total('expBonusPct','experienceBonusPct'),doubleMobDropChance:total('doubleMobDropChance'),particleDoubleChancePct:total('particleDoubleChancePct'),particleTripleChancePct:total('particleTripleChancePct'),doubleBossRewardsChance:total('doubleBossRewardsChance'),
-   battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:total('monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
+   battleGoldBonusPct:total('goldBonusPct','battleGoldBonusPct'),monsterDamageReductionPct:stackedBonus([p.stats??{},...p.equipment??[]],'monsterDamageReductionPct'),trainingBaseBonusPercent:total('trainingBaseBonusPercent'),
    upgradeChancePct:total('upgradeChancePct'),spiritualPointChancePct:total('spiritualPointChancePct')}
  };
 }

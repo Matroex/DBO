@@ -24,6 +24,7 @@ import {initCards} from '/cards-panel.mjs';
 import {initCardTable} from '/card-table.mjs';
 import {cardTile} from '/card-view.mjs';
 import {initCharacterBox} from '/character-box.mjs';
+import {pollWhileVisible} from '/guild-view.mjs';
 import {arrivalReloader,travelArrival} from '/arrival.mjs';
 import {initTraderPanel} from '/trader-panel.mjs';
 import {initForgePanel} from '/forge-panel.mjs';
@@ -34,13 +35,13 @@ import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from 
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
-import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
+import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,leaveDialog,leaderName,planetNames,guildArtSpecs} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,peerPosition} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
@@ -354,8 +355,8 @@ async function refreshGuildTraining(){
   guildData.training=training;renderGuild();
  }catch{}
 }
-setInterval(()=>void refreshGuildTraining(),5000);
-// Panel Ekonomia odświeża się sam co 2,5 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
+pollWhileVisible(refreshGuildTraining,5000);
+// Panel Ekonomia odświeża się sam co 10 s (kto stoi na której planecie, kto jest gotowy), bez przeładowania gry.
 async function refreshTeleport(){
  const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='economy'||!guildData?.guild)return;
  try{
@@ -365,15 +366,16 @@ async function refreshTeleport(){
   guildData.teleport=teleport;renderGuild();
  }catch{}
 }
-setInterval(()=>void refreshTeleport(),2500);
+pollWhileVisible(refreshTeleport,10000);
+const warEnded=warEndRefresh(()=>refreshGuild(true));
 setInterval(()=>{
- let ended=false;
+ const ends=[];
  for(const el of document.querySelectorAll('.dbi-war-left')){
   const left=Math.max(0,Math.floor((Date.parse(el.dataset.endsAt)-Date.now())/1000));
   el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
-  if(!left)ended=true;
+  ends.push(el.dataset.endsAt);
  }
- if(ended&&currentPage==='guild'&&!busy)void refreshGuild(true);
+ if(currentPage==='guild'&&!busy)void warEnded(ends);
 },1000);
 function clearGuildView(){
  guildRequest++;guildData=null;closeGuildLeave();showGuildMessage('');$('guildStatus').textContent='';renderGuild();
@@ -3346,6 +3348,7 @@ function worldImage(path){
 let worldCanvasTransform=null,worldFacing=0,worldWalkUntil=0;
 const reducedWorldMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let presenceView=null,presencePending=false,peerTracks=new Map(),peerList='';
+const presenceRhythm=presencePace();
 // Cooldowny ataków na graczy z listy pola: id postaci → performance.now(), od kiedy wolno znów atakować. Napis z wynikiem walki błyskawicznej unosi się nad spritem gracza.
 const pvpCooldowns=new Map();
 let pvpFloat=null;
@@ -3408,15 +3411,15 @@ function visiblePeers(){return presenceView&&presenceView.character===id()&&pres
 async function refreshPresence(){
  const character=id(),mapId=world?.map?.id;
  if(presencePending||!character||!mapId||!api.authenticated()||document.hidden||currentPage!=='world')return;
- presencePending=true;
+ presencePending=true;presenceRhythm.sent(performance.now());
  try{const data=await api.worldPresence(character);if(character===id()&&mapId===world?.map?.id&&data.mapId===mapId&&currentPage==='world'){
   // Nadany albo odebrany tytuł GM: sam stan (i przyciski) dociąga zwykły odczyt przemian.
   if(worldForms.devil()!==undefined&&(typeof data.devilForm==='boolean')!==(typeof worldForms.devil()==='boolean'))void refreshQuickSlots(true);
   if(presenceView?.mapId!==mapId||presenceView?.character!==character)peerTracks=new Map();
   presenceView={character,mapId,peers:data.peers,registry:data.registry??[],instantFights:data.instantFights===true,bosses:data.bosses??[],groupBosses:data.groupBosses??[],clockOffset:data.now?data.now-Date.now():0,received:performance.now()};
-  for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());
+  for(const entry of presenceView.registry){if(entry.cooldown>0)pvpCooldowns.set(entry.id,presenceView.received+entry.cooldown*1000);else pvpCooldowns.delete(entry.id);}peerTracks=trackPeers(peerTracks,data.peers,performance.now());presenceRhythm.read(data);
  }}
- catch{presenceView=null;}
+ catch{presenceView=null;presenceRhythm.read(null);}
  finally{
   presencePending=false;
   if(currentPage==='world'&&world?.map){
@@ -3428,8 +3431,9 @@ async function refreshPresence(){
   }
  }
 }
-// Gdy nikogo nie ma w pobliżu, pytamy rzadziej; przy innych graczach co pół sekundy (płynny ruch).
-(function presenceLoop(){void refreshPresence();setTimeout(presenceLoop,visiblePeers().length?1000:2500);})();
+// Rytm odczytów: co 1 s przy innych graczach, co 2,5 s bez nich, co 4 s, gdy nikt się nie rusza (presencePace).
+// Sprawdzamy co 100 ms, żeby własny krok przywrócił szybki rytm od razu, a nie po dłuższej przerwie.
+setInterval(()=>{const now=performance.now();if(presenceRhythm.due(world?.position,now,visiblePeers().length>0)){presenceRhythm.sent(now);void refreshPresence();}},100);
 let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;

@@ -78,7 +78,8 @@ export async function deleteMail(pool,accountId,id,ids){
 export async function deliverMail(client,{recipientId,senderId=null,senderLabel,subject,body,attachment=null,action=null,kind=senderId===null?'system':'message',keep=false}){
  if(typeof recipientId!=='string'||!uuid.test(recipientId)||typeof senderLabel!=='string'||senderLabel.length<1||senderLabel.length>64||typeof subject!=='string'||!subject.trim()||subject.length>200||typeof body!=='string'||body.length>10000)throw Error('invalid_request');
  if(senderId!==null&&(typeof senderId!=='string'||!uuid.test(senderId))||!mailKinds.includes(kind))throw Error('invalid_request');
- const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind,action,expires_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8::jsonb,CASE WHEN $9 THEN \'infinity\'::timestamptz ELSE now()+interval \'14 days\' END) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind,action===null?null:JSON.stringify(action),keep]);
+ // Czas zapisu, nie startu transakcji: limit wysyłki liczy różne created_at, a dwie wysyłki czekające na tę samą blokadę startują razem.
+ const {rows:[message]}=await client.query('INSERT INTO character_mail(recipient_id,sender_id,sender_label,subject,body,attachment,kind,action,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8::jsonb,clock_timestamp(),CASE WHEN $9 THEN \'infinity\'::timestamptz ELSE clock_timestamp()+interval \'14 days\' END) RETURNING id,created_at',[recipientId,senderId,senderLabel,subject,body,attachment===null?null:JSON.stringify(attachment),kind,action===null?null:JSON.stringify(action),keep]);
  return message;
 }
 

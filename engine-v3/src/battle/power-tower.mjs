@@ -11,7 +11,7 @@ import {enemyStatFactors} from './world-hit-input.mjs';
 import {WORLD_CLOCK,enemyInterval,legacyWorldClockRules,validateWorldClockRules} from '../../dist/domain/world-clock.js';
 import {attackRules,shotFactors,intelligenceReduction} from '../../dist/domain/techniques.js';
 import {techniqueLevels} from '../client/technique-levels.mjs';
-import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
+import {stackedBonus} from '../../dist/domain/equipment-bonuses.js';
 
 export const powerTowerEncounterId='power-tower:climb';
 
@@ -43,7 +43,7 @@ export function towerCast(techniques,hero,enemy,cast,input,equipment,definition)
  const tempo=input.enemyKiFactor??1;
  const attack=(Math.max(0,input.attack-(loss?.attack??0))+Math.max(0,enemy.stats.ki*enemyStatFactors(equipment).ki*tempo-(loss?.ki??0))*factor)*cast.powerPct/100;
  return {
-  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence*tempo-(loss?.intelligence??0))),techniqueReductionPct:sumEquipment(equipment,['techniqueReductionPct'])},
+  input:{...input,attack,technique:true,intelligenceReduction:intelligenceReduction(techniques,(hero.techniqueIntelligence??0)+(gain?.intelligence??0),Math.max(0,enemy.intelligence*tempo-(loss?.intelligence??0))),techniqueReductionPct:stackedBonus(equipment,'techniqueReductionPct')},
   shots:shotFactors(definition&&techniqueLevels(definition)[cast.level-1].shots)
  };
 }

@@ -14,7 +14,7 @@ import {changeMarket} from '../src/character/market.mjs';
 import {changeWallet} from '../src/economy/wallet.mjs';
 import {boxItemId} from '../src/character/character-box-id.mjs';
 
-const migration=await readFile(new URL('../migrations/238_material_bag_tabs.sql',import.meta.url),'utf8');
+const migration=await readFile(new URL('../migrations/240_material_bag_tabs.sql',import.meta.url),'utf8');
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
 test.after(()=>pool.end());
 const tx=async fn=>{const c=await pool.connect();try{await c.query('BEGIN');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}};

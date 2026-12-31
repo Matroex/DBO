@@ -1,6 +1,7 @@
 // [46a] Symulator balansu: prawdziwe funkcje walki z src/ i dist/domain na definicjach z balance-content.json.
 // „Po zmianie” liczy kopia dist/domain z wstawioną krzywą suma/(suma+K); gra pozostaje bez zmian.
 // node tools/balance-sim.mjs [liczba powtórzeń]  (po npm run build)
+import {stackedBonus} from '../dist/domain/equipment-bonuses.js';
 import {readFile,writeFile,mkdtemp,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -45,7 +46,7 @@ const patches=[
  ['turn.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)'],
  ['duel.js','f.hp * (1 - foe.enemyCurrentHpPct / 100)','f.hp * (1 - curve(foe.enemyCurrentHpPct) / 100)'],
  ['duel.js','1 - foe.enemyDefensePct / 100','1 - curve(foe.enemyDefensePct) / 100'],
- ['world-attacks.js','Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0)','curve(Math.max(own?.pierce?.pct ?? 0, mine?.pierce?.pct ?? 0))']
+ ['world-attacks.js','(1 - pierce / 100)','(1 - curve(pierce) / 100)']
 ];
 export const curve=(x,k=K)=>x>0?100*x/(x+k):0;
 const dist=new URL('../dist/domain/',import.meta.url);
@@ -296,10 +297,10 @@ export async function worldFight(engine,fighter,enemyId,seed,{after=false,k=K}={
  const special=enemy.special??{},guardian=enemy.id==='forestedge:boss';
  const bossSpecial={healAmount:boss?special.healAmount??(guardian?2000:0):0,healIntervalMs:special.healIntervalMs??3000,firstHalfHpAttackMultiplier:boss?special.firstHalfHpAttackMultiplier??(guardian?3:1):1};
  const foe={...worldEnemyState(enemy,now,2000),slot:0};
- const inputs=worldHitInputs(snapshot,enemy,random),gear=key=>snapshot.equipment.reduce((n,item)=>n+(Number(item[key])||0),0);
+ const inputs=worldHitInputs(snapshot,enemy,random);
  const battle={started:now,processedThrough:now,status:'running',mode:enemy.mode,guardian,bossSpecial,generation:0,kills:0,hero,enemies:[foe],
   nextHeroAttack:500,nextRegen:5000,nextZenUse:1000,nextBossRegen:bossSpecial.healAmount>0?bossSpecial.healIntervalMs:null};
- const context={combat:rule('hit'),techniques:rule('techniques'),regen:player.regen,monsterReductionPct:gear('monsterDamageReductionPct'),bossReductionPct:gear('bossDamageReductionPct'),
+ const context={combat:rule('hit'),techniques:rule('techniques'),regen:player.regen,monsterReductionPct:stackedBonus(snapshot.equipment,'monsterDamageReductionPct'),bossReductionPct:stackedBonus(snapshot.equipment,'bossDamageReductionPct'),
   beans:{red:false,blue:false,green:false},consume:()=>false,onKill:()=>{},random,outgoing:(e,wave)=>inputs.outgoing(wave),incoming:()=>inputs.incoming()};
  let oneShot=null;
  // Limit: 600 ciosów postaci; dłuższa walka to remis (w grze mogłaby trwać do 12 godzin).

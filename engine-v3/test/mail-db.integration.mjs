@@ -186,6 +186,26 @@ test('player mail is limited per account and the public guild card exposes no in
  }finally{await pool.end();}
 });
 
+test('a send that waited for the account lock is stamped when it is saved, so the limit counts it separately',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=Date.now().toString(36);
+  const a=await auth.register('pl_a_'+suffix,'test-password'),b=await auth.register('pl_b_'+suffix,'test-password');
+  const from=await chars.create(a.id,{name:'PlA '+suffix,raceId:'saiyan'}),to=await chars.create(b.id,{name:'PlB '+suffix,raceId:'saiyan'});
+  const holder=await pool.connect();
+  let sending,released;
+  try{
+   await holder.query('BEGIN');
+   await holder.query('SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE',[a.id]);
+   sending=sendPlayerMail(pool,a.id,from.id,{recipientId:to.id,subject:'s',body:'b'});
+   for(let i=0;i<200&&!(await pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rowCount;i++)await new Promise(r=>setTimeout(r,10));
+   released=(await holder.query('SELECT clock_timestamp()::text AS at')).rows[0].at;
+  }finally{await holder.query('COMMIT');holder.release();}
+  await sending;
+  assert.equal((await pool.query('SELECT created_at>$2::timestamptz AS after FROM character_mail WHERE recipient_id=$1',[to.id,released])).rows[0].after,true);
+ }finally{await pool.end();}
+});
+
 test('friendship needs consent, stays one row per pair and checks ownership',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
