@@ -81,8 +81,8 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   nameczanin:[kaioken,...namekForms],majin:[kaioken,...majinForms]};
  const available=()=>byRace[getRace()]??forms;
  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
- const chargeBody=new Image();
- chargeBody.src='/engine-art/forms/body-kaioken.png';
+ // Sylwetka ładowania przemiany: pobierana dopiero przy pierwszej włączonej formie.
+ let chargeBody;
  let owner, active, previous, entered, pending, synced;
  let unlocked=new Set(), names={}, running='', bar, list;
  // devil: odpowiedź serwera (undefined = jeszcze nieznana, null = brak sprite'a GM); intro: undefined brak, null czeka na mapę.
@@ -98,6 +98,7 @@ export function createWorldForms(getRace=()=>'saiyan',choose=()=>{}){
   previous=active;
   if(next?.frost&&!previous?.frost){previous=frostBase;sheet(previous);}
   active=next;pending=!!active;
+  if(active&&!chargeBody){chargeBody=new Image();chargeBody.src='/engine-art/forms/body-kaioken.png';}
  }
  function sheet(form){
   if(form?.sheet&&!form.image){
