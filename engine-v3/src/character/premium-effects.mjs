@@ -36,7 +36,7 @@ export async function hasEffect(c,characterId,key){
 export async function usePremiumItem(c,characterId,definitionId){
  if(definitionId===bossBeanId){
   const {rows}=await c.query(`SELECT 1 FROM boss_victories v JOIN battle_records b ON b.id=v.battle_id JOIN characters h ON h.id=v.character_id
-   WHERE v.character_id=$1 AND b.created_at>greatest(coalesce(h.boss_reset_at,'-infinity'),now()-interval '1 day') LIMIT 1`,[characterId]);
+   WHERE v.character_id=$1 AND v.victory_day>=((now()-interval '1 day') AT TIME ZONE 'UTC')::date-1 AND b.created_at>greatest(coalesce(h.boss_reset_at,'-infinity'),now()-interval '1 day') LIMIT 1`,[characterId]);
   if(!rows.length)throw Error('no_boss_cooldown');
   await c.query('UPDATE characters SET boss_reset_at=clock_timestamp() WHERE id=$1',[characterId]);
   return {bossReset:true,operation:randomUUID()};
