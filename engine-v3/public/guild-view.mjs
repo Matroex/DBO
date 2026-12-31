@@ -180,10 +180,12 @@ function invites(data,self,act){
  return [h('h3',{},'Zaproszenia'),
   data.guild.canRecruit?h('form',{class:'dbi-guild-invite',onsubmit:e=>{e.preventDefault();act.invite(input.value.trim());}},h('label',{},'Nazwa postaci do zaproszenia',input),h('button',{type:'submit'},'Wyślij zaproszenie'))
    :h('p',{},'Do wysyłania zaproszeń potrzebujesz uprawnienia do rekrutacji.'),
-  ...(data.guild.canRecruit?[h('h4',{},'Prośby o dołączenie'),...(data.requests.length?data.requests.map(r=>h('p',{class:'dbi-guild-invited'},
-   h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(r.character_id)},r.name),h('small',{},'poziom '+r.level),
-   h('button',{type:'button',onclick:()=>act.answerRequest('approve',r.character_id)},'Przyjmij'),
-   h('button',{type:'button',onclick:()=>act.answerRequest('reject',r.character_id)},'Odrzuć'))):[h('p',{},'Brak próśb o dołączenie.')])]:[]),
+  ...(data.guild.canRecruit?[h('h4',{},'Prośby o dołączenie'),data.requests.length?h('div',{class:'guild-member-scroll dbi-guild-requests'},h('table',{class:'guild-member-table'},
+   h('thead',{},h('tr',{},['Postać','Poziom',''].map(label=>h('th',{},label)))),
+   h('tbody',{},data.requests.map(r=>h('tr',{},
+    h('td',{},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(r.character_id)},r.name)),h('td',{},String(r.level)),
+    h('td',{},h('button',{type:'button',onclick:()=>act.answerRequest('approve',r.character_id)},'Przyjmij'),' ',
+     h('button',{type:'button',onclick:()=>act.answerRequest('reject',r.character_id)},'Odrzuć'))))))):h('p',{},'Brak próśb o dołączenie.')]:[]),
   h('h4',{},'Oczekujące zaproszenia'),data.outgoing.length?data.outgoing.map(i=>h('p',{class:'dbi-guild-invited'},
    // Nick otwiera profil postaci, a X obok anuluje zaproszenie (dla przywódcy i członków z prawem rekrutacji).
    h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(i.character_id)},i.name),
@@ -395,18 +397,21 @@ export function guildTabView(tab,data,self,act){
 // Publiczny profil gildii (układ: nazwa, grafika i statystyki, opis, członkowie; obiekty w prawej kolumnie).
 export function guildProfile(guild,{openMember,join}){
  const picture=guild.art??guild.logo;
- const panel=(name,title,...children)=>h('section',{class:'gprof-panel gprof-'+name,'aria-label':title},h('h3',{},title),...children);
+ // Ramki, nagłówki, wiersze i tabele są te same co w profilu postaci i w zakładce „Członkowie”.
+ const card=(variant,title,...children)=>h('section',{class:'character-profile-card '+variant,'aria-label':title},h('h2',{},title),...children);
+ const table=(labels,rows)=>h('div',{class:'guild-member-scroll'},h('table',{class:'guild-member-table'},h('thead',{},h('tr',{},labels.map(label=>h('th',{scope:'col'},label)))),h('tbody',{},rows)));
  return h('div',{class:'gprof'},
   h('div',{class:'gprof-main'},
-   h('header',{class:'gprof-head'},h('h2',{},guild.name+' ['+(guild.tag??'—')+']'),join),
-   h('div',{class:'gprof-art'},picture?h('img',{src:'/guild-art/'+picture+'.png',alt:'Grafika gildii'}):h('p',{},'Brak grafiki')),
-   panel('stats','Statystyki gildii',h('dl',{},[['Poziom gildii',guild.guild_level],['Poziom planety gildii',guild.planet_level],['Wygrane wojny',guild.wars_won],['Przegrane wojny',guild.wars_lost],['Remisy',guild.wars_draws],['Ranking gildii',guild.rank]].map(([label,value])=>h('div',{},h('dt',{},label),h('dd',{},String(value)))))),
-   panel('about','Opis gildii',h('p',{},guild.description||'Ta gildia nie dodała jeszcze opisu.')),
-   panel('members','Członkowie gildii',h('ol',{},guild.members.map((m,index)=>h('li',{},h('button',{type:'button',class:m.id===guild.leader_id?'gprof-leader':'',onclick:()=>openMember(m.id)},
-    h('i',{},(index+1)+'.'),h('b',{class:'gprof-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),
-    h('span',{},m.name,m.id===guild.leader_id&&h('em',{},' (przywódca)')),h('small',{},'Poziom '+m.level))))))),
-  panel('objects','Obiekty gildii',h('table',{},h('thead',{},h('tr',{},h('th',{scope:'col'},'Nazwa obiektu'),h('th',{scope:'col'},'Poziom obiektu'))),
-   h('tbody',{},Object.entries(buildings).map(([key,[name]])=>h('tr',{},h('td',{},name),h('td',{},String(guild.buildings[key]??0))))))));
+   h('section',{class:'character-profile-card profile-details gprof-head'},h('h2',{},guild.name+' ['+(guild.tag??'—')+']'),join),
+   h('section',{class:'character-profile-card profile-portrait gprof-art','aria-label':'Grafika gildii'},h('div',{class:'character-portrait-frame'},
+    picture?h('img',{src:'/guild-art/'+picture+'.png',alt:'Grafika gildii'}):[h('img',{src:art+'guild/planet-badge.png',alt:''}),h('p',{},'Brak grafiki')])),
+   card('profile-details gprof-stats','Statystyki gildii',h('div',{class:'profile-attributes'},[['Poziom gildii',guild.guild_level],['Poziom planety gildii',guild.planet_level],['Wygrane wojny',guild.wars_won],['Przegrane wojny',guild.wars_lost],['Remisy',guild.wars_draws],['Ranking gildii',guild.rank]].map(([label,value])=>h('div',{class:'profile-attribute'},h('span',{},label),h('strong',{},String(value)))))),
+   card('profile-details gprof-about','Opis gildii',h('p',{},guild.description||'Ta gildia nie dodała jeszcze opisu.')),
+   card('profile-details gprof-members','Członkowie gildii',table(['Postać','Poziom'],guild.members.map((m,index)=>h('tr',{},
+    h('td',{},h('span',{class:'guild-member-name'},h('i',{class:'guild-member-number'},(index+1)+'.'),h('b',{class:'guild-member-avatar'},m.avatar?h('img',{src:'/avatars/'+m.avatar+'.png',alt:''}):initial(m.name)),
+     h('button',{type:'button',class:m.id===guild.leader_id?'guild-link gprof-leader':'guild-link',onclick:()=>openMember(m.id)},m.name),m.id===guild.leader_id&&h('em',{},'(przywódca)'))),
+    h('td',{},String(m.level))))))),
+  card('profile-details gprof-objects','Obiekty gildii',table(['Nazwa obiektu','Poziom'],Object.entries(buildings).map(([key,[name]])=>h('tr',{},h('td',{},name),h('td',{},String(guild.buildings[key]??0)))))));
 }
 
 export function leaveDialog(leader,onConfirm,onCancel){

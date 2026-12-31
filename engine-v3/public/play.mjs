@@ -1064,7 +1064,7 @@ function openOverlay(overlayId,label){
 async function openGuildCard(guildId){
  const {overlay,body}=openOverlay('dbiGuildCard','Profil gildii');body.textContent='Pobieranie gildii…';
  // Na telefonie okno zajmuje prawie cały ekran, więc samo kliknięcie obok nie wystarcza.
- body.before(h('button',{type:'button',class:'gprof-close','aria-label':'Zamknij profil gildii',onclick:()=>overlay.remove()},'×'));
+ body.before(h('button',{type:'button',class:'prem-close','aria-label':'Zamknij profil gildii',onclick:()=>overlay.remove()},'✕'));
  const character=id();
  try{
   const {guild}=await api.publicGuild(guildId);

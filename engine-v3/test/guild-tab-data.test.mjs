@@ -44,7 +44,7 @@ test('prośby o dołączenie rysują się jako wiersze, nie jako lista w liście
  const {api}=fakeApi({guild:{guild:{...guild,canRecruit:true},creationCosts:{}},guildInvites:{invites:[],outgoing:[],requests:[{name:'Nowy',level:3,character_id:'c1'}]}});
  const nodes=guildTabView('invites',await loadGuildData(api,'me','invites'),'me',{});
  assert.ok(nodes.every(node=>!Array.isArray(node)));
- assert.match(text(nodes),/Nowy.*poziom 3.*Przyjmij.*Odrzuć/);
+ assert.match(text(nodes),/Nowy 3 Przyjmij\s+Odrzuć/);
 });
 
 test('bez gildii pobierane są tylko gildia i otrzymane zaproszenia',async()=>{
