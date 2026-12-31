@@ -265,6 +265,7 @@ const worldEditorAssets=new Map([
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
  ['/world-walk.mjs',['../public/world-walk.mjs','text/javascript; charset=utf-8']],
+ ['/world-redraw.mjs',['../public/world-redraw.mjs','text/javascript; charset=utf-8']],
  ['/world-movement.mjs',['../src/battle/world-movement.mjs','text/javascript; charset=utf-8']],
  ['/creator',['../public/content-studio.html','text/html; charset=utf-8']],
  ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
