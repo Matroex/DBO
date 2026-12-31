@@ -25,6 +25,8 @@ export function manualTowerBatch(elapsedMs,bits,sentBits){
  if(ticks<(changed?5:10))return null;
  return Array.from({length:ticks},(_,i)=>changed&&sentBits!==null&&i<ticks-5?sentBits:bits);
 }
+// Puls strony: co tyle sprawdzamy klawisze i zegar walki.
+export const runManualTowerPulse=(step,every=setInterval)=>every(step,25);
 // Zegar walki: kiedy i jaką paczkę wysłać. blocked to inne zajęcie strony, które wstrzymuje walkę.
 export function createManualTowerClock(){
  let at=0,sent=null,stepping=false;

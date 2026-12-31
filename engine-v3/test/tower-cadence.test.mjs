@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manualTowerBatch,createManualTowerClock,createTowerAnimator,heroX} from '../public/manual-tower-view.mjs';
+import {manualTowerBatch,createManualTowerClock,createTowerAnimator,heroX,runManualTowerPulse} from '../public/manual-tower-view.mjs';
 import {TowerSession} from '../src/client/tower-session.mjs';
 
 test('[M13] wieża ręczna: bez zmiany klawiszy paczka idzie co 250 ms, po zmianie już po 125 ms',()=>{
@@ -83,4 +83,38 @@ test('[M13] szczyt osiągnięty w trakcie żądania jest wysyłany zaraz po nim'
  release();
  assert.equal((await first).cleared,true);
  assert.deepEqual(sent,[1,2]);
+});
+
+test('[T-056] puls wieży ręcznej to 25 ms, a wspinaczka wysyła paczkę co sekundę',()=>{
+ const timers=[],every=(step,ms)=>timers.push({step,ms});
+ let pulses=0,sends=0;
+ runManualTowerPulse(()=>pulses++,every);
+ new TowerSession({},{characterId:'c',questId:'q',expectedStep:0}).autoSend(()=>sends++,every);
+ assert.deepEqual(timers.map(t=>t.ms),[25,1000]);
+ for(const t of timers)t.step();
+ assert.deepEqual([pulses,sends],[1,1]);
+});
+
+test('[T-056] zawieszone żądanie wspinaczki wstrzymuje grę, a nie kończy sesji',async()=>{
+ const sent=[];let release;
+ const api={
+  climbStart:async()=>({session:{sessionId:'s',state:{tick:0,cleared:false}}}),
+  climbTick:async(c,q,e,s,tick,inputs)=>{
+   sent.push(inputs.length);
+   if(sent.length===1)await new Promise(resolve=>{release=resolve;});
+   return {session:{sessionId:'s',state:{tick:tick+inputs.length,cleared:false}}};
+  }
+ };
+ const session=new TowerSession(api,{characterId:'c',questId:'q',expectedStep:0});
+ await session.start();
+ for(let i=0;i<25;i++)session.enqueue(1);
+ const hung=session.flush();
+ // Dziesięć sekund gry bez odpowiedzi: kolejka staje na 100 i nic nie rzuca.
+ let accepted=25;
+ for(let i=0;i<250;i++)if(session.enqueue(1))accepted++;
+ assert.equal(accepted,100);assert.equal(session.full,true);assert.equal(session.failed,false);
+ release();await hung;
+ assert.equal(session.full,false);assert.equal(session.enqueue(1),true);
+ await session.flush();
+ assert.deepEqual(sent,[25,76]);
 });
