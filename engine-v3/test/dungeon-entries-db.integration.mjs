@@ -73,12 +73,18 @@ test('dungeon entry limit matches the full battle snapshot for every source, and
 
  const wear=(definition,slot,attributes={})=>sql("INSERT INTO inventory_items(id,character_id,definition_id,quality_id,upgrade_level,quantity,equipment_slot,attributes) VALUES($1,$2,$3,'common',0,1,$4,$5::jsonb)",[randomUUID(),hero,definition,slot,JSON.stringify(attributes)]);
  // Zapytania całego żądania mapy i odczyty stanu postaci (najdroższa część snapshotu).
- let queries=0,stateReads=0,spiritReads=0;
- const count=text=>{queries++;if(/AS worn,/.test(text))stateReads++;if(/character_spirit_progress/.test(text))spiritReads++;};
+ // Pełny snapshot walki poznajemy po części, której odczyt samego sprzętu nie ma.
+ let queries=0,stateReads=0,fullReads=0,spiritReads=0;
+ const count=text=>{queries++;if(/AS worn,/.test(text))stateReads++;if(/AS skills,/.test(text))fullReads++;if(/character_spirit_progress/.test(text))spiritReads++;};
  const counted={connect:async()=>{const c=await pool.connect();return {query:(text,values)=>{count(text);return c.query(text,values);},release:()=>c.release()};}};
  const map={id:'mountainLake',name:'Górskie Jezioro',sizeX:50,sizeY:30,mobs:{x:320,y:320,label:'Moby'},dungeon:{x:100,y:100,label:'Wieża'}};
  const handler=worldMapHandler({authenticate:async()=>({id:account.id})},counted,async()=>map);
  await sql("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,'mountainLake',100,100,now()) ON CONFLICT(character_id) DO UPDATE SET map_id='mountainLake'",[hero]);
+
+ const recording=c=>({query:(text,values)=>{count(text);return c.query(text,values);}});
+ // Kontrola licznika: bez niej zmiana tekstu zapytania zostawiłaby asercje fullReads puste.
+ await loadPlayerSnapshot(recording(pool),hero,revision);
+ assert.equal(fullReads,1,'the full snapshot read is recognised');
 
  const source=async(label,expected,add)=>{
   await add?.();
@@ -110,16 +116,20 @@ test('dungeon entry limit matches the full battle snapshot for every source, and
 
  // Nieudany podgląd nie zabiera limitu ze sprzętu: mapa czyta wtedy ekwipunek sama.
  let broken=false;
- const flaky={connect:async()=>{const c=await pool.connect();return {query:async(text,values)=>{if(!broken&&/AS worn,/.test(text)){broken=true;throw Error('preview_down');}return c.query(text,values);},release:()=>c.release()};}};
+ const flaky={connect:async()=>{const c=await pool.connect();return {query:async(text,values)=>{if(!broken&&/AS worn,/.test(text)){broken=true;throw Error('preview_down');}count(text);return c.query(text,values);},release:()=>c.release()};}};
+ fullReads=0;
  const fallback=await worldMapHandler({authenticate:async()=>({id:account.id})},flaky,async()=>map)({method:'GET',headers:{authorization:'Bearer '+'a'.repeat(43)}},'/api/v1/characters/'+hero+'/world-map');
  assert.ok(broken,'the preview read failed');
+ assert.equal(fullReads,0,'the fallback limit reads the gear only');
  assert.deepEqual(fallback.body.map.encounters.filter(e=>e.mode==='dungeon').map(e=>e.entryLimit),[12,12]);
 
  // Wejście liczy limit świeżo: zdjęty przedmiot od razu go obniża, w tej samej transakcji.
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
-  for(let i=0;i<11;i++)await reserveDungeonEntry(c,hero);
+  stateReads=fullReads=0;
+  for(let i=0;i<11;i++)await reserveDungeonEntry(recording(c),hero);
+  assert.deepEqual([stateReads,fullReads],[11,0],'every entry reads the gear afresh, never the full snapshot');
   await c.query("DELETE FROM inventory_items WHERE character_id=$1 AND equipment_slot='main:zbroja'",[hero]);
   await assert.rejects(reserveDungeonEntry(c,hero),/dungeon_daily_limit/);
  }finally{await c.query('ROLLBACK');c.release();}
