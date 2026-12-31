@@ -129,8 +129,8 @@ export async function openTowerDialog(api,options){
   if(!last)last=now;acc+=Math.min(100,now-last);last=now;
   try{while(acc>=TOWER_TICK_MS&&!session.failed&&!confirmed?.cleared&&!predicted?.cleared){
    const input=held();
-   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania.
-   if(!session.enqueue(input)){if(session.full)acc=0;break;}
+   // Czas czekania na serwer przepada: po odpowiedzi gra rusza dalej bez przewijania. Pełny takt trzyma obraz w miejscu.
+   if(!session.enqueue(input)){if(session.full)acc=TOWER_TICK_MS;break;}
    acc-=TOWER_TICK_MS;previous=predicted;predicted=advanceTower(predicted,input);
    if(predicted.recoveryUntil!==previous.recoveryUntil)fall={start:now,x:previous.x,height:previous.height};
    // Szczyt wysyłamy od razu, bez czekania na kolejną paczkę co sekundę.
