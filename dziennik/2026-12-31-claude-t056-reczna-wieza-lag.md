@@ -4,7 +4,7 @@ Nauka: pełna kolejka wejść to zawieszone żądanie, nie błąd gry: minigra c
 
 ## Zrobione
 - Wspinaczka i minigry Kaio: gdy serwer nie odpowiada, a kolejka ma 100 wejść, okno pokazuje „Czekam na serwer…” i stoi. Po odpowiedzi gra idzie dalej bez przewijania. Wcześniej 101. wejście rzucało `climb_queue_full` i kończyło sesję (po ok. 4 s zwisu).
-- Testy: puls ręcznej wieży 25 ms, wysyłka wspinaczki co 1 s, zawieszone żądanie. Zapis `manualSent` miał już test z M13.
+- Testy: puls ręcznej wieży 25 ms, wysyłka wspinaczki co 1 s, zawieszone żądanie. Zapamiętanie wysłanych klawiszy (`sent` w `createManualTowerClock`) miało już test z M13.
 - Limit paczki, tempo walki, serwer i reguły gry bez zmian.
 
 ## Pomiar: udane uniki i tempo walki
