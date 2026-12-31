@@ -374,7 +374,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Statystyki',exact:true}).click();
   await page.locator('#statsBase .dbi-stat-row').first().waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
+  // Znajomi własnego profilu przychodzą z profilem publicznym; drugie zapytanie o nich liczyło ich od nowa.
+  const profileRequests=[],recordProfile=request=>{if(/\/community\/profile\/|\/friends$/.test(request.url()))profileRequests.push(request.url().endsWith('/friends')?'friends':'profile');};
+  page.on('request',recordProfile);
+  const profileLoaded=page.waitForResponse(response=>response.url().includes('/community/profile/'));
   await page.getByRole('button',{name:'Profil Postaci',exact:true}).click();
+  await profileLoaded;
+  page.off('request',recordProfile);
+  assert.deepEqual([...new Set(profileRequests)],['profile']);
   await page.locator('#profileEquipment .profile-eq-slot').first().waitFor({state:'visible'});
   // Profil przerysowuje się po dociągnięciu danych z serwera, więc pytamy o element z aktualnej strony.
   await page.waitForFunction(()=>/profile-gold-silhouette/.test(getComputedStyle(document.querySelector('.profile-worn .eq-doll')).backgroundImage));

@@ -1124,7 +1124,7 @@ function renderOwnProfile(){
 async function refreshOwnProfile(){
  const character=id();if(!character)return;
  const request=++ownProfileRequest;
- try{const [{profile},friends]=await Promise.all([api.publicProfile(character),api.friends(character)]);if(request!==ownProfileRequest||character!==id())return;ownProfile={...profile,incoming:friends.incoming};renderOwnProfile();}
+ try{const {profile}=await api.publicProfile(character);if(request!==ownProfileRequest||character!==id())return;ownProfile=profile;renderOwnProfile();}
  catch(e){if(request===ownProfileRequest)$('gameStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 // Profil w nakładce: z rankingu i z listy przyjaciół.
