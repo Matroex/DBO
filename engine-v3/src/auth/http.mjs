@@ -19,6 +19,8 @@ export function windowCounter(ms){
   clear:key=>map.delete(key)
  };
 }
+// Tyle żądań liczących skrót hasła naraz. Musi zostać mniej niż wątków w UV_THREADPOOL_SIZE (Dockerfile).
+export const scryptSlots=4;
 // Zmień po każdej istotnej zmianie public/regulamin.html albo prywatnosc.html.
 export const termsVersion='2026-12-29';
 export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unknown',onError=/** @type {(error:any)=>void} */(()=>{}),registrationOpen=true}={}){
@@ -80,7 +82,7 @@ export function authHandler(auth,{clientIp=req=>req.socket.remoteAddress??'unkno
    const ip=clientIp(req);
    if(requests.add(ip)>10)return reply(429,{error:'rate_limited'});
    let v;try{v=await body(req);}catch{return reply(400,{error:'invalid_request'});}
-   if(inFlight>=4)return {...reply(429,{error:'rate_limited'}),headers:{'Retry-After':'2'}};
+   if(inFlight>=scryptSlots)return {...reply(429,{error:'rate_limited'}),headers:{'Retry-After':'2'}};
    inFlight++;
    let held=true;const release=()=>{if(held){held=false;inFlight--;}};
    try{
