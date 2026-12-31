@@ -32,7 +32,8 @@ test('world boss: one fighter at a time, loss cooldown, win gives essence and hi
    return {id,
     // Serwer trzyma listę bossów w pamięci 500 ms.
     presence:async()=>{await new Promise(r=>setTimeout(r,600));return (await call(at('world-presence'),{})).body;},
-    touch:async boss=>{const p=bossPosition(boss.path,boss.since,Date.now());await pool.query('UPDATE character_world_location SET position_x=$2,position_y=$3 WHERE character_id=$1',[id,p.x,p.y]);},
+    // Boss idzie 35 px/s, a zasięg to kilkadziesiąt px: zatrzymujemy go (since w przyszłości), żeby start walki na wolnej maszynie go nie gonił.
+    touch:async boss=>{const since=Date.now()+3600000,p=bossPosition(boss.path,since,Date.now());await pool.query('UPDATE world_boss_state SET since=$2 WHERE boss_id=$1',[boss.id,since]);await pool.query('UPDATE character_world_location SET position_x=$2,position_y=$3 WHERE character_id=$1',[id,p.x,p.y]);},
     board:async()=>(await fetch(base+at('world-bosses'),{headers:{Authorization:'Bearer '+token}})).json(),
     start:boss=>call(at('world-battle/start'),{encounterId:'worldboss:'+boss}),
     command:(name,body)=>call(at('world-battle/'+name),body)};

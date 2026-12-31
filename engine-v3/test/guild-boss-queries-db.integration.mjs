@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
+import {resetMedalCache} from '../src/character/medals.mjs';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {changeGuildHq} from '../src/character/guild-hq.mjs';
@@ -27,6 +28,8 @@ test('guild boss: queries do not grow with idle members and only by the settleme
     await q('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[guild,id]);
     if(i<meditating)await q("INSERT INTO training_jobs(character_id,revision_id,kind,starts_at,ends_at,status,parameters) VALUES($1,$2,'spirit',now()-interval '30 minutes',now()+interval '30 minutes','active','{\"processed\":0}')",[id,revision]);
    }
+   // Definicje medali żyją w pamięci 15 s: bez tego jedna walka pytałaby o nie bazę, a druga nie (zależnie od obciążenia).
+   resetMedalCache();
    queries=0;const started=performance.now(),random=Math.random;
    // Bez losowych awansów ducha, których zapisy zależą od szczęścia.
    Math.random=()=>0.999999;

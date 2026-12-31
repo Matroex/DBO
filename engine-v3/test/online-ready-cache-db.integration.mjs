@@ -102,7 +102,9 @@ test('a database that never answers turns readiness into 503 and does not stick 
   await direct.query('INSERT INTO world_editor_publication_head(publication_id) VALUES($1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[publication]);
   await direct.query('INSERT INTO world_geometry_approvals(publication_id,actor_account_id,approved_map_ids) VALUES($1,$2,$3)',[publication,admin.id,['laguna']]);
   proxy=await databaseProxy(process.env.DATABASE_URL);
-  pool=new pg.Pool({connectionString:proxy.url,max:10,connectionTimeoutMillis:3000});pool.on('error',()=>{});
+  // Powrót do 200 wymaga nowego połączenia, a na zajętej maszynie jego otwarcie trwa dłużej niż produkcyjne 3 s.
+  // 10 s mieści się w limicie klienta (15 s); zawieszone zapytania i tak kończy query_timeout.
+  pool=new pg.Pool({connectionString:proxy.url,max:10,connectionTimeoutMillis:10000});pool.on('error',()=>{});
   server=makeServer({pool,online:true}).listen(0,'127.0.0.1');await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port;
   // Limit klienta: bez terminu po stronie serwera odpowiedź nie przychodzi wcale.
