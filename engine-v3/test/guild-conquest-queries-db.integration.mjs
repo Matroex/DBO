@@ -18,10 +18,12 @@ test('planet attack: queries do not grow with idle warriors on either side and o
   const revision=(await q("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;
   const auth=new AuthService(pool),chars=new CharacterService(pool);
   // Gildia z liderem i wojownikami na planecie; idle bez sesji ducha, meditating z sesją po 30 minutach.
+  // Tag ma unikalny indeks, a 4 losowe znaki hex potrafią się powtórzyć; plik ma własną bazę, więc licznik wystarcza.
+  let guilds=0;
   const squad=async(idle,meditating)=>{
    const suffix=randomUUID().slice(0,8),account=await auth.register('cq_'+suffix,'test-password');
    const leader=await chars.create(account.id,{name:'Lider '+suffix,raceId:'saiyan'});
-   const guild=(await q('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',['C'+suffix,suffix.slice(0,4).toUpperCase(),leader.id])).rows[0].id;
+   const guild=(await q('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',['C'+suffix,'C'+(++guilds),leader.id])).rows[0].id;
    await q("INSERT INTO guild_hq_upgrades(guild_id,key,level) VALUES($1,'voyages',1)",[guild]);
    const ids=[leader.id];
    for(let i=1;i<idle+meditating;i++){
