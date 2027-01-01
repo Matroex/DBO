@@ -17,10 +17,10 @@ const revisionLock = {
     'content_revisions(?:\\s+AS)?\\s+(\\w+)\\b[^;]*FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*\\1\\b',
   ].flatMap(sql => [`Literal[value=/${sql}/i]`, `TemplateElement[value.raw=/${sql}/i]`]).join(', ')})`,
 };
-// [T-056] the tests of the pace of the manual tower use their own timer; a second argument in the game would replace it.
+// [T-056] the tests of the pace of the climb pass their own timer to autoSend; a second argument in the game would replace it.
 const towerPace = {
-  message: 'Pass only the callback: the timer argument of runManualTowerPulse and autoSend is for tests.',
-  selector: 'CallExpression[callee.name="runManualTowerPulse"][arguments.length>1], CallExpression[callee.property.name="autoSend"][arguments.length>1]',
+  message: 'Pass only the callback: the timer argument of autoSend is for tests.',
+  selector: 'CallExpression[callee.property.name="autoSend"][arguments.length>1]',
 };
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},

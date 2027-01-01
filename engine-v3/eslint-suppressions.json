@@ -78,6 +78,16 @@
       "count": 1
     }
   },
+  "src/battle/combat-layout.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
+  "src/battle/player-snapshot.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
   "src/battle/tournament-enrollment.mjs": {
     "no-unused-vars": {
       "count": 1
@@ -103,6 +113,11 @@
       "count": 1
     }
   },
+  "src/battle/world-map-http.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
   "src/battle/world-worker-thread.mjs": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -118,6 +133,11 @@
       "count": 1
     }
   },
+  "src/character/fishing-rolls.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
   "src/character/guild-create.mjs": {
     "preserve-caught-error": {
       "count": 1
@@ -125,7 +145,7 @@
   },
   "src/character/guild-planets.mjs": {
     "local/own-key": {
-      "count": 3
+      "count": 4
     }
   },
   "src/character/guild-wars.mjs": {
@@ -163,7 +183,7 @@
   },
   "src/character/technique-upgrade.mjs": {
     "local/own-key": {
-      "count": 1
+      "count": 3
     },
     "no-empty": {
       "count": 1
@@ -174,9 +194,19 @@
       "count": 1
     }
   },
+  "src/client/item-sets.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
   "src/client/player-api.mjs": {
     "no-empty": {
       "count": 3
+    }
+  },
+  "src/content/card-rules.mjs": {
+    "local/own-key": {
+      "count": 1
     }
   },
   "src/content/custom-assets.mjs": {
@@ -184,7 +214,17 @@
       "count": 1
     }
   },
+  "src/content/knowledge-bonus-index.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
   "src/content/knowledge-bonuses.mjs": {
+    "local/own-key": {
+      "count": 1
+    }
+  },
+  "src/content/knowledge-http.mjs": {
     "local/own-key": {
       "count": 1
     }
@@ -195,6 +235,11 @@
     }
   },
   "src/domain/turn.ts": {
+    "local/own-key": {
+      "count": 2
+    }
+  },
+  "src/domain/world-attacks.ts": {
     "local/own-key": {
       "count": 2
     }

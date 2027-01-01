@@ -79,7 +79,7 @@ W przeciwnym razie ustalenia wracają do tego samego workera, po poprawkach wery
 
 ## Bez powtórek
 
-Dwa skróty ([ADR 0011](../adr/0011-recenzja-bez-powtorek.md), [ADR 0014](../adr/0014-kolejka-recenzji.md)). PR harnessu to taki, który zmienia reguły, bramki (także test wymieniony w tabeli `AGENTS.md`), lint, CI, skille weryfikacji, cokolwiek w `engine-v3/tools/` albo zmienia, przenosi lub usuwa istniejący plik testu. Same nowe pliki testów i wpis w `dziennik/` nie robią z PR-a harnessu. Pierwsza runda PR-a harnessu jest zawsze pełna, z [własnym uruchomieniem testów](#recenzja-zmian-harnessu), i żaden skrót jej nie dotyczy.
+Dwa skróty ([ADR 0011](../adr/0011-recenzja-bez-powtorek.md), [ADR 0014](../adr/0014-kolejka-recenzji.md)). PR harnessu to taki, który zmienia reguły, bramki (także test wymieniony w tabeli `AGENTS.md`), lint (także zamrożony dług lintu i typów), `engine-v3/package.json`, CI, skille weryfikacji, cokolwiek w `engine-v3/tools/` albo zmienia, przenosi lub usuwa istniejący plik testu. Same nowe pliki testów i wpis w `dziennik/` nie robią z PR-a harnessu. Pierwsza runda PR-a harnessu jest zawsze pełna, z [własnym uruchomieniem testów](#recenzja-zmian-harnessu), i żaden skrót jej nie dotyczy.
 
 | Co zmienia PR | Pierwsza runda | Po samym dociągnięciu `Enginev3` |
 |---|---|---|
