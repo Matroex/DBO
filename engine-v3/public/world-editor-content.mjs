@@ -1,5 +1,5 @@
 import {confirmClick} from './confirm-click.mjs';
-import {multiButton} from './creator-multi.mjs';
+import {multiButton,listLimits} from './creator-multi.mjs';
 import {saveSections} from './creator-save.mjs';
 import {raceLabels} from './race-labels.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
@@ -142,7 +142,10 @@ export function createContentTabs(app){
  const mapArt=id=>art?.artUrl(mapOf(id)?.art);
  const questArt=id=>art?.questPicture(app.maps(),id,find('quest',id)?.data.mapId);
  const gallery=(lookup,icon,title)=>art&&(select=>art.pictureList(select,{art:lookup,icon,title,collapsed:true}));
- art?.installItemPicker?.(id=>!!find('item',id)||!!find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id),id=>itemArt(id)??art?.artUrl(find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id)?.image),id=>find('item',id)?.data??(find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id)?{slot:'particle'}:undefined));
+ art?.installItemPicker?.(id=>!!find('item',id)||!!find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id),id=>itemArt(id)??art?.artUrl(find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id)?.image),id=>find('item',id)?.data??(find('combat_rules','particles')?.data.particles?.some(p=>'particle:'+p.id===id)?{slot:'particle'}:undefined),()=>{
+  const items=new Map(ofKind('item').map(d=>[d.id,d.data])),parts=new Map((find('combat_rules','particles')?.data.particles??[]).map(p=>['particle:'+p.id,p]));
+  return {art:id=>art.artUrl((items.get(id)??parts.get(id))?.image),definition:id=>items.get(id)??(parts.has(id)?{slot:'particle'}:undefined)};
+ });
  const mapPictures=gallery(mapArt,'🗺️','Wybierz mapę z obrazków');
  // Przycisk listy z miniaturą obok nazwy.
  const withPicture=(node,source,icon)=>{
@@ -520,7 +523,7 @@ export function createContentTabs(app){
     number('Ilość',r.quantity,(d,v)=>{d.drops[i].quantity=v;},{min:1}),
     button('Usuń z łupów',()=>redraw(d=>{d.drops.splice(i,1);}),{className:'danger'}))),
    Array.isArray(drops)&&row(button('+ Dodaj przedmiot',()=>redraw(d=>{d.drops.push({itemId:'',quantity:1,chancePct:100});})),
-    multiButton(()=>({options:named([...ofKind('item'),...particleRows()]),taken:drops.map(r=>r.itemId),
+    multiButton(()=>({options:named([...ofKind('item'),...particleRows()]),taken:drops.map(r=>r.itemId),limit:listLimits.enemyDrops-drops.length,
      fields:[{key:'chancePct',label:'Szansa (%)',value:100,min:0,max:100},{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
      add:(ids,{chancePct,quantity})=>redraw(d=>{d.drops.push(...ids.map(itemId=>({itemId,quantity,chancePct})));})}))),
    note,row(saveEnemy,discard)));

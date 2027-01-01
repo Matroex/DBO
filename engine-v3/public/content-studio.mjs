@@ -8,7 +8,7 @@ import {requiredExperience,validateExperienceRules} from '/progression.js';
 import {createShell} from '/creator-shell.mjs';
 import {raceLabels} from './race-labels.mjs';
 import {picture} from '/creator-gallery.mjs';
-import {pickMany,multiButton} from '/creator-multi.mjs';
+import {pickMany,multiButton,listLimits} from '/creator-multi.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
 import {creatorSections} from '/creator-sections.mjs';
 import {createParticlePanel} from '/creator-particles.mjs';
@@ -1156,7 +1156,7 @@ el('enemyCustomDrop').onchange=()=>{
  renderEnemyDrops();enemyChanged();
 };
 el('enemyAddDrop').onclick=()=>{const rows=enemyDropRows(),id=el('enemyDropItem').value;if(!Array.isArray(rows)||!id)return;rows.push({itemId:id,quantity:1,chancePct:1});renderEnemyDrops();enemyChanged();};
-el('enemyAddDrops').onclick=()=>{const rows=enemyDropRows();if(!Array.isArray(rows))return;pickMany({options:itemOptionPairs([...itemRows(),...particleRows()]),taken:rows.map(r=>r.itemId),limit:1000-rows.length,
+el('enemyAddDrops').onclick=()=>{const rows=enemyDropRows();if(!Array.isArray(rows))return;pickMany({options:itemOptionPairs([...itemRows(),...particleRows()]),taken:rows.map(r=>r.itemId),limit:listLimits.enemyDrops-rows.length,
  fields:[{key:'chancePct',label:'Szansa (%)',value:1,min:0,max:100},{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
  add:(ids,{chancePct,quantity})=>{rows.push(...ids.map(itemId=>({itemId,quantity,chancePct})));renderEnemyDrops();enemyChanged();}});};
 el('enemyDiscard').onclick=()=>{enemyWorking=enemyOriginal()?structuredClone(enemyOriginal().data):null;enemyDirty=false;renderEnemy();controls();};

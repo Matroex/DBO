@@ -188,10 +188,14 @@ export function openItemPicker(options,art,{isChosen,choose,definition=null}){
  document.body.append(dialog);filter();dialog.showModal();
  grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'});
 }
-export function installItemPicker(isItem,art,definition=null){
+// snapshot() zwraca {art,definition} oparte o indeks: okno wielu przedmiotów pyta o każdą pozycję katalogu.
+export function installItemPicker(isItem,art,definition=null,snapshot=null){
  installCss();
- setPickContext({picture:id=>picture(art(id),'📦'),definition,labels:{...pickerCategories,other:'Inne'},
-  categories:id=>{if(!definition)return [];const found=pickerCategoriesOf(id,definition(id));return found.length?found:['other'];}});
+ setPickContext(()=>{
+  const look=snapshot?.()??{art,definition};
+  return {picture:id=>picture(look.art(id),'📦'),definition:look.definition,labels:{...pickerCategories,other:'Inne'},
+   categories:id=>{if(!look.definition)return [];const found=pickerCategoriesOf(id,look.definition(id));return found.length?found:['other'];}};
+ });
  const intercept=e=>{
   const control=e.target.closest?.('select,input');
   const options=control&&itemOptions(control,isItem);

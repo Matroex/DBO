@@ -2,7 +2,7 @@
 import {defaultGreeting,questTypes,rewardTypes} from './hunter-rules.mjs';
 import {confirmClick} from './confirm-click.mjs';
 import {picture} from './creator-gallery.mjs';
-import {multiButton} from './creator-multi.mjs';
+import {multiButton,listLimits} from './creator-multi.mjs';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
 const button=(text,onclick)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;return b;};
 const typeNames={kills:'Pokonaj potwory (losowane)',boss:'Pokonaj bossa (losowany)',deliver:'Oddaj rzeczy (losowane)',training:'Trenuj godziny',pvp:'Wygraj pojedynki PvP'};
@@ -46,7 +46,7 @@ export function hunterForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}=
    box.append(line);
   });
   box.append(button('+ Dodaj nagrodę',()=>{quest.rewards.push({type:'gold',item:null,amount:100});onChange();renderQuests();}));
-  box.append(multiButton(()=>({options:items.map(i=>[i.id,itemName(i)]),taken:quest.rewards.filter(r=>r.type==='item').map(r=>r.item),
+  box.append(multiButton(()=>({options:items.map(i=>[i.id,itemName(i)]),taken:quest.rewards.filter(r=>r.type==='item').map(r=>r.item),limit:listLimits.hunterRewards-quest.rewards.length,
    fields:[{key:'amount',label:'Ilość',value:1,min:1,step:1}],
    add:(ids,{amount})=>{quest.rewards.push(...ids.map(item=>({type:'item',item,amount})));onChange();renderQuests();}}),'+ Dodaj wiele nagród-przedmiotów'));
   return box;
@@ -62,8 +62,8 @@ export function hunterForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}=
    box.append(line);
   }
   if(!quest.pool.length)box.append(el('p','','Nic jeszcze nie wybrano.'));
-  box.append(multiButton(()=>({options:items.map(i=>[i.id,itemName(i)]),taken:quest.pool.map(p=>p.itemId),
-   fields:[{key:'quantity',label:'Ile sztuk',value:1,min:1,step:1}],
+  box.append(multiButton(()=>({options:items.map(i=>[i.id,itemName(i)]),taken:quest.pool.map(p=>p.itemId),limit:listLimits.hunterPool-quest.pool.length,
+   fields:[{key:'quantity',label:'Ile sztuk',value:1,min:1,max:10000,step:1}],
    add:(ids,{quantity})=>{quest.pool.push(...ids.map(itemId=>({itemId,quantity})));onChange();renderQuests();}}),'+ Wybierz przedmioty'));
   return box;
  }

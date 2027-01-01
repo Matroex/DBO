@@ -1,7 +1,11 @@
 // Wspólny wybór wielu przedmiotów naraz dla list w Panelu Twórcy i kreatorze map.
 // Obrazki i kategorie podaje creator-gallery.mjs, więc ten moduł działa też w testach Node.
 let context={};
+// Obiekt albo funkcja, która buduje go raz przy każdym otwarciu okna (indeks całego katalogu).
 export function setPickContext(next){context=next;}
+
+// Najwięcej pozycji na liście; te same liczby co walidatory w src/content (pilnuje creator-multi.test.mjs).
+export const listLimits={shopStock:300,hunterRewards:20,hunterPool:500,towerDrops:100,towerRewardItems:50,dailyRewardItems:20,container:100,highTower:200,fishingShell:100,fishingBaits:10,chestPool:1000,knowledgeHidden:2000,enemyDrops:1000};
 
 const fold=text=>String(text).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const label=name=>String(name).replace(/\s*\[[^\]]*\]\s*$/,'');
@@ -18,15 +22,16 @@ export function filterEntries(entries,{query='',category='',min='',max=''}={}){
 // add(ids,values) dostaje id w kolejności z listy wyboru.
 export function pickMany({options,taken=[],fields=[],limit=Infinity,add}){
  const el=(tag,props)=>Object.assign(document.createElement(tag),props);
- const used=new Set(taken),selected=new Set();
- const entries=options.filter(([id])=>id).map(([id,name])=>({id,name,categories:context.categories?.(id)??[],level:context.definition?.(id)?.requiredLevel}));
+ const used=new Set(taken),selected=new Set(),look=typeof context==='function'?context():context;
+ limit=Math.max(0,limit);
+ const entries=options.filter(([id])=>id).map(([id,name])=>({id,name,categories:look.categories?.(id)??[],level:look.definition?.(id)?.requiredLevel}));
  const dialog=el('dialog',{className:'item-picker picker-many'}),body=el('div'),head=el('div',{className:'picker-head'}),tools=el('div',{className:'picker-head'}),grid=el('div',{className:'pic-grid'}),foot=el('div',{className:'picker-head picker-foot'});
  dialog.setAttribute('aria-label','Wybierz kilka przedmiotów');
  const control=(tag,name,props)=>{const node=el(tag,props);node.setAttribute('aria-label',name);return node;};
  const search=control('input','Szukaj przedmiotu',{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
  const category=control('select','Kategoria przedmiotów',{});
  const counts=new Map();for(const e of entries)for(const c of e.categories)counts.set(c,(counts.get(c)??0)+1);
- category.append(new Option('Wszystkie kategorie ('+entries.length+')',''),...Object.entries(context.labels??{}).filter(([id])=>counts.has(id)).map(([id,name])=>new Option(name+' ('+counts.get(id)+')',id)));
+ category.append(new Option('Wszystkie kategorie ('+entries.length+')',''),...Object.entries(look.labels??{}).filter(([id])=>counts.has(id)).map(([id,name])=>new Option(name+' ('+counts.get(id)+')',id)));
  const levels=entries.some(e=>e.level>1);
  const min=control('input','Poziom od',{type:'number',min:'1',placeholder:'Poziom od',className:'picker-level'}),max=control('input','Poziom do',{type:'number',min:'1',placeholder:'do',className:'picker-level'});
  head.append(search,...(counts.size?[category]:[]),...(levels?[min,max]:[]),el('button',{type:'button',textContent:'Zamknij',onclick:()=>dialog.close()}));
@@ -34,7 +39,7 @@ export function pickMany({options,taken=[],fields=[],limit=Infinity,add}){
  const confirm=el('button',{type:'button',className:'picker-confirm'});
  const tiles=new Map(entries.map(e=>{
   const tile=el('button',{type:'button',title:e.name+(used.has(e.id)?' — już na liście':''),disabled:used.has(e.id)});tile.dataset.value=e.id;
-  tile.append(...(context.picture?[context.picture(e.id)]:[]),el('span',{textContent:label(e.name)}),...(used.has(e.id)?[el('small',{textContent:'już na liście'})]:[]));
+  tile.append(...(look.picture?[look.picture(e.id)]:[]),el('span',{textContent:label(e.name)}),...(used.has(e.id)?[el('small',{textContent:'już na liście'})]:[]));
   tile.onclick=()=>{if(selected.has(e.id))selected.delete(e.id);else if(selected.size<limit)selected.add(e.id);sync();};
   return [e.id,tile];
  }));

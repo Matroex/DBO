@@ -1,6 +1,6 @@
 // Kreator → Baza wiedzy: słowa zamiast szans, opisy działów, ukrywanie i ręczne nadpisanie słowa.
 // `items` i `enemies` to pary [id, nazwa], `sources` to źródła przedmiotów z tymi samymi kluczami co serwer.
-import {multiButton} from './creator-multi.mjs';
+import {multiButton,listLimits} from './creator-multi.mjs';
 const sectionLabels={items:'Opis działu Przedmioty',enemies:'Opis działu Potwory',common:'Opis działu Łup wspólny',races:'Opis działu Rasy',techniques:'Opis działu Techniki',bonuses:'Opis działu Bonusy'};
 export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=[],depts={},onChange=()=>{}}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
@@ -39,7 +39,7 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=
   area.oninput=()=>{data.texts[key]=area.value;changed();};return field(label,area);
  });
  const idList=(title,key,options)=>list(title,data[key],(id,i)=>[select(title,options,id,v=>data[key][i]=v)],()=>options.find(([v])=>!data[key].includes(v))?.[0],
-  key==='hiddenItems'?render=>({options,taken:data[key],add:ids=>{data[key].push(...ids);render();changed();}}):undefined);
+  key==='hiddenItems'?render=>({options,taken:data[key],limit:listLimits.knowledgeHidden-data[key].length,add:ids=>{data[key].push(...ids);render();changed();}}):undefined);
  const hiddenSources=list('Ukryte źródła',data.hiddenSources,row=>[
   field('Źródło',select('Źródło',sources,row.source,v=>row.source=v)),
   field('Przedmiot',select('Przedmiot',[['','każdy'],...items],row.item,v=>row.item=v))

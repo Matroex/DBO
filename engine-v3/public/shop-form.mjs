@@ -1,7 +1,7 @@
 // Kreator → Handlarze: handlarze z towarem i cenami oraz lista przedmiotów, które gracz może sprzedać.
 import {salePrice} from './shop-rules.mjs';
 import {confirmClick} from './confirm-click.mjs';
-import {multiButton} from './creator-multi.mjs';
+import {multiButton,listLimits} from './creator-multi.mjs';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
 const button=(text,onclick)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;return b;};
 
@@ -51,7 +51,7 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
   fill();
   const more=el('details');more.open=!trader.stock.length;
   more.append(el('summary','','+ Dodaj przedmiot do towaru'),search(addSearch,v=>{addSearch=v;fill();}),catalog);
-  const many=multiButton(()=>({options:items.map(i=>[i.id,nameOf(i.id)]),taken:trader.stock.map(r=>r.itemId),
+  const many=multiButton(()=>({options:items.map(i=>[i.id,nameOf(i.id)]),taken:trader.stock.map(r=>r.itemId),limit:listLimits.shopStock-trader.stock.length,
    fields:[{key:'price',label:'Cena w złocie (puste = domyślna)',min:1,step:1,optional:true}],
    add:(ids,{price})=>{trader.stock.push(...ids.map(itemId=>({itemId,price:price??defaultPrice(itemId)})));changed();renderTraders();}}));
   traders.append(stock,many,more,button('🗑 Usuń handlarza',()=>{
