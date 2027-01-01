@@ -7,6 +7,46 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {characterRanking,publicCharacterProfile,rankingHandler} from '../src/character/ranking-http.mjs';
 import {setGmStat} from '../src/character/gm-stats.mjs';
+test('ranking pages keep numeric places, name order on ties and each member\'s guild logo',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const tag=randomUUID().slice(0,8),auth=new AuthService(pool),chars=new CharacterService(pool);
+  // 23 postacie z identycznym poziomem i punktami: o kolejności decyduje nazwa, a miejsc jest dość, by "10" i "2" się rozjechały jako tekst.
+  const prefixes=['Żbik','łoś','Ala','ala2','Ęki','zed'];
+  const made=[];
+  for(let i=0;i<23;i++){
+   const account=await auth.register('page_'+i+'_'+tag,'test-password');
+   made.push(await chars.create(account.id,{name:prefixes[i%prefixes.length]+String(i).padStart(2,'0')+' '+tag,raceId:'saiyan'}));
+  }
+  await pool.query('UPDATE characters SET level=900,experience=5 WHERE id=ANY($1)',[made.map(c=>c.id)]);
+  const logos=new Map();
+  // Dwie gildie z różnym logo, jedna tylko z grafiką (bez logo), reszta postaci bez gildii.
+  for(const [n,kind] of [[0,'logo'],[1,'logo'],[2,'art']]){
+   const {rows:[guild]}=await pool.query('INSERT INTO guilds(name,tag) VALUES($1,$2) RETURNING id',['Page '+n+' '+tag,n+tag.slice(0,4)]);
+   const sha=String(n+1).repeat(64);
+   await pool.query("INSERT INTO guild_images(guild_id,kind,sha256,bytes) VALUES($1,$2,$3,'x')",[guild.id,kind,sha]);
+   for(const c of made.filter((_,i)=>i%4===n)){
+    await pool.query('INSERT INTO guild_members(character_id,guild_id) VALUES($1,$2)',[c.id,guild.id]);
+    if(kind==='logo')logos.set(c.id,sha);
+   }
+  }
+  // Baza porządkuje nazwy własnym collation, więc wzorzec kolejności też pochodzi z niej.
+  const {rows:byName}=await pool.query('SELECT id FROM characters WHERE id=ANY($1) ORDER BY lower(name),id',[made.map(c=>c.id)]);
+  const first=await characterRanking(pool,{query:tag}),second=await characterRanking(pool,{query:tag,page:2});
+  const rows=[...first.rows,...second.rows];
+  assert.deepEqual([first.rows.length,second.rows.length,first.filtered],[20,3,'23']);
+  assert.deepEqual(rows.map(r=>r.id),byName.map(r=>r.id));
+  assert.deepEqual(rows.map(r=>r.rank),rows.map((_,i)=>String(Number(rows[0].rank)+i)));
+  for(const row of rows){
+   assert.deepEqual(Object.keys(row),['id','name','level','race_id','guild_id','guild_name','guild_tag','guild_logo','value','rank']);
+   assert.equal(row.guild_logo,logos.get(row.id)??null,row.name);
+   assert.equal(row.value,'5');
+  }
+  // Szukanie jednej postaci pokazuje jej miejsce w całym rankingu.
+  const own=await characterRanking(pool,{query:rows[21].name});
+  assert.deepEqual(own.rows,[rows[21]]);
+ }finally{await pool.end();}
+});
 test('global rankings preserve numeric ordering, global positions and public profile privacy',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
