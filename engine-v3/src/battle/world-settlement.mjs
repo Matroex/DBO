@@ -67,7 +67,7 @@ export async function settleWorldBattle(pool,{characterId,battleId,accountId,sto
    if(state.mode==='boss'&&!state.worldBoss&&state.outcome==='win'){
     if(kills.length!==1)throw Error('Invalid boss victory');
     const q=await c.query("INSERT INTO battle_records(character_id,revision_id,mode,outcome,rounds,result,created_at) VALUES($1,$2,'boss','win',0,$3::jsonb,$4) RETURNING id",[characterId,row.revision_id,JSON.stringify({enemyId:row.encounter_id,worldBattleId:row.id}),new Date(kills[0].at)]);
-    state.bossVictory=await registerBossVictory(c,{characterId,battleId:q.rows[0].id});
+    state.bossVictory=await registerBossVictory(c,{characterId,battleId:q.rows[0].id,equipment:context.snapshot?.equipment});
    }
    if(leveled&&state.status==='running')context=await buildContext(c,state,row);
    if(!step.pending||step.events===0)break;

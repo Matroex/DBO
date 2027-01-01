@@ -26,11 +26,12 @@ export async function characterRanking(pool,input){
   const alias=Object.hasOwn(counters,category)?counters[category]:null;
   const counterJoin=alias?" LEFT JOIN character_dashboard_metrics "+alias+" ON "+alias+".character_id=c.id AND "+alias+".metric='"+category+"'":"";
   const spiritJoin=category==='spirit'?" LEFT JOIN character_spirit_progress s ON s.character_id=c.id":"";
-  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.id AS guild_id,g.name AS guild_name,g.tag AS guild_tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=g.id AND i.kind='logo') AS guild_logo,(${metric})::text AS value,row_number() OVER (ORDER BY ${order},lower(c.name),c.id)::text AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY rank::bigint LIMIT 20 OFFSET $2`,[query,(page-1)*20]);
+  // Logo i teksty powstają dopiero dla zwracanej strony. Logo liczone dla całej tabeli zawyżało też szacowany koszt i włączało JIT.
+  const {rows}=await c.query(`WITH ranked AS (SELECT c.id,c.name,c.level,c.race_id,g.id AS guild_id,g.name AS guild_name,g.tag AS guild_tag,${metric} AS value,row_number() OVER (ORDER BY ${order},lower(c.name),c.id) AS rank FROM characters c${battleJoin}${counterJoin}${spiritJoin} LEFT JOIN guild_members m ON m.character_id=c.id LEFT JOIN guilds g ON g.id=m.guild_id WHERE c.deleted_at IS NULL) SELECT id,name,level,race_id,guild_id,guild_name,guild_tag,(SELECT sha256 FROM guild_images i WHERE i.guild_id=p.guild_id AND i.kind='logo') AS guild_logo,value::text AS value,rank::text AS rank FROM (SELECT * FROM ranked WHERE $1='' OR strpos(lower(name),lower($1))>0 ORDER BY ranked.rank LIMIT 20 OFFSET $2) p ORDER BY p.rank`,[query,(page-1)*20]);
   await c.query('COMMIT');return {category,page,pageSize:20,...counts,rows};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
-export async function publicCharacterProfile(pool,id,{loadMaps}={}){
+export async function publicCharacterProfile(pool,id,{loadMap}={}){
  if(typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw Error('invalid_request');
  // Profil czyta poza transakcją, więc id rewizji ustalamy raz dla wszystkich odczytów treści.
  const revisionId=await publishedRevisionId(pool);
@@ -44,8 +45,7 @@ export async function publicCharacterProfile(pool,id,{loadMaps}={}){
  const worn=equipped.flatMap(row=>definitions.has(row.definition_id)?[{...row,data:definitions.get(row.definition_id)}]:[]);
  const rules=worn.length?await loadItemViewRules(pool,revisionId):{};
  const {map_id:mapId,...shown}=profile;
- const maps=mapId&&loadMaps?await loadMaps():[];
- shown.location=maps.find(m=>m.id===mapId)?.name??null;
+ shown.location=(mapId&&loadMap?await loadMap(pool,mapId):null)?.name??null;
  // shortcut: „najsilniejsze” = największe bazowe obrażenia, potem poziom; ulepszenia technik nie są liczone.
  const {rows:known}=await pool.query("SELECT t.technique_id AS id,t.level,t.from_book,d.data,a.kind AS ascension FROM character_techniques t LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY COALESCE((d.data->>'baseDamage')::numeric,0) DESC,t.level DESC,t.technique_id",[id,revisionId]);
  shown.techniques=known.filter(t=>t.from_book||raceAllowed(t.data,profile.race_id)).slice(0,5).map(t=>({id:t.id,level:t.level,name:t.data.name+(t.ascension==='divine'?' (Boska)':''),formId:t.data.formId,...(t.ascension==='divine'?{divine:true}:{})}));
@@ -92,7 +92,7 @@ function cachedRanking(pool){
   return next.result;
  };
 }
-export function rankingHandler(auth,pool,{loadMaps}={}){
+export function rankingHandler(auth,pool,{loadMap}={}){
  const ranking=cachedRanking(pool);
  return async(req,path)=>{
   const profileMatch=/^\/api\/v1\/community\/profile\/([0-9a-f-]{36})$/i.exec(path);
@@ -102,7 +102,7 @@ export function rankingHandler(auth,pool,{loadMaps}={}){
   if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   if(!token||!await auth.authenticate(token))return {status:401,body:{error:'unauthorized'}};
-  if(profileMatch||guildMatch){try{return {status:200,body:profileMatch?await publicCharacterProfile(pool,profileMatch[1],{loadMaps}):await publicGuild(pool,guildMatch[1])};}catch(e){if(e.message==='not_found')return {status:404,body:{error:e.message}};if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}}
+  if(profileMatch||guildMatch){try{return {status:200,body:profileMatch?await publicCharacterProfile(pool,profileMatch[1],{loadMap}):await publicGuild(pool,guildMatch[1])};}catch(e){if(e.message==='not_found')return {status:404,body:{error:e.message}};if(e.message==='invalid_request')return {status:400,body:{error:e.message}};throw e;}}
   let input;
   try{
    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))throw Error();

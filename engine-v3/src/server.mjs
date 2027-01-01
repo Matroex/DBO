@@ -235,6 +235,7 @@ const worldEditorAssets=new Map([
  ['/creator-shell.mjs',['../public/creator-shell.mjs','text/javascript; charset=utf-8']],
  ['/creator-save.mjs',['../public/creator-save.mjs','text/javascript; charset=utf-8']],
  ['/creator-gallery.mjs',['../public/creator-gallery.mjs','text/javascript; charset=utf-8']],
+ ['/creator-multi.mjs',['../public/creator-multi.mjs','text/javascript; charset=utf-8']],
  ['/creator-sections.mjs',['../public/creator-sections.mjs','text/javascript; charset=utf-8']],
  ['/creator-medals.mjs',['../public/creator-medals.mjs','text/javascript; charset=utf-8']],
  ['/creator-particles.mjs',['../public/creator-particles.mjs','text/javascript; charset=utf-8']],
@@ -265,6 +266,7 @@ const worldEditorAssets=new Map([
  ['/travel-order-form.mjs',['../public/travel-order-form.mjs','text/javascript; charset=utf-8']],
  ['/json-form.mjs',['../public/json-form.mjs','text/javascript; charset=utf-8']],
  ['/world-walk.mjs',['../public/world-walk.mjs','text/javascript; charset=utf-8']],
+ ['/world-redraw.mjs',['../public/world-redraw.mjs','text/javascript; charset=utf-8']],
  ['/world-movement.mjs',['../src/battle/world-movement.mjs','text/javascript; charset=utf-8']],
  ['/creator',['../public/content-studio.html','text/html; charset=utf-8']],
  ['/world-visual.mjs',['../src/client/world-visual.mjs','text/javascript; charset=utf-8']],
@@ -302,7 +304,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const pvpMap=service?pvpMapHandler(service,pool):null;
  const guildArt=service?guildArtHandler(service,pool):null;
  const gmCharacterTools=service?gmCharacterToolsHandler(service,pool):null;
- const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await /** @type {any} */(worldAdapters)?.loadMaps?.()??[]}):null;
+ // Profil pokazuje nazwę także mapy bez zatwierdzonej geometrii, więc inspectMap, nie loadMap.
+ const ranking=service?rankingHandler(service,pool,{loadMap:async(c,id)=>await /** @type {any} */(worldAdapters)?.inspectMap?.(c,id)??null}):null;
  const market=service?marketHandler(service,pool):null;
  const cards=service?cardsHandler(service,pool):null;
  const cardPlay=service?cardPlayHandler(service,pool):null;
@@ -334,7 +337,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const dragonService=service?new DragonBallService(pool,{loadMaps:worldAdapters?.loadMaps,loadMap:worldAdapters?.loadMap}):null;
  const dragonBalls=dragonService?dragonBallHandler(service,dragonService):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap,dragonBalls:worldAdapters.loadMaps?dragonService:null})):null;
- const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,loadMap:worldAdapters.loadMap})):null;
+ const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,mapNames:worldAdapters.mapNames,loadMap:worldAdapters.loadMap})):null;
  const shop=worldAdapters?.loadMap?shopHandler(service,new ShopService(pool,{loadMap:worldAdapters.loadMap})):null;
  const forge=worldAdapters?.loadMap?forgeHandler(service,new ForgeService(pool,{loadMap:worldAdapters.loadMap})):null;
  const hunterService=worldAdapters?.loadMap?new HunterService(pool,{loadMap:worldAdapters.loadMap}):null;

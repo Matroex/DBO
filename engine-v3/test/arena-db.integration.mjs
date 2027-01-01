@@ -61,3 +61,31 @@ test('arena selection, match authorization, replay and limits',async()=>{
   assert.equal((await arenaSelection(pool,accounts[0].id,a.id)).fights,10);
  }finally{await pool.end();}
 });
+// [T-068] Premia chwały pochodzi z tego samego snapshotu, którym liczona jest walka.
+test('arena win adds equipped gloryBonus and reads each fighter state once',async t=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const auth=new AuthService(pool),chars=new CharacterService(pool),suffix=randomUUID().slice(0,8);
+  const accounts=await Promise.all(['a','b'].map(x=>auth.register('glory_'+x+'_'+suffix,'test-password')));
+  const [a,b]=await Promise.all(accounts.map((p,i)=>chars.create(p.id,{name:'Glory '+suffix+' '+i,raceId:'saiyan'})));
+  // Ogromna przewaga atakującego: wynik walki nie zależy od losowania.
+  await pool.query("INSERT INTO character_stats(character_id,stat_id,value) SELECT $1,s,1000000 FROM unnest(ARRAY['strength','speed','endurance','intelligence','ki']) s ON CONFLICT(character_id,stat_id) DO UPDATE SET value=excluded.value",[a.id]);
+  const {rows:[item]}=await pool.query("SELECT d.data->'qualityIds'->>0 AS quality FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind='item' AND d.definition_id='pvp-myth-beerus-zbroja'");
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot,attributes) VALUES($1,'pvp-myth-beerus-zbroja',$2,1,'pvp:zbroja',$3::jsonb)",[a.id,item.quality,JSON.stringify({plans:[['gloryBonus',7,0]]})]);
+  const {day}=await arenaSelection(pool,accounts[0].id,a.id);
+  await pool.query('UPDATE arena_selections SET opponents=$2::uuid[] WHERE character_id=$1 AND day=$3',[a.id,[b.id],day]);
+  const sql=[];
+  const counted={connect:async()=>{const c=await pool.connect();return {query:(text,values)=>{sql.push(text);return c.query(text,values);},release:()=>c.release()};}};
+  const result=await fightArena(counted,accounts[0].id,a.id,{opponentId:b.id,operationId:randomUUID()});
+  assert.equal(result.outcome,'win');
+  const times=result.doubleWin?2n:1n;
+  assert.deepEqual(result.fame,{player:((10n+7n)*times).toString(),opponent:'-10'});
+  assert.equal((await readDashboardMetrics(pool,a.id)).fame,(500n+BigInt(result.fame.player)).toString());
+  assert.equal((await readDashboardMetrics(pool,b.id)).fame,'490');
+  const {rows:[wins]}=await pool.query("SELECT value::text FROM medal_counters WHERE character_id=$1 AND metric='pvp_wins'",[a.id]);
+  assert.equal(wins.value,times.toString());
+  const states=sql.filter(text=>text.includes('AS zenkai')).length;
+  t.diagnostic('queries='+sql.length+' characterStateReads='+states+' fame='+JSON.stringify(result.fame));
+  assert.equal(states,2);
+ }finally{await pool.end();}
+});

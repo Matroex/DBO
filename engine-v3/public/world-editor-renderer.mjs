@@ -1804,9 +1804,15 @@ function drawSerpent(ctx,map,x,y,id){
   }ctx.restore()
  }
  const waterCells=new WeakMap();
- function drawWater(ctx,map,t){
+ // Co trzeci kafel wody dostaje falę; mapa bez takiego kafla nie ma czego animować.
+ function waves(map){
   let cells=waterCells.get(map.terrain);
   if(!cells){cells=[];map.terrain.tiles.forEach((id,i)=>{if(['water','namekWater'].includes(palette[id]?.group)&&i%3===0)cells.push(i)});waterCells.set(map.terrain,cells)}
+  return cells;
+ }
+ const hasWater=map=>valid(map)&&waves(map).length>0;
+ function drawWater(ctx,map,t){
+  const cells=waves(map);
   ctx.save();ctx.fillStyle='rgba(189,244,249,.32)';
   for(const i of cells){const phase=t*.0015+i*4;ctx.fillRect((i%map.sizeX)*32+10+Math.sin(phase)*4,Math.floor(i/map.sizeX)*32+16,4+Math.cos(phase)*3,1)}
   ctx.restore()
@@ -1824,5 +1830,5 @@ function drawSerpent(ctx,map,x,y,id){
    art: 'assets/ui/map-editor/ploty/' + finish + '-' + shape + '.png'
   }))
  );
- globalThis.DBIEditorTerrain={realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
+ globalThis.DBIEditorTerrain={hasWater,realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
 })();

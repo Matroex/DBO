@@ -25,6 +25,26 @@ async function confirmTwice(locator){
  // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
  await element.click({timeout:2000}).catch(()=>locator.click());
 }
+// Zegar areny zmienia tylko przycisk z cooldownem: wiersze i przyciski zostają te same, więc klik nie ginie.
+async function checkArenaCountdown(page,opponent){
+ const view={self:{rank:1,fame:'500'},refreshes:5,refreshLimit:5,fights:0,fightLimit:10,
+  opponents:[{...opponent,cooldown_seconds:3},{...opponent,id:randomUUID(),name:'Rywal gotowy'}]};
+ await page.route('**/arena',route=>route.fulfill({json:view}));
+ await page.locator('#arenaReload').click();
+ await page.locator('#arenaOpponents').getByText('Rywal gotowy',{exact:false}).waitFor();
+ const buttons=page.locator('#arenaOpponents .dbi-arena-fight');
+ const [waiting,ready]=[await buttons.nth(0).elementHandle(),await buttons.nth(1).elementHandle()];
+ assert.equal(await waiting.isDisabled(),true);
+ const first=await waiting.textContent();
+ await page.waitForFunction(([button,text])=>button.textContent!==text,[waiting,first]);
+ await page.waitForFunction(button=>!button.disabled&&button.textContent==='Walcz',waiting,{timeout:8000});
+ assert.equal(await waiting.evaluate(button=>button.isConnected),true,'countdown must not replace the button');
+ assert.equal(await ready.evaluate(button=>button.isConnected),true,'ready row must not be rebuilt');
+ // Limit losowań trzyma się także po tym, jak wspólny render() włączy wszystkie przyciski.
+ await page.locator('#arenaDraw').evaluate(button=>{button.disabled=false;});
+ await page.waitForFunction(()=>document.getElementById('arenaDraw').disabled);
+ await page.unroute('**/arena');
+}
 // Rozstrzygnięty turniej udajemy na poziomie odpowiedzi HTTP: liczy się to, co strona robi ze spóźnioną i nieudaną odpowiedzią.
 async function checkTournamentLateResponses(page){
  const a={id:'00000000-0000-4000-8000-000000000001',name:'Pierwszy',level:1},b={id:'00000000-0000-4000-8000-000000000002',name:'Drugi',level:1};
@@ -374,7 +394,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Statystyki',exact:true}).click();
   await page.locator('#statsBase .dbi-stat-row').first().waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
+  // Znajomi własnego profilu przychodzą z profilem publicznym; drugie zapytanie o nich liczyło ich od nowa.
+  const profileRequests=[],recordProfile=request=>{if(/\/community\/profile\/|\/friends$/.test(request.url()))profileRequests.push(request.url().endsWith('/friends')?'friends':'profile');};
+  page.on('request',recordProfile);
+  const profileLoaded=page.waitForResponse(response=>response.url().includes('/community/profile/'));
   await page.getByRole('button',{name:'Profil Postaci',exact:true}).click();
+  await profileLoaded;
+  page.off('request',recordProfile);
+  assert.deepEqual([...new Set(profileRequests)],['profile']);
   await page.locator('#profileEquipment .profile-eq-slot').first().waitFor({state:'visible'});
   // Profil przerysowuje się po dociągnięciu danych z serwera, więc pytamy o element z aktualnej strony.
   await page.waitForFunction(()=>/profile-gold-silhouette/.test(getComputedStyle(document.querySelector('.profile-worn .eq-doll')).backgroundImage));
@@ -433,6 +460,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await match.locator('#storyFame').textContent(),/5 sławy/);
   await match.getByRole('button',{name:'Zamknij',exact:true}).click();
   await page.unroute('**/arena');
+  await checkArenaCountdown(page,duelOpponent);
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});
@@ -580,6 +608,22 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#manualTowerStart').click();
   await page.keyboard.down('w');
   try{await moving;}finally{await page.keyboard.up('w');}
+  // [T-056] Przy wolnym łączu paczka ma 16 ticków, a gdy stan z serwera pokazuje zamach bossa, 10. Zamach dopisujemy do odpowiedzi.
+  const stepPath='**/world-battle/dungeon-step',batches=[];let windup=false;
+  await page.route(stepPath,async route=>{
+   const response=await route.fetch(),body=await response.json(),marked=windup;
+   batches.push({ticks:route.request().postDataJSON().inputs.length,marked});
+   if(marked)body.battle.manualTower.foes.find(foe=>foe.boss).windupMs=500;
+   await sleep(500);await route.fulfill({response,json:body});
+  });
+  const until=async done=>{for(let i=0;i<150&&!done();i++)await sleep(100);assert.ok(done(),'paczki: '+JSON.stringify(batches));};
+  await until(()=>batches.some(b=>b.ticks===16));
+  windup=true;
+  // Pierwsza oznaczona paczka poszła jeszcze po odpowiedzi bez zamachu; kolejne są już skrócone.
+  await until(()=>batches.filter(b=>b.marked).length>=4);
+  assert.deepEqual(batches.filter(b=>b.marked).slice(1,4).map(b=>b.ticks),[10,10,10]);
+  // Czekamy na opóźnioną paczkę: zdjęcie trasy w jej trakcie kończy ją dwa razy.
+  await page.unrouteAll({behavior:'wait'});
   await page.locator('#battleStop').click();
 
   await page.goto(base+'/world-editor-lab');

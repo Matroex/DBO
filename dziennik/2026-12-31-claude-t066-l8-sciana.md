@@ -1,0 +1,4 @@
+# [T-066] Chodzenie w ścianę nie wysyła już 4 żądań na sekundę
+Harness: engine-v3/test/wall-walk.test.mjs
+Nauka: gdy przewidziany krok stoi w miejscu, klient i tak musi co `wallProbeMs` (2 s) wysłać żądanie, bo tą drogą dostaje pozycję zmienioną na serwerze; całkowite wyciszenie zostawiało go ze starą pozycją. Czas ostatniego kroku rusza tylko po wysłaniu żądania (`walkPace`), inaczej po postoju nie ma krótkiego kroku, który dosuwa do ściany. Koszt: przy ścianie zmiana po stronie serwera dochodzi po ok. 2 s zamiast 0,25 s (decyzja orkiestratora, użytkownik może ją zmienić przed scaleniem).
+Zrobione: decyzja o kroku w `walkPace` (`src/client/movement-input.mjs`), test, `npm test`, przeglądarka na osobnym stosie: 20 s w ścianę to 10 żądań (stara pętla w teście: 81), pozycja zmieniona w bazie doszła w trakcie trzymania klawisza, portal przy ścianie przenosi po `E`. Nie sprawdzone: dotykowy pad na telefonie.
