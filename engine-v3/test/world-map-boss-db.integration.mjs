@@ -6,6 +6,9 @@ import {equipItem} from '../src/inventory/equipment.mjs';
 import {worldMapHandler} from '../src/battle/world-map-http.mjs';
 import {registerBossVictory} from '../src/battle/boss-victories.mjs';
 import {startWorldBattle} from '../src/battle/world-repository.mjs';
+import {WorldService} from '../src/battle/world-service.mjs';
+import {buildWorldStart,buildWorldContext} from '../src/battle/world-adapters.mjs';
+import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 
 test('boss availability follows worn gear and reads the character state once per request',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -56,5 +59,31 @@ test('boss availability follows worn gear and reads the character state once per
   for(let used=2;used<=rules.maxWins+5;used++)assert.deepEqual(await victory(),{replayed:false,used,limit:rules.maxWins+5});
   await assert.rejects(victory(),/Daily boss victory limit/);
   await assert.rejects(start(),/Daily boss victory limit/);
+ }finally{await pool.end();}
+});
+
+test('a real boss fight reuses its player snapshot for the daily limit and keeps the gear bonus',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const one=async(sql,...args)=>(await pool.query(sql,args)).rows[0];
+  const revisionId=(await one("SELECT id FROM content_revisions WHERE status='published'")).id;
+  const rules=(await one("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='boss_daily'",revisionId)).data;
+  const accountId=(await one("INSERT INTO accounts(login,password_hash) VALUES($1,'test') RETURNING id",'boss_'+randomUUID())).id;
+  const id=(await one("INSERT INTO characters(account_id,name,race_id,slot,level) VALUES($1,$2,'saiyan',0,500) RETURNING id",accountId,'Boss'+randomUUID().slice(0,8))).id;
+  for(const stat of ['strength','speed','endurance','intelligence','ki'])await pool.query('INSERT INTO character_stats(character_id,stat_id,value) VALUES($1,$2,1000000)',[id,stat]);
+  const shirt=(await one("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot,attributes) VALUES($1,'starter-blue-kimono','common',1,1,$2::jsonb) RETURNING id",id,JSON.stringify({lost:[['bossDailyLimit',5,0]]}))).id;
+  const client=await pool.connect();
+  try{await client.query('BEGIN');await equipItem(client,{characterId:id,itemId:shirt,revisionId,set:'main',slot:'zbroja'});await client.query('COMMIT');}finally{client.release();}
+
+  let stateReads=0,ruleReads=0;
+  const counted={query:(text,values)=>pool.query(text,values),connect:async()=>{const c=await pool.connect();return {query:(text,values)=>{if(/AS worn,/.test(text))stateReads++;if(/'boss_daily'/.test(text))ruleReads++;return c.query(text,values);},release:()=>c.release()};}};
+  const service=new WorldService(counted,{buildStart:(c,args)=>buildWorldStart(c,args,Date.now()-60000),buildContext:(c,s,r)=>buildWorldContext(c,s,r,()=>.5),calculateKill:(c,r,k)=>calculateWorldKill(c,r,k,()=>.99)});
+  const battle=await service.start(accountId,id,'centralforest:boss');
+  assert.deepEqual({stateReads,ruleReads},{stateReads:1,ruleReads:1},'start');
+  stateReads=0;
+  const done=await service.settle(accountId,id,battle.id);
+  assert.deepEqual(done.state.bossVictory,{replayed:false,used:1,limit:rules.maxWins+5});
+  // One read for the fight itself and one for the reward of the kill; the daily limit adds none.
+  assert.equal(stateReads,2,'settlement');
  }finally{await pool.end();}
 });

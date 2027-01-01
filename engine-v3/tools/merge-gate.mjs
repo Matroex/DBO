@@ -16,9 +16,21 @@ const expectedChecks=paths=>[
  ...paths.some(path=>/^engine-v3\/|^\.github\/workflows\/engine-v3-db\.yml$/.test(path))?['schema']:[]
 ];
 
+// A harness pull request (docs/agents/orchestration.md, „Bez powtórek”). New test files alone do not make one.
+const harnessPath=/^(AGENTS|CLAUDE|GLOSSARY)\.md$|^docs\/(adr|agents)\/|^\.claude\/|^\.github\/workflows\/|^engine-v3\/(tools\/|(eslint\.config\.mjs|eslint-suppressions\.json|typecheck-baseline\.json|package\.json)$|tsconfig)/;
+// `previous` is the old name of a renamed file: a test moved out of test/ still counts.
+export const isHarness=files=>files.some(({path,previous,changeType})=>
+ !(changeType==='ADDED'&&path.endsWith('.test.mjs'))&&
+ [path,previous].some(name=>name&&(harnessPath.test(name)||changeType!=='ADDED'&&name.startsWith('engine-v3/test/'))));
+
+// A line that reports a run: not the unfilled `<...>` template and not „nie uruchomiono”.
+const interrogateReport=/^[ \t]*(?:[-*][ \t]+)?[*`]*interrogate[*`]*:[*`]*[ \t]*(?![*`]*(?:<|nie urucho|nie urucha|pominię|n\/a|brak czasu|(?:brak|-+)\.?[ \t\r]*$))[^ \t\r\n*`]/im;
+
 // What must hold before a review starts: a score given without it goes stale and the PR is reviewed twice (#127, #129).
 export function unready(pr){
  const problems=[];
+ // A file the gate does not see could be a changed test or rule.
+ if(pr.files.length!==pr.changedFiles)problems.push('Lista plików jest niepełna ('+pr.files.length+' z '+pr.changedFiles+').');
  if(pr.state!=='OPEN'||pr.isDraft)problems.push('PR nie jest otwarty albo jest szkicem.');
  if(pr.baseRefName!=='Enginev3')problems.push('Baza to '+pr.baseRefName+', a nie Enginev3.');
  if(pr.mergeStateStatus!=='CLEAN')problems.push('mergeStateStatus: '+pr.mergeStateStatus+', potrzeba CLEAN.');
@@ -45,12 +57,20 @@ export function refusals(pr){
   if(score<8||score>10)problems.push('Ostatnia niezależna ocena to '+score+'/10, potrzeba co najmniej 8.');
   if(!(last.match(/\b[0-9a-f]{7,40}\b/g)??[]).some(sha=>pr.headRefOid.startsWith(sha)))
    problems.push('Ostatnia ocena nie dotyczy obecnego head '+pr.headRefOid.slice(0,8)+': potrzebne nowe review.');
+  // PR 191 was merged without it. The script sees only the report, not whether the review ran.
+  if(isHarness(pr.files)&&!interrogateReport.test(last))
+   problems.push('PR harnessu: komentarz z ostatnią oceną potrzebuje linii „interrogate: <kto atakował i wynik>”.');
  }
  return problems;
 }
 
 // How many commits of Enginev3 the head lacks.
 export const behindBy=(gh,head)=>JSON.parse(gh('api','repos/{owner}/{repo}/compare/Enginev3...'+head)).behind_by;
+
+// `gh pr view` lists at most 100 files (PR 184 had 774), so they come from the paged endpoint, which stops at 3000.
+export const prFiles=(gh,number)=>gh('api','--paginate','repos/{owner}/{repo}/pulls/'+number+'/files','--jq',
+ '.[]|{path:.filename,previous:.previous_filename,changeType:(.status|ascii_upcase)}')
+ .split('\n').filter(Boolean).map(line=>JSON.parse(line));
 
 // A checkout that was not updated runs an older gate, without the conditions added since (#121 was merged that way).
 export const staleGate=(gh,source)=>{
@@ -65,7 +85,8 @@ function checked(number,gh,source,refused,problemsOf){
   return;
  }
  const pr=JSON.parse(gh('pr','view',number,'--json',
-  'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,files'));
+  'state,isDraft,baseRefName,mergeStateStatus,headRefOid,statusCheckRollup,comments,reviews,changedFiles'));
+ pr.files=prFiles(gh,number);
  // Asked last, right before the merge. shortcut: another merge in these seconds passes, so merge one at a time.
  pr.behindBy=behindBy(gh,pr.headRefOid);
  const problems=problemsOf(pr);

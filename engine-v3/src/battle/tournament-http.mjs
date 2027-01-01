@@ -62,12 +62,16 @@ export async function tournamentView(pool,accountId,id,{clock:tournamentTime=tou
   const {rows:[published]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
   if(!published)throw Error('missing_content');
   const {tournament:current}=await loadCompetitiveRules(c,published.id);
-  const categories=await Promise.all(Object.entries(tournamentCategories).map(async([category,rules])=>{
+  // Kategorie zwykle mają tę samą rewizję: w obrębie żądania każdą czytamy raz.
+  const rulesByRevision=new Map([[published.id,current]]),categories=[];
+  for(const [category,rules] of Object.entries(tournamentCategories)){
    const t=rows.find(r=>r.category===category);
    const entrants=entrantsToday.filter(r=>r.category===category).map(r=>({id:r.character_id,name:r.name,level:r.level}));
-   const revisionId=t?.revision_id??published.id,config=t? (await loadCompetitiveRules(c,revisionId)).tournament:current;
-   return {category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),id:t?.id??null,entrants,finished:Boolean(t?.finished_at),winner:t?.winner??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity};
-  }));
+   const revisionId=t?.revision_id??published.id;
+   let config=rulesByRevision.get(revisionId);
+   if(!config)rulesByRevision.set(revisionId,config=(await loadCompetitiveRules(c,revisionId)).tournament);
+   categories.push({category,...rules,...config.categories[category],revisionId,fee:String(config.fee),goldReward:String(config.goldReward),id:t?.id??null,entrants,finished:Boolean(t?.finished_at),winner:t?.winner??null,finishedAt:t?.finished_at??null,canEnroll:clock.phase==='open'&&!enrollment&&!t?.finished_at&&self.level>=rules.min&&self.level<=rules.max&&entrants.length<tournamentCapacity});
+  }
   const {rows:history}=await c.query(`SELECT t.day::text,t.category,t.id,${winnerColumn},t.finished_at FROM tournaments t JOIN tournament_entrants e ON e.tournament_id=t.id WHERE e.character_id=$1 AND t.finished_at IS NOT NULL ORDER BY t.day DESC LIMIT 30`,[id]);
   const {rows:[wallet]}=await c.query("SELECT balance::text FROM wallets WHERE character_id=$1 AND currency_id='gold'",[id]);
   await c.query('COMMIT');return {...clock,level:self.level,enrollment,categories,history,gold:wallet?.balance??'0',fee:String(current.fee),goldReward:String(current.goldReward),capacity:tournamentCapacity};

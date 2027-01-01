@@ -6,6 +6,7 @@ import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
 import {declareWar,settleGuildWars} from '../src/character/guild-wars.mjs';
 import {fightOnMap} from '../src/battle/pvp-map.mjs';
+import {changeGuildMember} from '../src/character/guild-members.mjs';
 
 // 40P01: rozliczenie wojny blokuje wiersze postaci (klucz obcy poczty), a walka PvP blokuje je w drugą stronę i pisze wiersz wojny.
 test('duel and expired-war settlement never deadlock and settlement happens exactly once',async()=>{
@@ -136,6 +137,32 @@ test('duel and expired-war settlement never deadlock and settlement happens exac
    assert.equal(settleCount,2);
    assert.equal(fightResult.war,null);
    assert.equal((await warMails()).length,7,'po jednym raporcie z każdej wojny dla każdego adresata');
+  }
+  // 4. Samotny lider rozwiązuje gildię, a w tym czasie mija jej wojna. Rozliczenie nie może czekać na lidera z zablokowanym wierszem wojny,
+  // bo usunięcie gildii kaskaduje na ten wiersz (dlatego SAVEPOINT i NOWAIT w settleEndedWars).
+  {
+   const solo=await make('gwdf_f'),rival=await make('gwdf_g');
+   const gw=await guild('W'+s,solo,[solo]);await guild('V'+s,rival,[rival]);
+   await declareWar(pool,solo.account.id,solo.hero.id,{tag:'V'+s});
+   let resume;const gate=new Promise(done=>resume=done);gates.push(resume);let atDelete;
+   const reached=new Promise(done=>atDelete=done);
+   const paused={connect:async()=>{const client=await pool.connect();return {release:()=>client.release(),query:async(sql,args)=>{
+    if(sql.startsWith('DELETE FROM guilds')){atDelete();await gate;}
+    return client.query(sql,args);
+   }};}};
+   const leaving=timeout(changeGuildMember(paused,solo.account.id,solo.hero.id,{action:'leave'}),8000,'rozwiązanie gildii wisi');
+   leaving.catch(()=>{});
+   await timeout(reached,4000,'rozwiązanie gildii nie doszło do usunięcia');
+   await pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1 AND status='active'",[gw]);
+   let settled=false;
+   const settling=timeout(settleGuildWars(pool).finally(()=>{settled=true;}),8000,'rozliczenie 4 wisi');
+   settling.catch(()=>{});
+   await timeout((async()=>{while(!settled&&!(await lockWait()))await new Promise(next=>setTimeout(next,20));})(),4000,'rozliczenie 4 ani nie czeka, ani się nie skończyło');
+   assert.equal(settled,false,'rozliczenie czeka na lidera, nie pomija wojny');
+   resume();
+   const [,settleCount]=await settledPair(leaving,settling);
+   assert.equal(settleCount,0,'wojna znika razem z gildią');
+   assert.equal((await pool.query('SELECT 1 FROM guilds WHERE id=$1',[gw])).rowCount,0);
   }
  }finally{for(const open of gates)open();await pool.end();}
 });
