@@ -1,4 +1,5 @@
 import {confirmClick} from './confirm-click.mjs';
+import {multiButton} from './creator-multi.mjs';
 import {saveSections} from './creator-save.mjs';
 import {raceLabels} from './race-labels.mjs';
 // Zakładki kreatora jak w main: questy i dialogi, moby i bossowie, przedmioty na mapie.
@@ -330,14 +331,20 @@ export function createContentTabs(app){
    field('Rasa',r.race??'',v=>redo(()=>{promote();if(v)r.race=v;else delete r.race;}),{choices:[['','Wszystkie rasy'],...Object.entries(raceLabels)]}),
    button('Usuń nagrodę',()=>redo(()=>{promote();s.rewards.splice(i,1);}),{className:'danger'}))),
    ...list.filter(r=>r.type!=='none').map(r=>help(rewardPreview(r,id=>[...ofKind('item'),...ofKind('technique')].find(d=>d.id===id)?.data.name??id))),
-   row(button('+ Dodaj nagrodę',()=>redo(()=>{promote();s.rewards.push({type:'gold',amount:1});}),{disabled:list.length>=100})));
+   row(button('+ Dodaj nagrodę',()=>redo(()=>{promote();s.rewards.push({type:'gold',amount:1});}),{disabled:list.length>=100}),
+    list.length<100&&multiButton(()=>({options:named(ofKind('item')),taken:list.filter(r=>r.type==='item').map(r=>r.item),limit:100-list.length,
+     fields:[{key:'amount',label:'Ilość',value:1,min:1,step:1}],
+     add:(ids,{amount})=>redo(()=>{promote();s.rewards.push(...ids.map(item=>({type:'item',item,amount})));})}),'+ Dodaj wiele nagród-przedmiotów')));
  }
  function itemFields(s){
   return h('div',{},h('h4',{textContent:'Dodatkowe wymagane przedmioty'}),...(s.additionalItems??[]).map((r,i)=>row(
    field('Przedmiot',r.itemId,v=>{r.itemId=v;touchQuest();},{choices:choose(named(ofKind('item')))}),
    field('Ilość',r.quantity,v=>{r.quantity=v;touchQuest();},{type:'number',min:1}),
    button('Usuń wymaganie',()=>redo(()=>{s.additionalItems.splice(i,1);if(!s.additionalItems.length)delete s.additionalItems;}),{className:'danger'}))),
-   row(button('+ Dodaj wymagany przedmiot',()=>redo(()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});}))));
+   row(button('+ Dodaj wymagany przedmiot',()=>redo(()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});})),
+    multiButton(()=>({options:named(ofKind('item')),taken:(s.additionalItems??[]).map(r=>r.itemId),
+     fields:[{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
+     add:(ids,{quantity})=>redo(()=>{(s.additionalItems??=[]).push(...ids.map(itemId=>({itemId,quantity})));})}))));
  }
  function pointFields(s,i){
   const map=mapOf(s.mapId);
@@ -512,7 +519,10 @@ export function createContentTabs(app){
     number('Szansa (%)',r.chancePct,(d,v)=>{d.drops[i].chancePct=v;},{max:100}),
     number('Ilość',r.quantity,(d,v)=>{d.drops[i].quantity=v;},{min:1}),
     button('Usuń z łupów',()=>redraw(d=>{d.drops.splice(i,1);}),{className:'danger'}))),
-   Array.isArray(drops)&&row(button('+ Dodaj przedmiot',()=>redraw(d=>{d.drops.push({itemId:'',quantity:1,chancePct:100});}))),
+   Array.isArray(drops)&&row(button('+ Dodaj przedmiot',()=>redraw(d=>{d.drops.push({itemId:'',quantity:1,chancePct:100});})),
+    multiButton(()=>({options:named([...ofKind('item'),...particleRows()]),taken:drops.map(r=>r.itemId),
+     fields:[{key:'chancePct',label:'Szansa (%)',value:100,min:0,max:100},{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
+     add:(ids,{chancePct,quantity})=>redraw(d=>{d.drops.push(...ids.map(itemId=>({itemId,quantity,chancePct})));})}))),
    note,row(saveEnemy,discard)));
   return card;
  }

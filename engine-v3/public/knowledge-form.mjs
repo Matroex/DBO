@@ -1,5 +1,6 @@
 // Kreator → Baza wiedzy: słowa zamiast szans, opisy działów, ukrywanie i ręczne nadpisanie słowa.
 // `items` i `enemies` to pary [id, nazwa], `sources` to źródła przedmiotów z tymi samymi kluczami co serwer.
+import {multiButton} from './creator-multi.mjs';
 const sectionLabels={items:'Opis działu Przedmioty',enemies:'Opis działu Potwory',common:'Opis działu Łup wspólny',races:'Opis działu Rasy',techniques:'Opis działu Techniki',bonuses:'Opis działu Bonusy'};
 export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=[],depts={},onChange=()=>{}}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
@@ -13,14 +14,14 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=
   s.value=value;s.onchange=()=>{write(s.value);changed();};return s;
  };
  const field=(label,input)=>{const wrap=el('label',label);wrap.append(input);return wrap;};
- function list(title,rows,cells,fresh){
+ function list(title,rows,cells,fresh,many){
   const box=el('details'),summary=el('summary'),body=el('div');
   const render=()=>{
    summary.textContent=title+' ('+rows.length+')';
    body.replaceChildren(...rows.map((row,i)=>{
     const line=el('div');line.className='bar';
     line.append(...cells(row,i),button('Usuń',()=>{rows.splice(i,1);render();changed();}));return line;
-   }),button('+ Dodaj',()=>{const row=fresh();if(row===undefined)return;rows.push(row);render();changed();}));
+   }),button('+ Dodaj',()=>{const row=fresh();if(row===undefined)return;rows.push(row);render();changed();}),...(many?[multiButton(()=>many(render))]:[]));
   };
   render();box.append(summary,body);return box;
  }
@@ -37,7 +38,8 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=
   const area=el('textarea');area.rows=2;area.maxLength=2000;area.value=data.texts[key]??'';
   area.oninput=()=>{data.texts[key]=area.value;changed();};return field(label,area);
  });
- const idList=(title,key,options)=>list(title,data[key],(id,i)=>[select(title,options,id,v=>data[key][i]=v)],()=>options.find(([v])=>!data[key].includes(v))?.[0]);
+ const idList=(title,key,options)=>list(title,data[key],(id,i)=>[select(title,options,id,v=>data[key][i]=v)],()=>options.find(([v])=>!data[key].includes(v))?.[0],
+  key==='hiddenItems'?render=>({options,taken:data[key],add:ids=>{data[key].push(...ids);render();changed();}}):undefined);
  const hiddenSources=list('Ukryte źródła',data.hiddenSources,row=>[
   field('Źródło',select('Źródło',sources,row.source,v=>row.source=v)),
   field('Przedmiot',select('Przedmiot',[['','każdy'],...items],row.item,v=>row.item=v))

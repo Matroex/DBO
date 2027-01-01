@@ -2,6 +2,7 @@
 // polem (select albo input z listą), więc logika edytorów zostaje bez zmian.
 import {editorArtUrl,renderMapPreview} from '/world-editor-canvas.mjs';
 import {itemCategories,itemCategoryLabels} from '/item-categories.mjs';
+import {setPickContext} from '/creator-multi.mjs';
 
 export const artUrl=editorArtUrl;
 export const defaultPortrait='/engine-art/ui/moby/przeciwnik-domyslny.webp';
@@ -34,6 +35,15 @@ const pickerCss=`
 .item-picker .picker-head input{flex:1;min-width:0}
 .item-picker .picker-head select{max-width:42%}
 .item-picker .pic-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:max-content;max-height:none;flex:1;min-height:0}
+.item-picker .picker-head{flex-wrap:wrap}
+.item-picker .picker-head .picker-level{flex:0 0 112px;width:112px}
+/* Stała wysokość: przy filtrowaniu przyciski okna nie mogą uciekać spod kursora. */
+.item-picker.picker-many{height:88vh}
+.item-picker.picker-many>div{height:100%}
+.item-picker .pic-grid button:disabled{opacity:.45;cursor:default}
+.item-picker .picker-foot label{display:flex;flex-direction:column;gap:2px;width:170px;margin:0;font-size:12px}
+.item-picker .picker-problem{flex:1;color:#ff9d8a}
+.item-picker .picker-confirm{font-weight:700;margin-left:auto}
 `;
 function installCss(){
  if(document.getElementById('picCss'))return;
@@ -139,28 +149,24 @@ function itemOptions(control,isItem){
  // Obok przedmiotów bywają najwyżej dwie pozycje specjalne (np. „Bez własnego celu”).
  return items&&filled.length-items<=2?options.filter(o=>o.value!==''||!/^Wybierz/.test(o.text)):null;
 }
-// isChosen/choose decydują o polu; multi zostawia okno otwarte i przełącza zaznaczenia.
+// isChosen/choose decydują o polu. Wybór wielu przedmiotów naraz robi creator-multi.mjs.
 // definition(id) → dane przedmiotu; z nią okno ma listę kategorii (materiały, PvM, PvP, użytkowe, misja, tytuły).
 const pickerCategories={...itemCategoryLabels,title:'Tytuły',particle:'Cząsteczki'};
 const pickerCategoriesOf=(id,data)=>data?.slot==='tytul'?['title']:data?.slot==='particle'?['particle']:itemCategories(id,data??{});
-export function openItemPicker(options,art,{isChosen,choose,multi=false,definition=null}){
+export function openItemPicker(options,art,{isChosen,choose,definition=null}){
  installCss();
  const dialog=document.createElement('dialog'),body=document.createElement('div'),head=Object.assign(document.createElement('div'),{className:'picker-head'}),grid=document.createElement('div');
  dialog.className='item-picker';grid.className='pic-grid';dialog.setAttribute('aria-label','Wybierz przedmiot');
  const search=Object.assign(document.createElement('input'),{type:'search',placeholder:'Szukaj przedmiotu po nazwie…',autofocus:true});
  search.setAttribute('aria-label','Szukaj przedmiotu');
- const close=Object.assign(document.createElement('button'),{type:'button',textContent:multi?'Gotowe':'Zamknij',onclick:()=>dialog.close()});
+ const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Zamknij',onclick:()=>dialog.close()});
  const category=document.createElement('select');category.setAttribute('aria-label','Kategoria przedmiotów');
  const tiles=options.map(option=>{
   const button=document.createElement('button');button.type='button';button.dataset.value=option.value;button.title=option.text||option.value;
   button.setAttribute('aria-pressed',String(isChosen(option.value)));
   button.dataset.categories=definition?pickerCategoriesOf(option.value,definition(option.value)).join(' '):'';
   button.append(picture(art(option.value),'📦'),Object.assign(document.createElement('span'),{textContent:caption(option.text||option.value)}));
-  button.onclick=()=>{
-   if(!multi)dialog.close();
-   choose(option.value);
-   if(multi)button.setAttribute('aria-pressed',String(isChosen(option.value)));
-  };
+  button.onclick=()=>{dialog.close();choose(option.value);};
   return button;
  });
  const empty=Object.assign(document.createElement('p'),{textContent:'Nie ma takiego przedmiotu.'});
@@ -183,6 +189,9 @@ export function openItemPicker(options,art,{isChosen,choose,multi=false,definiti
  grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'});
 }
 export function installItemPicker(isItem,art,definition=null){
+ installCss();
+ setPickContext({picture:id=>picture(art(id),'📦'),definition,labels:{...pickerCategories,other:'Inne'},
+  categories:id=>{if(!definition)return [];const found=pickerCategoriesOf(id,definition(id));return found.length?found:['other'];}});
  const intercept=e=>{
   const control=e.target.closest?.('select,input');
   const options=control&&itemOptions(control,isItem);

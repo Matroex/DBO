@@ -1,3 +1,4 @@
+import {multiButton} from './creator-multi.mjs';
 // Kreator → Szkatułki i klucze: szanse ukrytego dropu i pule zawartości. `items` to definicje przedmiotów.
 export function chestForm(host,data,{items=[],bosses=[],onChange=()=>{}}={}){
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
@@ -51,7 +52,10 @@ export function chestForm(host,data,{items=[],bosses=[],onChange=()=>{}}={}){
    if(!item.value||chest.pool.some(r=>r.itemId===item.value&&(r.qualityId??'')===quality.value))return;
    chest.pool.push({itemId:item.value,quantity:1,weight:1,...quality.value&&{qualityId:quality.value}});render();onChange(data);
   };
-  const bar=el('div');bar.className='bar';bar.append(item,quality,add);
+  const many=multiButton(()=>({options:items.map(d=>[d.id,d.data.name+' ['+d.id+']']),taken:chest.pool.map(r=>r.itemId),
+   fields:[{key:'weight',label:'Waga (szansa)',value:1,min:1,step:1},{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
+   add:(ids,{weight,quantity})=>{chest.pool.push(...ids.map(itemId=>({itemId,quantity,weight})));render();onChange(data);}}));
+  const bar=el('div');bar.className='bar';bar.append(item,quality,add,many);
   box.append(chances,table,bar);refresh();
   return box;
  }
