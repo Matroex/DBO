@@ -100,8 +100,8 @@ function savedStats(state){
  for(const [key,value] of Object.entries(questBonuses))stats[key]=(stats[key]??0)+value;
  return stats;
 }
-// [M35] Źródła szybkości ruchu: te same statystyki i ten sam ekwipunek co w snapshocie PvM, bez reszty walki.
-export async function loadMoveSpeedSources(c,characterId,revisionId){
+// [M35] Te same statystyki i ten sam ekwipunek co w snapshocie PvM, bez reszty walki (szybkość ruchu, limit wejść do wieży).
+export async function loadGearSources(c,characterId,revisionId){
  const state=await readState(c,gearColumns,[characterId]);
  if(!state)throw Error('Character missing');
  const {scaling,signs}=await playerRules(c,revisionId);

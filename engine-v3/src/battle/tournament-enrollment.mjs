@@ -16,8 +16,9 @@ export async function enrollTournament(pool,accountId,characterId,category,{cloc
   await c.query('BEGIN');
   await c.query('SELECT pg_advisory_xact_lock_shared(21472040)');
   const time=await clock(c);
-  // Day lock precedes character locks in both enrollment and resolution.
-  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('tournament:'||$1,0))",[time.day]);
+  // Day lock precedes character locks in both enrollment and resolution. Enrollments share it (the tournament row
+  // guards capacity, the character row double entry); settlement takes it exclusively.
+  await c.query("SELECT pg_advisory_xact_lock_shared(hashtextextended('tournament:'||$1,0))",[time.day]);
   const {rows:[character]}=await c.query('SELECT id,name,level FROM characters WHERE id=$1 AND account_id=$2 FOR UPDATE',[characterId,accountId]);
   if(!character)throw Error('not_found');
   const {rows:[existing]}=await c.query('SELECT t.id,t.category FROM tournament_entrants e JOIN tournaments t ON t.id=e.tournament_id WHERE e.character_id=$1 AND t.day=$2',[characterId,time.day]);
