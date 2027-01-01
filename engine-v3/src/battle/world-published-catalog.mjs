@@ -16,13 +16,26 @@ export async function readActiveWorldPublication(c){
  const {rows:[row]}=await c.query(activeSql(true));
  return row??null;
 }
+const keyOf=row=>row?row.id+':'+JSON.stringify(row.approved_map_ids??[]):'initial';
+export async function readActiveWorldPublicationHead(c){
+ const {rows:[row]}=await c.query(activeSql(false));
+ return row??null;
+}
+// Wynik liczony ze snapshotu żywego świata; snapshot czytamy ponownie dopiero po zmianie publikacji lub jej zatwierdzenia.
+export function createPublicationMemo(derive){
+ let cached=null;
+ return async c=>{
+  if(cached&&cached.key===keyOf(await readActiveWorldPublicationHead(c)))return cached.value;
+  const row=await readActiveWorldPublication(c);
+  cached={key:keyOf(row),value:derive(row)};
+  return cached.value;
+ };
+}
 export function createPublishedWorldCatalog(pool,initial){
  let cachedId=null,cachedCatalog=null;
- const keyOf=row=>row?row.id+':'+JSON.stringify(row.approved_map_ids??[]):'initial';
  async function catalog(c){
   if(cachedCatalog){
-   const {rows:[head]}=await (c??pool).query(activeSql(false));
-   if(cachedId===keyOf(head))return cachedCatalog;
+   if(cachedId===keyOf(await readActiveWorldPublicationHead(c??pool)))return cachedCatalog;
   }
   const row=await readActiveWorldPublication(c??pool),id=keyOf(row);
   const snapshot=validateEditableWorld(row?.snapshot??await initial());
