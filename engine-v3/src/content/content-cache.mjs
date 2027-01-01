@@ -49,6 +49,17 @@ export async function revisionDefinitions(c,revisionId,kind,ids){
  return found;
 }
 
+// Rzeczy postaci w walce: walka trzyma wersję treści ze startu, a postać może w jej trakcie dostać coś dodanego później.
+// Czego brakuje w revisionId, bierzemy z opublikowanej; lacks pozwala uznać za brak także niepełną definicję.
+export async function characterDefinitions(c,revisionId,kind,ids,/** @type {(id:string,data:any)=>boolean} */lacks=()=>false){
+ const found=new Map(await revisionDefinitions(c,revisionId,kind,ids));
+ const missing=[...new Set(ids)].filter(id=>!found.has(id)||lacks(id,found.get(id)));
+ if(!missing.length)return found;
+ const published=await publishedRevisionId(c);
+ if(published&&published!==revisionId)for(const [id,data] of await revisionDefinitions(c,published,kind,missing))found.set(id,data);
+ return found;
+}
+
 // Całe katalogi (np. wszystkie przedmioty) są duże, więc trzymamy je tylko dla jednej, ostatnio używanej opublikowanej rewizji.
 let catalog={revisionId:null,values:new Map()};
 // Id czytamy przy każdym żądaniu, dzięki temu publikację widać od razu. Tylko ono trafia do catalogContent.
