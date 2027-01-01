@@ -16,6 +16,12 @@ const expectedChecks=paths=>[
  ...paths.some(path=>/^engine-v3\/|^\.github\/workflows\/engine-v3-db\.yml$/.test(path))?['schema']:[]
 ];
 
+// A harness pull request (docs/agents/orchestration.md, „Bez powtórek”). New test files alone do not make one.
+export const isHarness=files=>files.some(({path,changeType})=>
+ !(changeType==='ADDED'&&path.endsWith('.test.mjs'))&&
+ (/^(AGENTS|CLAUDE|GLOSSARY)\.md$|^docs\/(adr|agents)\/|^\.claude\/|^\.github\/workflows\/|^engine-v3\/(tools\/|eslint\.config\.mjs$|tsconfig)/.test(path)||
+  changeType!=='ADDED'&&path.startsWith('engine-v3/test/')));
+
 // What must hold before a review starts: a score given without it goes stale and the PR is reviewed twice (#127, #129).
 export function unready(pr){
  const problems=[];
@@ -45,6 +51,9 @@ export function refusals(pr){
   if(score<8||score>10)problems.push('Ostatnia niezależna ocena to '+score+'/10, potrzeba co najmniej 8.');
   if(!(last.match(/\b[0-9a-f]{7,40}\b/g)??[]).some(sha=>pr.headRefOid.startsWith(sha)))
    problems.push('Ostatnia ocena nie dotyczy obecnego head '+pr.headRefOid.slice(0,8)+': potrzebne nowe review.');
+  // PR 191 was merged without it. The script sees only the report, not whether the review ran.
+  if(isHarness(pr.files)&&!/^[ \t]*(?:[-*][ \t]+)?`?interrogate`?:[ \t]*\S/im.test(last))
+   problems.push('PR harnessu: komentarz z ostatnią oceną potrzebuje linii „interrogate: <kto atakował i wynik>”.');
  }
  return problems;
 }

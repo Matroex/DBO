@@ -23,7 +23,7 @@ Wszyscy pracują według [AGENTS.md](../../AGENTS.md) i pstack (skill `dbo-pstac
 - Orkiestrator dołącza do przydziału wynik `node engine-v3/tools/lessons.mjs <pliki z planu>`, czyli lekcje z wcześniejszych PR-ów o tych plikach.
 - Czerwone CI na `Enginev3` (`gh run list --branch Enginev3`) wstrzymuje nowe przydziały, aż naprawa albo cofnięcie da zielony przebieg. Samą naprawę można przydzielić.
 - Komputer jest wspólny: każde zadanie uruchamia `verify-dbo-engine` z własnym `DBO_VERIFY_PROJECT` i własnymi portami ([skill](../../.claude/skills/verify-dbo-engine/SKILL.md#isolation-read-first)). Nie łączy się z kontenerem gry ani ze wspólną bazą.
-- Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Poprawki wracają do tego samego wątku.
+- Jeden task to jeden worker w nowym wątku, jedna gałąź i jeden PR. Wyjątek: 2–3 małe pokrewne taski z tej samej części gry idą jako pakiet: jeden worker, jedna gałąź i jeden PR ([ADR 0023](../adr/0023-pakiet-malych-zadan.md)). Każdy task ma osobny commit z jego numerem albo Task ID, a tytuł, opis PR i wpis w `dziennik/` wymieniają wszystkie. Pakiet zajmuje jeden slot. Poprawki wracają do tego samego wątku.
 - Playbook pstack według rodzaju zadania: `bug-fix` (najpierw test albo repro, które pada), `feature`, `perf-issue` (pomiar przed i po, na danych, które mierzona odpowiedź naprawdę niesie, np. z zapisanymi graczami), `refactoring`.
 - Worker nie pyta użytkownika: przyjmuje rozsądne założenia, trzyma się konwencji repozytorium i zapisuje decyzje w PR. Eskaluje do Orkiestratora tylko wtedy, gdy zadania nie da się technicznie wykonać albo potrzebna jest krytyczna decyzja z zewnątrz.
 
@@ -117,7 +117,9 @@ Harness to zestaw reguł poprawności agentów: `AGENTS.md`, `CLAUDE.md`, `GLOSS
 - dla nowej bramki uruchamia ją na prawdziwym dawnym błędzie i widzi, że pada,
 - uruchamia `npm test` i `npm run test:db`, a gdy zmiana dotyczy gry w przeglądarce, także `verify-dbo-engine`,
 - próbuje zepsuć zmianę (pstack `interrogate`),
-- w komentarzu z oceną wypisuje, co sprawdził i z jakim wynikiem.
+- w komentarzu z oceną wypisuje, co sprawdził i z jakim wynikiem, w tym osobną linię `interrogate: <kto atakował i wynik>`.
+
+Bez tej linii `merge-gate.mjs` nie scali PR-a harnessu. W powtórce linia wskazuje head, z którego pochodzi przebieg. Skrypt widzi tylko ten zapis, nie sam przebieg.
 
 Bez któregoś z tych punktów ocena to najwyżej 7, czyli PR nie przejdzie bramki.
 

@@ -2,6 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import {queryHandled} from './tools/query-rule.mjs';
+import {ownKey} from './tools/own-key-rule.mjs';
 
 // Only rules that catch bugs, no style rules. Old violations are frozen in
 // eslint-suppressions.json; new ones fail. Fix some, then: npm run lint -- --prune-suppressions
@@ -15,6 +16,11 @@ const revisionLock = {
     'FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*content_revisions\\b',
     'content_revisions(?:\\s+AS)?\\s+(\\w+)\\b[^;]*FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*\\1\\b',
   ].flatMap(sql => [`Literal[value=/${sql}/i]`, `TemplateElement[value.raw=/${sql}/i]`]).join(', ')})`,
+};
+// [T-056] the tests of the pace of the manual tower use their own timer; a second argument in the game would replace it.
+const towerPace = {
+  message: 'Pass only the callback: the timer argument of runManualTowerPulse and autoSend is for tests.',
+  selector: 'CallExpression[callee.name="runManualTowerPulse"][arguments.length>1], CallExpression[callee.property.name="autoSend"][arguments.length>1]',
 };
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},
@@ -31,6 +37,7 @@ export default [
   },
   // Browser code must not see Node globals; Playwright tests need both (page.evaluate).
   {files: ['public/**', 'src/client/**'], languageOptions: {globals: {...globals.browser, ...Object.fromEntries(Object.keys(globals.node).filter(name => !(name in globals.browser)).map(name => [name, 'off']))}}},
+  {files: ['public/**'], rules: {'no-restricted-syntax': ['error', towerPace]}},
   {
     files: ['test/**'],
     languageOptions: {globals: {...globals.browser, ...globals.node}},
@@ -48,13 +55,14 @@ export default [
   {
     files: ['src/**/*.mjs', 'src/**/*.ts'],
     languageOptions: {parser: tseslint.parser, parserOptions: {project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname}},
-    plugins: {'@typescript-eslint': tseslint.plugin, local: {rules: {'query-handled': queryHandled}}},
+    plugins: {'@typescript-eslint': tseslint.plugin, local: {rules: {'query-handled': queryHandled, 'own-key': ownKey}}},
     rules: {
       // An unhandled rejection kills the server process.
       '@typescript-eslint/no-floating-promises': 'error',
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
       'local/query-handled': 'error',
+      'local/own-key': 'error',
       '@typescript-eslint/ban-ts-comment': ['error', {'ts-expect-error': true}],
     },
   },
@@ -64,7 +72,7 @@ export default [
   {
     files: ['src/**/*.mjs'],
     ignores: ['src/battle/world-map-names.mjs'],
-    rules: {'no-restricted-syntax': ['error', revisionLock, ...[
+    rules: {'no-restricted-syntax': ['error', revisionLock, towerPace, ...[
       ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement) > .body',
       'CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|find|some|every|reduce)$/] > :function',
     ].map(repeated => ({

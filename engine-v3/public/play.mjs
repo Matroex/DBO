@@ -41,7 +41,7 @@ import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition,walkPace} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
 import {redrawEvery,frameDue} from '/world-redraw.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
@@ -1124,7 +1124,7 @@ function renderOwnProfile(){
 async function refreshOwnProfile(){
  const character=id();if(!character)return;
  const request=++ownProfileRequest;
- try{const [{profile},friends]=await Promise.all([api.publicProfile(character),api.friends(character)]);if(request!==ownProfileRequest||character!==id())return;ownProfile={...profile,incoming:friends.incoming};renderOwnProfile();}
+ try{const {profile}=await api.publicProfile(character);if(request!==ownProfileRequest||character!==id())return;ownProfile=profile;renderOwnProfile();}
  catch(e){if(request===ownProfileRequest)$('gameStatus').textContent='Nie udało się pobrać profilu: '+e.message;}
 }
 // Profil w nakładce: z rankingu i z listy przyjaciół.
@@ -1354,9 +1354,22 @@ function clearArena(){
  arenaRequest++;arenaData=null;arenaPending.clear();arenaRefreshPending.clear();
  for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus','arenaRefreshInfo','arenaFightCount'])$(key).replaceChildren();
 }
-function renderArena(){
+// Co zależy od czasu i limitów. Zapisuje tylko różnice, bo przebudowa wierszy co sekundę gubiła kliknięcia.
+// Limity też tutaj: render() włącza wszystkie przyciski, więc trzeba je wyłączać ponownie.
+function updateArenaButtons(){
  if(!arenaData||currentPage!=='arena')return;
  const a=arenaData,elapsed=Math.floor((Date.now()-arenaLoadedAt)/1000);
+ const set=(node,key,value)=>{if(node[key]!==value)node[key]=value;};
+ set($('arenaDraw'),'disabled',dimmed()||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id())));
+ for(const button of $('arenaOpponents').querySelectorAll('.dbi-arena-fight')){
+  const seconds=Math.max(0,Number(button.dataset.cooldown)-elapsed);
+  set(button,'textContent',seconds?formatRemaining(seconds):'Walcz');
+  set(button,'disabled',dimmed()||seconds>0||a.fights>=a.fightLimit);
+ }
+}
+function renderArena(){
+ if(!arenaData||currentPage!=='arena')return;
+ const a=arenaData;
  const stats=$('arenaStats');stats.replaceChildren();
  for(const [label,value] of [['Aktualny ranking',a.self.rank==null?'—':'#'+a.self.rank],['Aktualna sława',a.self.fame]]){
   const card=document.createElement('div'),caption=document.createElement('small'),number=document.createElement('strong');
@@ -1364,7 +1377,6 @@ function renderArena(){
  }
  $('arenaRefreshInfo').textContent='Odświeżenia: '+a.refreshes+' / '+a.refreshLimit+' dzisiaj';
  $('arenaFightCount').textContent='Limit pojedynków: '+a.fights+' / '+a.fightLimit;
- $('arenaDraw').disabled=dimmed()||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
  const host=$('arenaOpponents');host.replaceChildren();
  if(!a.opponents.length){
   const cell=host.insertRow().insertCell();cell.colSpan=4;cell.className='dbi-arena-empty';cell.textContent='Brak dostępnych przeciwników.';
@@ -1375,11 +1387,11 @@ function renderArena(){
   const fight=row.insertCell();
   if(o.cost!=='0'){const cost=document.createElement('small');cost.className='dbi-arena-warning';cost.textContent='Koszt sławy: '+o.cost;fight.append(cost);}
   const button=document.createElement('button');button.type='button';button.className='dbi-arena-fight';
-  const seconds=Math.max(0,o.cooldown_seconds-elapsed);
-  button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=dimmed()||seconds>0||a.fights>=a.fightLimit;
+  button.dataset.cooldown=o.cooldown_seconds;
   button.onclick=()=>{if(!busy&&confirmClick('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
   fight.append(button);
  }
+ updateArenaButtons();
 }
 async function refreshArena(draw=false){
  if(currentPage!=='arena'||!id()||!api.authenticated())return;
@@ -1410,7 +1422,7 @@ async function submitArenaFight(opponentId){
 }
 $('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
 $('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true),true).then(renderArena);}; // render() włącza wszystko, więc limity liczymy ponownie
-setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())renderArena();},1000);
+setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())updateArenaButtons();},1000);
 let marketRequest=0,marketPage=1,marketSnapshot=null,marketBagPage=1,marketCandidate=null;
 const marketPending=new Map();
 const marketQuality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
@@ -4442,7 +4454,8 @@ window.addEventListener('message',event=>{
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
 const worldStepInterval=250;
-let moving=false,moveTimer=0,lastStepAt=0;
+let moving=false,moveTimer=0;
+const pace=walkPace();
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
@@ -4505,12 +4518,14 @@ async function walkFromInput(){
  const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
  if(!dx&&!dy){scheduleWorldMovement(worldStepInterval);return;}
  const start=performance.now(),from=world.position,character=id(),{map}=world,policy=map.movementPolicy;
- const since=start-lastStepAt,stepMs=Math.min(policy?.maxElapsedMs??worldStepInterval,since>600?policy?.tapMs??since:since);lastStepAt=start;
- let predicted=null;
- if(map.geometry&&policy){
-  try{predicted={...from,...stepWorldDirection(map.geometry,from,{dx,dy},policy.pixelsPerSecond*stepMs/1000)};}catch{}
-  if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
- }
+ const step=pace.next(start,from,policy,worldStepInterval,map.geometry&&policy?ms=>{
+  let to=null;
+  try{to={...from,...stepWorldDirection(map.geometry,from,{dx,dy},policy.pixelsPerSecond*ms/1000)};}catch{}
+  return to;
+ }:null);
+ if(!step){scheduleWorldMovement(worldStepInterval);return;}
+ const {stepMs,predicted}=step;
+ if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
  moving=true;busy=true;
  try{
   const {position}=await api.walkWorld(character,dx,dy);
