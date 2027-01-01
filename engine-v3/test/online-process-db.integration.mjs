@@ -25,6 +25,26 @@ async function confirmTwice(locator){
  // Lista (np. areny) mogła się w międzyczasie przerysować; liczy się nowy przycisk.
  await element.click({timeout:2000}).catch(()=>locator.click());
 }
+// Zegar areny zmienia tylko przycisk z cooldownem: wiersze i przyciski zostają te same, więc klik nie ginie.
+async function checkArenaCountdown(page,opponent){
+ const view={self:{rank:1,fame:'500'},refreshes:5,refreshLimit:5,fights:0,fightLimit:10,
+  opponents:[{...opponent,cooldown_seconds:3},{...opponent,id:randomUUID(),name:'Rywal gotowy'}]};
+ await page.route('**/arena',route=>route.fulfill({json:view}));
+ await page.locator('#arenaReload').click();
+ await page.locator('#arenaOpponents').getByText('Rywal gotowy',{exact:false}).waitFor();
+ const buttons=page.locator('#arenaOpponents .dbi-arena-fight');
+ const [waiting,ready]=[await buttons.nth(0).elementHandle(),await buttons.nth(1).elementHandle()];
+ assert.equal(await waiting.isDisabled(),true);
+ const first=await waiting.textContent();
+ await page.waitForFunction(([button,text])=>button.textContent!==text,[waiting,first]);
+ await page.waitForFunction(button=>!button.disabled&&button.textContent==='Walcz',waiting,{timeout:8000});
+ assert.equal(await waiting.evaluate(button=>button.isConnected),true,'countdown must not replace the button');
+ assert.equal(await ready.evaluate(button=>button.isConnected),true,'ready row must not be rebuilt');
+ // Limit losowań trzyma się także po tym, jak wspólny render() włączy wszystkie przyciski.
+ await page.locator('#arenaDraw').evaluate(button=>{button.disabled=false;});
+ await page.waitForFunction(()=>document.getElementById('arenaDraw').disabled);
+ await page.unroute('**/arena');
+}
 // Rozstrzygnięty turniej udajemy na poziomie odpowiedzi HTTP: liczy się to, co strona robi ze spóźnioną i nieudaną odpowiedzią.
 async function checkTournamentLateResponses(page){
  const a={id:'00000000-0000-4000-8000-000000000001',name:'Pierwszy',level:1},b={id:'00000000-0000-4000-8000-000000000002',name:'Drugi',level:1};
@@ -433,6 +453,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.match(await match.locator('#storyFame').textContent(),/5 sławy/);
   await match.getByRole('button',{name:'Zamknij',exact:true}).click();
   await page.unroute('**/arena');
+  await checkArenaCountdown(page,duelOpponent);
   await page.getByRole('button',{name:'Aktywności',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Turniej',exact:true}).click();
   await page.locator('.dbi-tournament-table tbody tr').first().waitFor({state:'visible'});

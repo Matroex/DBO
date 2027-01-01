@@ -1354,9 +1354,22 @@ function clearArena(){
  arenaRequest++;arenaData=null;arenaPending.clear();arenaRefreshPending.clear();
  for(const key of ['arenaStats','arenaOpponents','arenaResult','arenaStatus','arenaRefreshInfo','arenaFightCount'])$(key).replaceChildren();
 }
-function renderArena(){
+// Co zależy od czasu i limitów. Zapisuje tylko różnice, bo przebudowa wierszy co sekundę gubiła kliknięcia.
+// Limity też tutaj: render() włącza wszystkie przyciski, więc trzeba je wyłączać ponownie.
+function updateArenaButtons(){
  if(!arenaData||currentPage!=='arena')return;
  const a=arenaData,elapsed=Math.floor((Date.now()-arenaLoadedAt)/1000);
+ const set=(node,key,value)=>{if(node[key]!==value)node[key]=value;};
+ set($('arenaDraw'),'disabled',dimmed()||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id())));
+ for(const button of $('arenaOpponents').querySelectorAll('.dbi-arena-fight')){
+  const seconds=Math.max(0,Number(button.dataset.cooldown)-elapsed);
+  set(button,'textContent',seconds?formatRemaining(seconds):'Walcz');
+  set(button,'disabled',dimmed()||seconds>0||a.fights>=a.fightLimit);
+ }
+}
+function renderArena(){
+ if(!arenaData||currentPage!=='arena')return;
+ const a=arenaData;
  const stats=$('arenaStats');stats.replaceChildren();
  for(const [label,value] of [['Aktualny ranking',a.self.rank==null?'—':'#'+a.self.rank],['Aktualna sława',a.self.fame]]){
   const card=document.createElement('div'),caption=document.createElement('small'),number=document.createElement('strong');
@@ -1364,7 +1377,6 @@ function renderArena(){
  }
  $('arenaRefreshInfo').textContent='Odświeżenia: '+a.refreshes+' / '+a.refreshLimit+' dzisiaj';
  $('arenaFightCount').textContent='Limit pojedynków: '+a.fights+' / '+a.fightLimit;
- $('arenaDraw').disabled=dimmed()||(a.refreshes>=a.refreshLimit&&!arenaRefreshPending.has(id()));
  const host=$('arenaOpponents');host.replaceChildren();
  if(!a.opponents.length){
   const cell=host.insertRow().insertCell();cell.colSpan=4;cell.className='dbi-arena-empty';cell.textContent='Brak dostępnych przeciwników.';
@@ -1375,11 +1387,11 @@ function renderArena(){
   const fight=row.insertCell();
   if(o.cost!=='0'){const cost=document.createElement('small');cost.className='dbi-arena-warning';cost.textContent='Koszt sławy: '+o.cost;fight.append(cost);}
   const button=document.createElement('button');button.type='button';button.className='dbi-arena-fight';
-  const seconds=Math.max(0,o.cooldown_seconds-elapsed);
-  button.textContent=seconds?formatRemaining(seconds):'Walcz';button.disabled=dimmed()||seconds>0||a.fights>=a.fightLimit;
+  button.dataset.cooldown=o.cooldown_seconds;
   button.onclick=()=>{if(!busy&&confirmClick('Rozpocząć pojedynek z '+o.name+'?'))void submitArenaFight(o.id);};
   fight.append(button);
  }
+ updateArenaButtons();
 }
 async function refreshArena(draw=false){
  if(currentPage!=='arena'||!id()||!api.authenticated())return;
@@ -1410,7 +1422,7 @@ async function submitArenaFight(opponentId){
 }
 $('arenaReload').onclick=()=>{if(!busy)void refreshArena();};
 $('arenaDraw').onclick=()=>{if(!busy)void run(()=>refreshArena(true),true).then(renderArena);}; // render() włącza wszystko, więc limity liczymy ponownie
-setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())renderArena();},1000);
+setInterval(()=>{if(currentPage==='arena'&&arenaData&&!busy&&api.authenticated())updateArenaButtons();},1000);
 let marketRequest=0,marketPage=1,marketSnapshot=null,marketBagPage=1,marketCandidate=null;
 const marketPending=new Map();
 const marketQuality={common:'Pospolity',uncommon:'Zwyczajny',rare:'Rzadki',epic:'Epicki',legendary:'Legendarny',mythic:'Mityczny',dormant:'Uśpiony'};
