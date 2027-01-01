@@ -61,6 +61,9 @@ export async function readCharacterStates(c,characterIds){
 export async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
  const equipped=state?.worn??[];
  const worn=equipped.filter(i=>i.equipment_slot.startsWith(loadout+':')||i.equipment_slot===orbSlotKey);
+ // Stan postaci jest bieżący: przedmiot ulepszony ponad limit wersji walki liczy się z limitem z publikacji.
+ const newer=(await characterDefinitions(c,revisionId,'combat_rules',['item_scaling'],(_,d)=>worn.some(i=>i.upgrade_level>d.maxUpgrade))).get('item_scaling');
+ scaling={...scaling,maxUpgrade:Math.max(scaling.maxUpgrade,newer?.maxUpgrade??0)};
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
  // Dziedziczenie z historii przekuć liczone z aktualnej zawartości (lineage), nie ze starej kopii.
  const lineageIds=worn.flatMap(i=>Array.isArray(i.attributes?.lineage)?i.attributes.lineage.map(s=>s.id):[]);
