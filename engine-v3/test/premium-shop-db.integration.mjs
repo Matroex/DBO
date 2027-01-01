@@ -114,5 +114,29 @@ test('premium shop: purchases, limits, effects, capsule pages, warehouse lock an
   assert.ok(state.offers.find(o=>o.key==='rozszerzenie-magazynu').until);
   await move(360);
   assert.ok(state.history.length>10);
+  assert.deepEqual([state.history[0].name,state.history[0].price],['Rozszerzenie magazynu (7 dni)',45]);
+
+  // Czas każdego efektu to koniec jego własnej kolejki; efekt bez zakupu i zakończony nie ma czasu.
+  await pool.query("UPDATE character_shop_effects SET starts_at=now()-interval '2 days',ends_at=now()-interval '1 day' WHERE character_id=$1 AND item_id='ulepszenie-duch'",[id]);
+  state=await shop.read(account,id);
+  const ends=new Map((await pool.query('SELECT item_id,max(ends_at) AS until FROM character_shop_effects WHERE character_id=$1 GROUP BY item_id',[id])).rows.map(r=>[r.item_id,r.until]));
+  for(const key of ['ulepszenie-trening','ulepszenie-kolejka'])assert.deepEqual(state.upgrades.find(u=>u.key===key).until,ends.get(key),key);
+  assert.equal(state.upgrades.find(u=>u.key==='ulepszenie-duch').until,null);
+  assert.deepEqual(state.offers.find(o=>o.key==='rozszerzenie-magazynu').until,ends.get('rozszerzenie-magazynu'));
+  assert.ok(state.offers.find(o=>o.key==='wzmocnienie-gildii').until>new Date());
+  assert.equal(state.offers.find(o=>o.key==='buty-odrzutowe').until,null);
+
+  // Pięć stron kapsuły to koniec: odmowa bez pobrania Zeni.
+  await pool.query('UPDATE character_storage SET capsule_pages=5 WHERE character_id=$1',[id]);
+  await assert.rejects(buy('strona-kapsuly',1,150),/premium_unavailable/);
+  assert.equal((await shop.read(account,id)).zeni,state.zeni);
+
+  // [L31] Przed płatnością zakup nie czyta portfela, efektów ani historii: każde z nich raz, dla odpowiedzi.
+  const statements=[],counted={connect:async()=>{const c=await pool.connect();return {query:(sql,args)=>{statements.push(sql);return c.query(sql,args);},release:()=>c.release()};}};
+  await new PremiumShopService(counted).buy(account,id,'own',{operationId:randomUUID(),key:'punkty-transmisji',option:1,expectedPrice:5});
+  const reads=pattern=>statements.filter(sql=>pattern.test(sql)).length;
+  assert.equal(reads(/max\(ends_at\)/),1);
+  assert.equal(reads(/SELECT result,created_at/),1);
+  assert.equal(reads(/SELECT balance FROM wallets WHERE character_id=\$1 AND currency_id='zeni'$/),1);
  }finally{await pool.end();}
 });
