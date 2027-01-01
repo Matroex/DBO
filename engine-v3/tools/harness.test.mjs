@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readdirSync,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {join} from 'node:path';
 import {countByFile,regressions,syntaxErrors} from './typecheck.mjs';
 import {databaseTests,ownStack} from './db-tests.mjs';
 import {legalSettings} from '../src/legal.mjs';
@@ -85,6 +86,20 @@ test('skill scripts parse and import names that exist',async()=>{
  }
 });
 
+// The browser check runs the game without Docker, so it has to copy what the image sets; with 4 threads instead of 8
+// measurements and reviews did not match production (PR 198).
+test('the verification server starts with the libuv pool of the engine image',()=>{
+ const size=readFileSync(new URL('../Dockerfile',import.meta.url),'utf8').match(/^ENV UV_THREADPOOL_SIZE=(\d+)/m)[1];
+ // Windows also has a WSL bash on PATH, which does not see this checkout the same way: take the one that ships with git.
+ const bash=process.platform==='win32'?join(spawnSync('git',['--exec-path'],{encoding:'utf8'}).stdout.trim(),'../../../bin/bash.exe'):'bash';
+ const script=fileURLToPath(new URL('../../.claude/skills/verify-dbo-engine/scripts/serve.sh',import.meta.url)).replaceAll('\\','/');
+ const env={...process.env};delete env.UV_THREADPOOL_SIZE;
+ // A shell function stands in for node and prints what the server would have been given.
+ const run=spawnSync(bash,['-c','node(){ echo "pool=$UV_THREADPOOL_SIZE"; }; export -f node; exec "$BASH" "$1"','_',script],{env,encoding:'utf8',timeout:60000});
+ assert.equal(run.status,0,run.stderr);
+ assert.equal(run.stdout.trim(),'pool='+size);
+});
+
 // A variable that .env sets but Compose does not pass is silently ignored ([M10]: "off" did not reach the game and history was deleted; T-055: DBO_DB_POOL and DBO_PUBLIC_URL).
 // A new DBO_* read by the game is a setting by default: both Compose files pass it from .env and .env.example names it.
 test('every DBO_ variable the game reads reaches it through Compose',()=>{
@@ -111,7 +126,8 @@ test('every DBO_ variable the game reads reaches it through Compose',()=>{
  for(const [file,literal] of Object.entries(fixed)){
   const engine=read(file).split(/^ {2}engine:\n/m)[1].split(/^ {2}\w[\w-]*:\n/m)[0];
   const missing=[
-   ...literal.filter(name=>!new RegExp(`^ {6}${name}: `,'m').test(engine)),
+   // A fixed value must not come from .env: ${...} there would let an empty .env switch it off.
+   ...literal.filter(name=>!new RegExp(`^ {6}${name}: [^$\n]+$`,'m').test(engine)),
    ...[...names].filter(name=>!literal.includes(name)&&!elsewhere[file].includes(name)&&!new RegExp(`^ {6}${name}: \\$\\{${name}[:}]`,'m').test(engine))
   ];
   assert.deepEqual(missing,[],`${file}: add these to the engine environment`);
