@@ -41,8 +41,9 @@ import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
 import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
-import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition} from '/movement-input.mjs';
+import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition,walkPace} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
+import {redrawEvery} from '/world-redraw.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
@@ -3567,8 +3568,13 @@ function portalInView(map){
 setInterval(()=>{
  const map=world?.map,now=performance.now();
  if(currentPage!=='world'||!map||document.hidden)return;
- const otherAnimation=worldWalkUntil>0||pvpFloat||worldForms.active()||worldForms.devil()===true||visiblePeers().some(p=>p.devilForm)||world.pickups?.length||map.terrain||map.scenery?.some(p=>p.effect);
- if(!portalInView(map)&&!worldForms.needsFastFrame(now)&&(!otherAnimation||now-lastWorldAnimation<120))return;
+ const every=redrawEvery({
+  rafRunning:Boolean(worldAnimationFrame),fastFrame:worldForms.needsFastFrame(now),portal:portalInView(map),
+  moving:()=>worldWalkUntil>0||pvpFloat||worldForms.active()||worldForms.devil()===true||visiblePeers().some(p=>p.devilForm)||world.pickups?.length||map.scenery?.some(p=>p.effect),
+  // Na terenie poza kaflami ruszają się tylko woda, wykrzyknik misji i napis „GM”.
+  terrainMoving:()=>Boolean(map.terrain)&&(globalThis.DBIEditorTerrain.hasWater(map)||questMapMarkers(world).length>0||Boolean(view?.profile?.gm)||visiblePeers().some(p=>p.gm)),
+ });
+ if(now-lastWorldAnimation<every)return;
  lastWorldAnimation=now;
  renderWorldOverview();
  if(now>=worldWalkUntil)worldWalkUntil=0;
@@ -4447,7 +4453,8 @@ window.addEventListener('message',event=>{
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
 const worldStepInterval=250;
-let moving=false,moveTimer=0,lastStepAt=0;
+let moving=false,moveTimer=0;
+const pace=walkPace();
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
 document.addEventListener('keydown',event=>{
@@ -4510,12 +4517,14 @@ async function walkFromInput(){
  const dx=Number(keys.has('right'))-Number(keys.has('left')),dy=Number(keys.has('down'))-Number(keys.has('up'));
  if(!dx&&!dy){scheduleWorldMovement(worldStepInterval);return;}
  const start=performance.now(),from=world.position,character=id(),{map}=world,policy=map.movementPolicy;
- const since=start-lastStepAt,stepMs=Math.min(policy?.maxElapsedMs??worldStepInterval,since>600?policy?.tapMs??since:since);lastStepAt=start;
- let predicted=null;
- if(map.geometry&&policy){
-  try{predicted={...from,...stepWorldDirection(map.geometry,from,{dx,dy},policy.pixelsPerSecond*stepMs/1000)};}catch{}
-  if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
- }
+ const step=pace.next(start,from,policy,worldStepInterval,map.geometry&&policy?ms=>{
+  let to=null;
+  try{to={...from,...stepWorldDirection(map.geometry,from,{dx,dy},policy.pixelsPerSecond*ms/1000)};}catch{}
+  return to;
+ }:null);
+ if(!step){scheduleWorldMovement(worldStepInterval);return;}
+ const {stepMs,predicted}=step;
+ if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
  moving=true;busy=true;
  try{
   const {position}=await api.walkWorld(character,dx,dy);
