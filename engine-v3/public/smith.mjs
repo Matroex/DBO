@@ -149,9 +149,13 @@ const lost = () => Boolean(pending) && !busy;
 // Smocze Życzenie: przeciągnięte na przedmiot PvP w plecaku kowala (Ulepszanie i Kowalstwo) chroni go przed spaleniem.
 const wishWindow=createWishWindow();
 let wishDrag=null;
+// Odpowiedź /upgrades dla dymka. W Ulepszaniu to ten sam odczyt, z którego powstaje widok; w Kowalstwie pierwszy
+// odczyt po zmianie plecaka. Kasuje ją refresh(), który idzie po każdej akcji i po powrocie do ramki.
+let wishRead=null;
 async function loadWishTargets(){
   wishDrag={list:null};
-  try{const data=await request('/api/v1/characters/'+character.value+'/upgrades');if(wishDrag)wishDrag={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
+  const read=wishRead??=request('/api/v1/characters/'+character.value+'/upgrades');
+  try{const data=await read;if(wishDrag)wishDrag={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{if(wishRead===read)wishRead=null;}
 }
 function applyWish(entry){
   run(async()=>{
@@ -478,8 +482,10 @@ function render(){
 async function refresh() {
   const characterId=character.value;
   if(inventoryCharacter!==characterId){inventoryCharacter=characterId;inventoryTab=0;inventory=null;selectedId='';}
+  const read=characterId?request(endpoint()):null;
+  wishRead=upgradeMode()?read:null;
   const [next,nextInventory]=characterId?await Promise.all([
-    request(endpoint()),
+    read,
     request('/api/v1/characters/'+characterId+'/inventory')
   ]):[{items:[],gold:'0',smithRank:0},null];
   view=next;
