@@ -1,6 +1,7 @@
 // Kreator → Handlarze: handlarze z towarem i cenami oraz lista przedmiotów, które gracz może sprzedać.
 import {salePrice} from './shop-rules.mjs';
 import {confirmClick} from './confirm-click.mjs';
+import {multiButton,listLimits} from './creator-multi.mjs';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;};
 const button=(text,onclick)=>{const b=el('button','',text);b.type='button';b.onclick=onclick;return b;};
 
@@ -15,6 +16,8 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
  const number=(value,min,write)=>{const input=el('input');input.type='number';input.min=String(min);input.step='1';input.value=value;input.oninput=()=>{write(Number.isSafeInteger(input.valueAsNumber)?input.valueAsNumber:-1);changed();};return input;};
  const search=(value,write)=>{const input=el('input');input.type='search';input.placeholder='Szukaj przedmiotu…';input.value=value;input.oninput=()=>write(input.value);return input;};
  const matches=(id,query)=>nameOf(id).toLocaleLowerCase('pl').includes(query.trim().toLocaleLowerCase('pl'));
+
+ const defaultPrice=id=>{const sell=defs.get(id)?.sell;return Number.isSafeInteger(sell)&&sell>0?sell*2:10;};
 
  const traders=el('section','shop-traders'),sale=el('section','shop-sale');
  function renderTraders(){
@@ -42,13 +45,16 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
   if(!trader.stock.length)stock.append(el('p','','Ten handlarz nic jeszcze nie sprzedaje.'));
   const catalog=el('div','shop-grid');
   const fill=()=>catalog.replaceChildren(...items.filter(i=>!trader.stock.some(r=>r.itemId===i.id)&&matches(i.id,addSearch)).map(i=>{
-   const b=button('',()=>{trader.stock.push({itemId:i.id,price:Number.isSafeInteger(i.data.sell)&&i.data.sell>0?i.data.sell*2:10});changed();renderTraders();});
+   const b=button('',()=>{trader.stock.push({itemId:i.id,price:defaultPrice(i.id)});changed();renderTraders();});
    b.className='shop-pick';b.append(picture(i.id),el('span','',nameOf(i.id)));return b;
   }));
   fill();
   const more=el('details');more.open=!trader.stock.length;
   more.append(el('summary','','+ Dodaj przedmiot do towaru'),search(addSearch,v=>{addSearch=v;fill();}),catalog);
-  traders.append(stock,more,button('🗑 Usuń handlarza',()=>{
+  const many=multiButton(()=>({options:items.map(i=>[i.id,nameOf(i.id)]),taken:trader.stock.map(r=>r.itemId),limit:listLimits.shopStock-trader.stock.length,
+   fields:[{key:'price',label:'Cena w złocie (puste = domyślna)',min:1,step:1,optional:true}],
+   add:(ids,{price})=>{trader.stock.push(...ids.map(itemId=>({itemId,price:price??defaultPrice(itemId)})));changed();renderTraders();}}));
+  traders.append(stock,many,more,button('🗑 Usuń handlarza',()=>{
    if(!confirmClick('Usunąć handlarza „'+trader.name+'”?'))return;
    rules.traders.splice(rules.traders.indexOf(trader),1);selected=rules.traders[0]?.id??null;changed();renderTraders();
   }));

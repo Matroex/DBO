@@ -130,7 +130,10 @@ export function createShell({el,shown,definitions,maps,itemArtUrl}){
  add('craftSelect',{art:id=>{const d=find('recipe','smith-crafting')?.data?.[id];return itemArt(d?.outputs?.[0]??d?.output??d?.itemId);},icon:'🔨',replace:true});
  add('pickupSelect',{art:id=>itemArt(find('pickup',id)?.data.itemId),icon:'📍',replace:true});
  const particleOf=id=>find('combat_rules','particles')?.data.particles?.find(p=>'particle:'+p.id===id);
- installItemPicker(id=>!!find('item',id)||!!particleOf(id),id=>itemArt(id)||artUrl(particleOf(id)?.image),id=>find('item',id)?.data??(particleOf(id)?{slot:'particle'}:undefined));
+ installItemPicker(id=>!!find('item',id)||!!particleOf(id),id=>itemArt(id)||artUrl(particleOf(id)?.image),id=>find('item',id)?.data??(particleOf(id)?{slot:'particle'}:undefined),()=>{
+  const items=new Map(rows('item').map(d=>[d.id,d.data]));
+  return {art:id=>items.has(id)?itemArtUrl(items.get(id).image):artUrl(particleOf(id)?.image),definition:id=>items.get(id)??(particleOf(id)?{slot:'particle'}:undefined)};
+ });
  for(const id of ['newMap','mapId','stepMap','pickupMap'])add(id,{art:mapArt,icon:'🗺️',collapsed:true,title:'Wybierz mapę z obrazków'});
  add('target',{art:targetArt,icon:'🎯',collapsed:true,title:'Wybierz cel z obrazków'});
 

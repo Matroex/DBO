@@ -13,6 +13,7 @@ import {moveStored} from '../src/character/storage.mjs';
 import {changeMarket} from '../src/character/market.mjs';
 import {changeWallet} from '../src/economy/wallet.mjs';
 import {boxItemId} from '../src/character/character-box-id.mjs';
+import {auditPersistedItems} from '../src/content/studio-runtime-compatibility.mjs';
 
 const migration=await readFile(new URL('../migrations/240_material_bag_tabs.sql',import.meta.url),'utf8');
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
@@ -170,4 +171,18 @@ test('z magazynu i z targu materiał trafia tylko do swojej części',async()=>{
  const {rows:[offer]}=await pool.query("INSERT INTO market_offers(seller_id,definition_id,quality_id,upgrade_level,quantity,attributes,price,commission_bps) VALUES($1,$2,$3,0,7,'{}'::jsonb,1,0) RETURNING id",[seller.id,ore,quality]);
  await changeMarket(pool,account,id,{action:'buy',offerId:offer.id,operationId:randomUUID()});
  assert.equal((await bag(id)).filter(r=>r.bag_slot===300).reduce((sum,r)=>sum+Number(r.quantity),0),12);
+});
+
+test('publikacja: duży stos z przeniesienia nie blokuje, zwykła przesyłka ponad 4000 dalej tak',async()=>{
+ const defs=await definitions(),{id}=await hero(),revisionId=await revision();
+ const [ore]=[...defs].find(([x,d])=>isMaterialItem(x,d)&&d.stackable),quality=defs.get(ore).qualityIds[0];
+ const tooMany=async()=>(await auditPersistedItems(pool,revisionId)).issues.filter(i=>i.reason==='invalid_quantity').reduce((sum,i)=>sum+Number(i.affected),0);
+ await pool.query('UPDATE character_mail SET claimed_at=now() WHERE claimed_at IS NULL');
+ await put(id,ore,5999,{quantity:9000,quality});
+ for(let slot=180;slot<360;slot++)await put(id,ore,slot,{quality,attributes:{n:slot}});
+ await pool.query(migration);
+ assert.equal((await mails(id))[0].attachment.quantity,9000);
+ assert.equal(await tooMany(),0);
+ await pool.query("INSERT INTO character_mail(recipient_id,sender_label,subject,body,attachment,kind) VALUES($1,'GM','x','x',$2::jsonb,'system')",[id,JSON.stringify({definitionId:ore,qualityId:quality,quantity:4001})]);
+ assert.equal(await tooMany(),1);
 });
