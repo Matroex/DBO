@@ -1,6 +1,6 @@
 ## 2027-01-01 — Claude — Id z panelu admina a prototyp obiektu
 
-Harness: brak
+Harness: engine-v3/test/own-key-ids.test.mjs
 Nauka: mapę po id z panelu admina czytaj przez `ownValue` z `src/domain/own.ts`; `mapa[id]??x` dla id „constructor” zwraca funkcję zamiast `x`. Pilnuje `local/own-key`.
 
 - Zrobione: odczyty w `src/` przez `ownValue`, w `public/` przez `Object.hasOwn`. Test `own-key-ids.test.mjs` (7 przypadków) pada na starym kodzie. Dług `local/own-key` zmalał; zasady gry i dane bez zmian.
