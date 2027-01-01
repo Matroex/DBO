@@ -189,3 +189,31 @@ export async function checkCapsuleMove(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [L29] Udane podniesienie jakości świeci kolorem uzyskanej jakości; klasę koloru smith.mjs składa dopiero
+// z wyniku próby, więc czyszczenie arkusza łatwo ją gubi. Los zastępujemy odpowiedzią o udanej próbie.
+export async function checkQualityGlow(browser,base,pool){
+ let itemId,quality='common';
+ const {page,errors}=await enterGame(browser,base,pool,'quality_glow_check','Quality Glow',async({page,characterId})=>{
+  ({rows:[{id:itemId}]}=await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'white-ring','common',1,0) RETURNING id",[characterId]));
+  await page.route('**/characters/*/quality',route=>route.fulfill({json:route.request().method()==='POST'
+   ?{success:true,qualityId:quality}
+   :{gold:'0',smithRank:1,items:[{id:itemId,name:'Pierścień',qualityId:'common',level:0,quoteKey:'q',materials:[],quote:{qualityId:'uncommon',gold:'0',chance:'100'}}]}}));
+ });
+ await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Kowalstwo',exact:true}).click();
+ const forge=page.frameLocator('iframe[src*="/smith"]');
+ await forge.locator('[data-forge-tab="quality"]').click();
+ await forge.locator('.dbi-forge-inventory [data-item="'+itemId+'"]').dblclick();
+ const colours={common:'159, 173, 183',uncommon:'230, 223, 208',rare:'88, 186, 255',epic:'255, 85, 85',legendary:'255, 205, 102'};
+ for(const [id,rgb] of Object.entries(colours)){
+  quality=id;
+  await forge.locator('#forgeAction:enabled').click();
+  const aura=forge.locator('.dbi-forge-result-tier-'+Object.keys(colours).indexOf(id)+' .dbi-forge-quality-aura');
+  await aura.waitFor({state:'attached'});
+  assert.ok((await aura.evaluate(node=>getComputedStyle(node).boxShadow)).includes('rgba('+rgb+', 0.63)'),'Aura of a successful '+id+' upgrade');
+  assert.ok((await forge.locator('.dbi-forge-stage').evaluate(node=>getComputedStyle(node,'::after').backgroundImage)).includes('rgba('+rgb),'Flash of a successful '+id+' upgrade');
+ }
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
