@@ -2,6 +2,8 @@
    Format terrain.version=1 oraz identyfikatory 0–9 pozostają kompatybilne. */
 import {realmFloors,realmGroups} from './world-realm.mjs';
 (()=>{'use strict';
+ // Edytor ładuje ten plik także jako /world-renderer.mjs: druga kopia miałaby własne atlasy i nasłuchy, więc zostaje pierwsza.
+ if(globalThis.DBIEditorTerrain)return;
  const TILE=32,ATLAS_TILE=64,MAX_X=200,MAX_Y=100,COLS=8,VARIANTS=4;
  const data=[
  ['grass','Trawa',0,'grass','#5c792b'],['grass_lush','Bujna trawa',0,'grass','#3d692f'],['path','Droga',0,'path','#9a7141'],['sand','Piasek',0,'sand','#d0ae6f'],['stone','Kamienna posadzka',0,'floor','#7b8484'],['water','Woda',1,'water','#2095b0'],['forest','Gęsty las',1,'forest','#2a5223'],['rock','Skały',1,'rock','#5b635e'],['wall','Mur',1,'wall','#6a6f78'],['dirt','Ziemia',0,'path','#745437'],
@@ -1567,9 +1569,12 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
  }
 ];
  const atlas=new Image();let ready=false;const listeners=new Set(),cache=new Map();
+ // Atlasy, które już przyszły albo padły. Nasłuch zakładamy przed odrysowującym, żeby odrysowanie widziało aktualny stan.
+ const settled=new Set(),track=image=>{for(const type of ['load','error'])image.addEventListener(type,()=>settled.add(image));};
+ track(atlas);
  atlas.addEventListener('load',()=>{ready=atlas.naturalWidth===COLS*ATLAS_TILE&&atlas.naturalHeight===3328;cache.clear();for(const fn of listeners)try{fn()}catch(e){console.warn(e)}});
- atlas.src='/engine-art/ui/map-editor/terrain-v411.png';
  const hdAtlas=new Image(),detailAtlas=new Image();let hdReady=false,detailReady=false;
+ track(hdAtlas);track(detailAtlas);
  const hdMaterials=new Set([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 27, 29, 30, 31, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74, 76, 77, 78, 79]);
  const naturalGroups=new Set(['grass','ground','path','sand','forest','rock','planet','namekGrass','namekGround','namekRock']);
  const limit=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Math.round(Number(n)))):d;
@@ -1580,7 +1585,6 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
  function signal(){for(const fn of listeners)try{fn()}catch(e){console.warn(e)}}
  hdAtlas.addEventListener('load',()=>{hdReady=hdAtlas.naturalWidth===2048&&hdAtlas.naturalHeight===2560;hdCache.clear();signal()});
  detailAtlas.addEventListener('load',()=>{detailReady=detailAtlas.naturalWidth===256&&detailAtlas.naturalHeight===32;signal()});
- hdAtlas.src='/engine-art/ui/map-editor/terrain-v452.webp';detailAtlas.src='/engine-art/ui/map-editor/terrain-details-v452.png';
  const mod=(n,m)=>((n%m)+m)%m;
  function hdSwatch(id){return hdMaterials.has(id)?{x:((id%8)*256+96)/(2048-32)*100,y:(Math.floor(id/8)*256+96)/(2560-32)*100}:null}
  function texture(ctx,id,x,y,px=x*TILE,py=y*TILE){
@@ -1669,7 +1673,7 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
    if(cache.size>=768)cache.clear();cache.set(key,c);
   }ctx.drawImage(c,px,py);
  }
- const marble=new Image();marble.src='/engine-art/ui/map-editor/palace49/marble.png';
+ const marble=new Image();track(marble);
  marble.addEventListener('load',()=>{for(const redraw of listeners)redraw()});
  function marbleRect(ctx,x,y,w,h){
   if(marble.complete&&marble.naturalWidth===128)ctx.drawImage(marble,x%128,y%128,w,h,x,y,w,h);
@@ -1735,7 +1739,18 @@ function drawSerpent(ctx,map,x,y,id){
  }
  ctx.restore();
 }
- function drawCell(ctx,map,x,y){const id=getTile(map,x,y);if(id<0)return;const t=palette[id],v=variant(x,y,id),px=x*TILE,py=y*TILE,s=settings(map),hd=s.enabled&&hdReady;
+ // Atlasy terenu (ponad 1,5 MB) pobieramy dopiero przy pierwszym rysowanym kaflu; po doczytaniu nasłuch onReady odrysowuje mapę.
+ let atlasesRequested=false;
+ function loadAtlases(){
+  if(atlasesRequested)return;
+  atlasesRequested=true;
+  atlas.src='/engine-art/ui/map-editor/terrain-v411.png';
+  hdAtlas.src='/engine-art/ui/map-editor/terrain-v452.webp';
+  detailAtlas.src='/engine-art/ui/map-editor/terrain-details-v452.png';
+  marble.src='/engine-art/ui/map-editor/palace49/marble.png';
+ }
+ const atlasesPending=()=>atlasesRequested&&settled.size<4;
+ function drawCell(ctx,map,x,y){const id=getTile(map,x,y);if(id<0)return;loadAtlases();const t=palette[id],v=variant(x,y,id),px=x*TILE,py=y*TILE,s=settings(map),hd=s.enabled&&hdReady;
   if(id>=legacyCount){
    const cloud=id<196?null:[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>getTile(map,x+dx,y+dy)).find(t=>t>=180&&t<190);
    const slot=(id>=196?(cloud??180):id)-legacyCount;
@@ -1820,5 +1835,5 @@ function drawSerpent(ctx,map,x,y,id){
    art: 'assets/ui/map-editor/ploty/' + finish + '-' + shape + '.png'
   }))
  );
- globalThis.DBIEditorTerrain={hasWater,realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
+ globalThis.DBIEditorTerrain={hasWater,atlasesPending,realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
 })();

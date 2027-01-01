@@ -21,7 +21,7 @@ services:
       DBO_WORLD_LAB: '1'
       # Pula połączeń do bazy na proces. Puste = 10.
       DBO_DB_POOL: ${DBO_DB_POOL:-}
-      # Publiczny adres gry w mailach i linkach płatności. Puste = DBO_PUBLIC_HOST albo localhost.
+      # Publiczny adres gry w mailach i linkach płatności. Puste = http://localhost:3000.
       DBO_PUBLIC_URL: ${DBO_PUBLIC_URL:-}
       # Po ilu dniach od końca walki kasować zakończone walki bez nieodebranego łupu. Puste = 30, off = nie kasuj.
       DBO_BATTLE_RETENTION_DAYS: ${DBO_BATTLE_RETENTION_DAYS:-}

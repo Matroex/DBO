@@ -14,6 +14,7 @@ import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {onlineWorldReady} from '../src/online-runtime.mjs';
 import {isolatedPage} from './browser-page.mjs';
 import {checkRebirthTree} from './rebirth-tree-browser.mjs';
+import {checkWishDrag} from './wish-drag-browser.mjs';
 import {checkKaioRetry,checkRequirementSwitch} from './kaio-browser.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
@@ -410,7 +411,14 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.getByRole('button',{name:'Statystyki',exact:true}).click();
   await page.locator('#statsBase .dbi-stat-row').first().waitFor({state:'visible'});
   await page.getByRole('button',{name:'Postać',exact:true}).click();
+  // Znajomi własnego profilu przychodzą z profilem publicznym; drugie zapytanie o nich liczyło ich od nowa.
+  const profileRequests=[],recordProfile=request=>{if(/\/community\/profile\/|\/friends$/.test(request.url()))profileRequests.push(request.url().endsWith('/friends')?'friends':'profile');};
+  page.on('request',recordProfile);
+  const profileLoaded=page.waitForResponse(response=>response.url().includes('/community/profile/'));
   await page.getByRole('button',{name:'Profil Postaci',exact:true}).click();
+  await profileLoaded;
+  page.off('request',recordProfile);
+  assert.deepEqual([...new Set(profileRequests)],['profile']);
   await page.locator('#profileEquipment .profile-eq-slot').first().waitFor({state:'visible'});
   // Profil przerysowuje się po dociągnięciu danych z serwera, więc pytamy o element z aktualnej strony.
   await page.waitForFunction(()=>/profile-gold-silhouette/.test(getComputedStyle(document.querySelector('.profile-worn .eq-doll')).backgroundImage));
@@ -863,6 +871,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   await page.locator('#gmCharacterStatus').getByText('Dodano poziomy: 2 · Poziom postaci: 7',{exact:true}).waitFor();
   assert.deepEqual(errors,[],'GM panel raised a browser error');
   await checkTournamentPolling(browser,base,pool);
+  await checkWishDrag(browser,base,pool);
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{

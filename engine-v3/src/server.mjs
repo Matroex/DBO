@@ -1,4 +1,5 @@
 import {battleSweeper} from './db/battle-retention.mjs';
+import {pruneDailyRows,pruneSmithAttempts} from './db/history-retention.mjs';
 import {createHash} from 'node:crypto';
 import {customAssetHandler,customAssetReader} from './content/custom-assets.mjs';
 import {prepareStatements} from './db/prepared.mjs';
@@ -304,7 +305,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const pvpMap=service?pvpMapHandler(service,pool):null;
  const guildArt=service?guildArtHandler(service,pool):null;
  const gmCharacterTools=service?gmCharacterToolsHandler(service,pool):null;
- const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await /** @type {any} */(worldAdapters)?.loadMaps?.()??[]}):null;
+ // Profil pokazuje nazwę także mapy bez zatwierdzonej geometrii, więc inspectMap, nie loadMap.
+ const ranking=service?rankingHandler(service,pool,{loadMap:async(c,id)=>await /** @type {any} */(worldAdapters)?.inspectMap?.(c,id)??null}):null;
  const market=service?marketHandler(service,pool):null;
  const cards=service?cardsHandler(service,pool):null;
  const cardPlay=service?cardPlayHandler(service,pool):null;
@@ -336,7 +338,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const dragonService=service?new DragonBallService(pool,{loadMaps:worldAdapters?.loadMaps,loadMap:worldAdapters?.loadMap}):null;
  const dragonBalls=dragonService?dragonBallHandler(service,dragonService):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap,dragonBalls:worldAdapters.loadMaps?dragonService:null})):null;
- const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,loadMap:worldAdapters.loadMap})):null;
+ const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,mapNames:worldAdapters.mapNames,loadMap:worldAdapters.loadMap})):null;
  const shop=worldAdapters?.loadMap?shopHandler(service,new ShopService(pool,{loadMap:worldAdapters.loadMap})):null;
  const forge=worldAdapters?.loadMap?forgeHandler(service,new ForgeService(pool,{loadMap:worldAdapters.loadMap})):null;
  const hunterService=worldAdapters?.loadMap?new HunterService(pool,{loadMap:worldAdapters.loadMap}):null;
@@ -562,7 +564,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  }
  const server=makeServer({pool,worldRuntimeAdapters,worldLab,worldEditorInitial,online,adminEditors,trustProxy,mailer:createMailer(process.env,{local:!online&&privateTest}),legal:process.env,payments:{env:process.env},registrationOpen:process.env.DBO_REGISTRATION!=='closed',onInternalError:error=>console.error('Request failed:',error.code??error.name)});
  const sweepBattles=battleSweeper(pool,process.env);
- const cleanup=pool?setInterval(()=>{void sweepBattles().catch(error=>console.error('Battle cleanup failed:',error.code??error.message));void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM character_mail WHERE expires_at<=now()').catch(()=>console.error('Mail cleanup failed'));void pool.query('DELETE FROM support_mail WHERE expires_at<=now()').catch(()=>console.error('Support mail cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
+ const cleanup=pool?setInterval(()=>{void sweepBattles().catch(error=>console.error('Battle cleanup failed:',error.code??error.message));void pruneDailyRows(pool).catch(error=>console.error('Daily rows cleanup failed:',error.code??error.message));void pruneSmithAttempts(pool).catch(error=>console.error('Smith history cleanup failed:',error.code??error.message));void pool.query("DELETE FROM chat_messages WHERE created_at<now()-interval '30 days'").catch(()=>console.error('Chat cleanup failed'));void pool.query('DELETE FROM character_mail WHERE expires_at<=now()').catch(()=>console.error('Mail cleanup failed'));void pool.query('DELETE FROM support_mail WHERE expires_at<=now()').catch(()=>console.error('Support mail cleanup failed'));void pool.query('DELETE FROM sessions WHERE expires_at<=now()').catch(()=>console.error('Session cleanup failed'));void pool.query('DELETE FROM account_tokens WHERE expires_at<=now()').catch(()=>console.error('Account link cleanup failed'));},60000):null;
  cleanup?.unref();
  // Wojny gildii kończą się same po godzinie: wynik i nagrodę liczymy co pół minuty (także przy każdym wejściu w zakładkę Wojny).
  const warTimer=pool?setInterval(()=>{void settleGuildWars(pool).catch(()=>console.error('War settlement failed'));void settlePlanetPayout(pool).catch(()=>console.error('Planet payout failed'));},30000):null;
