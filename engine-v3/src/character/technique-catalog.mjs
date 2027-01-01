@@ -1,3 +1,4 @@
+import {characterDefinitions} from '../content/content-cache.mjs';
 import {validateTechniqueUpgrades} from './technique-upgrade-rules.mjs';
 import {transformationForms} from './transformations.mjs';
 import {raceIds} from '../../dist/domain/content.js';
@@ -110,6 +111,11 @@ export function techniqueAtLevel(t){
 // all: obie rodzaje (układ walki PvP i ulepszanie). Techniki cudzej rasy są pomijane.
 export async function loadOwnedTechniques(c,characterId,revisionId,{transformations=false,all=false}={}){
  const {rows}=await c.query("SELECT t.technique_id,t.level,t.from_book,d.data,ch.race_id,a.kind AS ascension FROM character_techniques t JOIN characters ch ON ch.id=t.character_id LEFT JOIN character_ascensions a ON a.character_id=t.character_id AND a.technique_id=t.technique_id LEFT JOIN content_definitions d ON d.revision_id=$2 AND d.kind='technique' AND d.definition_id=t.technique_id WHERE t.character_id=$1 ORDER BY t.technique_id",[characterId,revisionId]);
+ const added=rows.filter(r=>!r.data);
+ if(added.length){
+  const definitions=await characterDefinitions(c,revisionId,'technique',added.map(r=>r.technique_id));
+  for(const r of added)r.data=definitions.get(r.technique_id);
+ }
  return ownedTechniques(rows,{transformations,all,raceId:rows[0]?.race_id});
 }
 // [b] Technika boska: dopisek w nazwie i znacznik, po którym walka liczy premię i boski atak.
