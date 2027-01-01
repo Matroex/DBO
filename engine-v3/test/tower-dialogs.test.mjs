@@ -52,8 +52,8 @@ for(const [name,game] of Object.entries(windows))test('[T-056] okno '+name+': wy
  play(100);
  assert.equal(status(),'Czekam na serwer…');
  release();await answered();
- // Jedna klatka (100 ms) po odpowiedzi to dwa lub trzy kroki po 40 ms, a nie przewinięcie zaległych sekund.
- play(1);
+ // Jedna klatka po odpowiedzi, nawet po 5 s w ukrytej karcie, to dwa lub trzy kroki po 40 ms, a nie przewinięcie zaległych sekund.
+ frame(now+=5000);
  assert.notEqual(status(),'Czekam na serwer…');
  timers[0].step();await answered();
  const added=sent[1]-(100-sent[0]);
