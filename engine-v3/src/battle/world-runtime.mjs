@@ -39,6 +39,8 @@ export async function createWorldRuntime(pool,{pack,islandRaster,requireReviewed
  return {initialSnapshot,adapters:{
   inspectMap:Object.assign((c,id)=>catalog.loadMapWithGeometry(c,id),{open:async c=>(await catalog.open(c)).loadMapWithGeometry}),
   loadMaps:c=>catalog.loadMaps(c),
+  // [L25] Id i nazwy wszystkich map, także bez zatwierdzonej geometrii (loadMap.names je pomija).
+  mapNames:async c=>(await catalog.open(c)).mapNames(false),
   loadMap:Object.assign(async(c,id)=>{
    const map=await catalog.loadMapWithGeometry(c,id);
    if(requireReviewedGeometry&&map?.geometry?.complete!==true)return null;
