@@ -16,6 +16,11 @@ const revisionLock = {
     'content_revisions(?:\\s+AS)?\\s+(\\w+)\\b[^;]*FOR\\s+UPDATE\\s+OF\\s+(?:\\w+\\s*,\\s*)*\\1\\b',
   ].flatMap(sql => [`Literal[value=/${sql}/i]`, `TemplateElement[value.raw=/${sql}/i]`]).join(', ')})`,
 };
+// [T-056] the tests of the pace of the manual tower use their own timer; a second argument in the game would replace it.
+const towerPace = {
+  message: 'Pass only the callback: the timer argument of runManualTowerPulse and autoSend is for tests.',
+  selector: 'CallExpression[callee.name="runManualTowerPulse"][arguments.length>1], CallExpression[callee.property.name="autoSend"][arguments.length>1]',
+};
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},
   js.configs.recommended,
@@ -31,6 +36,7 @@ export default [
   },
   // Browser code must not see Node globals; Playwright tests need both (page.evaluate).
   {files: ['public/**', 'src/client/**'], languageOptions: {globals: {...globals.browser, ...Object.fromEntries(Object.keys(globals.node).filter(name => !(name in globals.browser)).map(name => [name, 'off']))}}},
+  {files: ['public/**'], rules: {'no-restricted-syntax': ['error', towerPace]}},
   {
     files: ['test/**'],
     languageOptions: {globals: {...globals.browser, ...globals.node}},
@@ -64,7 +70,7 @@ export default [
   {
     files: ['src/**/*.mjs'],
     ignores: ['src/battle/world-map-names.mjs'],
-    rules: {'no-restricted-syntax': ['error', revisionLock, ...[
+    rules: {'no-restricted-syntax': ['error', revisionLock, towerPace, ...[
       ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement) > .body',
       'CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|find|some|every|reduce)$/] > :function',
     ].map(repeated => ({
