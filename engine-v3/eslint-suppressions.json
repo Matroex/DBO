@@ -53,11 +53,6 @@
       "count": 1
     }
   },
-  "public/smith.mjs": {
-    "no-empty": {
-      "count": 1
-    }
-  },
   "public/storage-panel.mjs": {
     "no-empty": {
       "count": 3
