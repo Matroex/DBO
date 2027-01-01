@@ -11,3 +11,14 @@ export async function pruneDailyRows(pool,{limit=500}={}){
  const quests=await old('character_hunter_quests','day');
  return {activities:activities.rowCount,quests:quests.rowCount};
 }
+
+// [L27] Próby kowalskie po 90 dniach: do tego czasu ponowione żądanie dostaje zapisany wynik. Oczekujące próby zostają zawsze.
+export const smithRetentionDays=90;
+export async function pruneSmithAttempts(pool,{limit=500}={}){
+ const old=(table,where)=>pool.query(`DELETE FROM ${table} WHERE ctid=ANY(ARRAY(
+  SELECT ctid FROM ${table} WHERE ${where}<now()-make_interval(days=>$1) LIMIT $2))`,[smithRetentionDays,limit]);
+ const upgrades=await old('upgrade_attempts','created_at');
+ const crafts=await old('craft_attempts',"status<>'pending' AND COALESCE(resolved_at,created_at)");
+ const awards=await old('smith_experience_awards','created_at');
+ return {upgrades:upgrades.rowCount,crafts:crafts.rowCount,awards:awards.rowCount};
+}
