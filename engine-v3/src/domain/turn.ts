@@ -3,6 +3,7 @@ import {resolveHit,stunChance,type HitInput} from './hit.js';
 import {type KiTree,type KiNode,kiSkillIds,kiSkillCost,kiFury,kiWeak} from './ki-tree.js';
 import {type TechniqueRules,attackRules,strikeFactors,techniqueReady,techniqueAttack,intelligenceReduction} from './techniques.js';
 import {stackedBonus} from './equipment-bonuses.js';
+import {ownValue} from './own.js';
 export const legacyActiveSkillRules=Object.freeze({"guardRounds":2,"guardPerRankPct":2,"stunRounds":2,"stunPerRankPct":1,"bleedRounds":3,"bleedPerRankPct":1,"bleedDamagePct":10,"kiStrikeBasePct":110,"kiStrikePerRankPct":0.5});
 export type ActiveSkillRules={guardRounds:number;guardPerRankPct:number;stunRounds:number;stunPerRankPct:number;bleedRounds:number;bleedPerRankPct:number;bleedDamagePct:number;kiStrikeBasePct:number;kiStrikePerRankPct:number};
 export function validateActiveSkillRules(input:unknown):ActiveSkillRules{
@@ -296,13 +297,13 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  if(!fired&&move.kind==='gather'){
   const key='gather:'+move.id,last=a.lastTechniqueRound[key];
   if(last===undefined||round-last>Math.max(1,move.cooldownRounds)){
-   a.lastTechniqueRound[key]=round;a.gathered={...a.gathered,[move.id]:(a.gathered?.[move.id]??0)+move.bonusPct};
+   a.lastTechniqueRound[key]=round;a.gathered={...a.gathered,[move.id]:(ownValue(a.gathered,move.id)??0)+move.bonusPct};
    events.push({kind:'gather'});return finish();
   }
  }
  if(!fired&&move.kind==='transformation'){
   // Każde kolejne użycie w walce mnoży koszt KI, koszt % aktualnego HP i premię przez backlash (x2, x4, ...).
-  const uses=a.transformUses??0,factor=Math.pow(move.backlash,uses),last=a.lastTechniqueRound[move.id];
+  const uses=a.transformUses??0,factor=Math.pow(move.backlash,uses),last=ownValue(a.lastTechniqueRound,move.id);
   const kiCost=Math.round(move.costKi*factor),hpPct=Math.min(95,move.costHpPct*factor);
   if(a.ki>=kiCost&&(last===undefined||round-last>move.cooldownRounds)&&(!a.formLock||a.formLock===move.id)){
    const hpCost=hpPrice(a.hp,hpPct);
@@ -375,7 +376,7 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  let tech=fired;
  if(fired){a.charge=undefined;if(intercept(fired))return finish();}
  else if(move.kind==='technique'&&loot)tech=move;
- else if(move.kind==='technique'&&!(move.effects?.charge&&a.charge)&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,a.lastTechniqueRound[move.id],a.ki,move.cost)){
+ else if(move.kind==='technique'&&!(move.effects?.charge&&a.charge)&&techniqueReady({...t,cooldownRounds:move.cooldownRounds??t.cooldownRounds},round,ownValue(a.lastTechniqueRound,move.id),a.ki,move.cost)){
   a.ki-=move.cost;a.lastTechniqueRound[move.id]=round;
   if(move.effects?.hpCost){const hpCost=hpPrice(a.hp,move.effects.hpCost.pct);a.hp-=hpCost;events.push({kind:'hpCost',hpCost});}
   if(intercept(move))return finish();
@@ -385,8 +386,8 @@ export function resolveTurn(r:CombatRules,t:TechniqueRules,actor:Fighter,target:
  }
  if(!fired&&(move.kind==='stun'||move.kind==='bleed'||move.kind==='kiStrike')&&move.rank>0&&intercept(move))return finish();
  const fx=tech?.effects,duration=tech?.durationRounds??1;
- const gathered=tech?1+(a.gathered?.[tech.id]??0)/100:1;
- if(tech&&a.gathered?.[tech.id])a.gathered={...a.gathered,[tech.id]:0};
+ const gathered=tech?1+(ownValue(a.gathered,tech.id)??0)/100:1;
+ if(tech&&ownValue(a.gathered,tech.id))a.gathered={...a.gathered,[tech.id]:0};
  selfEffects(a,fx,duration,events);
  // Obrażenia 0 i efekty: technika wspierająca, bez ciosu.
  const support=!!fx&&tech?.baseDamage===0;

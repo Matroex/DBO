@@ -9,6 +9,7 @@ import {changeWallet} from '../economy/wallet.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {travelling} from './travel.mjs';
 import {addRebirthCounter} from './rebirth-counters.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 
 const random=()=>randomInt(0,1000000000)/1000000000;
 async function revisionId(c){return (await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0].id;}
@@ -36,7 +37,7 @@ async function give(c,characterId,revision,items){
  for(const [definitionId,quantity] of Object.entries(items))await add(c,characterId,revision,definitionId,quantity);
  await addRebirthCounter(c,characterId,'miniBalls',items['miniaturowe-smocze-kule']);
 }
-const bump=(map,key,amount=1)=>{if(key)map[key]=(map[key]??0)+amount;return map;};
+const bump=(map,key,amount=1)=>{if(key)map[key]=(ownValue(map,key)??0)+amount;return map;};
 
 // Dolicza minione minuty i punkty wędki. Wołane pod blokadą wiersza postaci.
 export async function settleFishing(c,characterId,rules,rng=random){

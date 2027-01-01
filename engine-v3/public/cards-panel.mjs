@@ -93,7 +93,8 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
    return item;
   }));
  }
- const canAdd=card=>{const n=draft.cards[card.id]??0;return n<Math.min(data.copyLimit,card.normal+card.holo)&&deckTotal(draft.cards)<data.deckMax;};
+ const inDraft=id=>Object.hasOwn(draft.cards,id)?draft.cards[id]:0;
+ const canAdd=card=>{const n=inDraft(card.id);return n<Math.min(data.copyLimit,card.normal+card.holo)&&deckTotal(draft.cards)<data.deckMax;};
  async function deckAction(payload,done){
   if(busy)return;busy=true;render();
   const id=characterId();let message=done;
@@ -105,7 +106,7 @@ export function initCards({root,menuButton,api,characterId,visible,onTab}){
  // Kopie ponad limit i Pył, który za nie przyjdzie (to samo liczy serwer).
  const excessCopies=()=>(data?.cards??[]).reduce((sum,card)=>{const extra=Math.max(0,card.normal+card.holo-data.copyLimit);return {count:sum.count+extra,holo:sum.holo+Math.max(0,extra-card.normal),dust:sum.dust+extra*data.dustValues[card.rarity]};},{count:0,holo:0,dust:0});
  function slot(card,editing){
-  const count=card.normal+card.holo,node=el('figure',''),inDeck=editing?draft.cards[card.id]??0:0;
+  const count=card.normal+card.holo,node=el('figure',''),inDeck=editing?inDraft(card.id):0;
   const onClick=editing?()=>{if(!canAdd(card))return;draft.cards[card.id]=inDeck+1;render();}:()=>void open(card.id);
   const tile=cardTile(card,{holo:card.holo>0,locked:!count,onClick});
   if(editing&&!canAdd(card))tile.setAttribute('aria-disabled','true');

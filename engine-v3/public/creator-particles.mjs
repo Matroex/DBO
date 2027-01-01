@@ -13,7 +13,7 @@ export function createParticlePanel(ctx){
   const host=el('particleList');host.replaceChildren();
   list().forEach((p,i)=>{
    const b=make('button','','medal-item');b.type='button';b.setAttribute('aria-pressed',String(i===index));
-   b.append(make('strong',p.name),make('small','drop '+String(chances[p.id]??ctx.chance(p.id)).replace('.',',')+'%'));
+   b.append(make('strong',p.name),make('small','drop '+String((Object.hasOwn(chances,p.id)?chances[p.id]:ctx.chance(p.id))).replace('.',',')+'%'));
    b.onclick=()=>{index=i;picking=false;render();};host.append(b);
   });
   const p=current(),box=el('particleEditor');
@@ -23,7 +23,7 @@ export function createParticlePanel(ctx){
   el('particleName').value=p.name;el('particleName').disabled=locked;
   el('particleVisible').checked=p.visible;el('particleVisible').disabled=locked;
   const unlock=el('particleUnlock');unlock.replaceChildren(new Option('— nie wymaga techniki —',''),...ctx.techniques().map(t=>new Option(t.name+' ['+t.id+']',t.id)));unlock.value=p.unlockedBy??'';unlock.disabled=locked;
-  const chance=el('particleChance');if(document.activeElement!==chance)chance.value=chances[p.id]??ctx.chance(p.id);chance.disabled=locked;
+  const chance=el('particleChance');if(document.activeElement!==chance)chance.value=(Object.hasOwn(chances,p.id)?chances[p.id]:ctx.chance(p.id));chance.disabled=locked;
   el('particleId').textContent='Identyfikator w tabelach łupów: particle:'+p.id;
   const thumb=el('particleThumb');const url=p.image?ctx.artUrl(p.image):null;thumb.hidden=!url;if(url)thumb.src=url;
   el('particlePick').disabled=locked;el('particleClear').disabled=locked||!p.image;
