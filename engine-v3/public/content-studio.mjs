@@ -385,7 +385,7 @@ const auditNow=()=>run(async()=>{
  }
  for(const issue of report.runtimeIssues??[]){
   const node=document.createElement('li');
-  node.textContent='Dane graczy: '+(issue.source??issue.kind)+' / '+issue.definition_id+(issue.quality_id?' / '+issue.quality_id:'')+' — '+(issue.reason??'brak definicji')+' (liczba zapisów: '+issue.affected+')';
+  node.textContent=issue.message??'Dane graczy: '+(issue.source??issue.kind)+' / '+issue.definition_id+(issue.quality_id?' / '+issue.quality_id:'')+' — '+(issue.reason??'brak definicji')+' (liczba zapisów: '+issue.affected+')';
   el('auditIssues').append(node);
  }
  if(report.story){
