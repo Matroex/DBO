@@ -150,7 +150,7 @@ const lost = () => Boolean(pending) && !busy;
 const wishWindow=createWishWindow();
 let wishDrag=null;
 // Odpowiedź /upgrades dla dymka. W Ulepszaniu to ten sam odczyt, z którego powstaje widok; w Kowalstwie pierwszy
-// odczyt po zmianie plecaka. refresh() i run() ją kasują, więc po akcji dymek nie pokaże starych liczb.
+// odczyt po zmianie plecaka. Kasuje ją refresh(), który idzie po każdej akcji i po powrocie do ramki.
 let wishRead=null;
 async function loadWishTargets(){
   wishDrag={list:null};
@@ -505,7 +505,6 @@ function notifySmithState(){if(embedded)window.parent.postMessage({type:'dbo-smi
 async function run(action) {
   if (busy) return;
   busy = true;notifySmithState();
-  wishRead=null;
   status.textContent = '';
   login.querySelector('button').disabled = true;
   render();
