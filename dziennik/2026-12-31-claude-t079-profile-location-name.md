@@ -19,3 +19,16 @@ Odpowiedź identyczna. Sam odczyt nazwy: 4,7 → 1,8 ms. Resztę czasu profilu z
 - Nowy test przed poprawką: 500, bo profil woła `loadMaps`. Po poprawce przechodzi: mapa niezatwierdzona, nieistniejąca i nazwa po nowej publikacji.
 - `npm test`; testy bazy `profile-location-db`, `ranking-db`, `ranking-cache-db`, `rebirth-db`, `technique-levels-db`, `mail-db`.
 - Przeglądarka: nowa postać, Świat, Ranking, podgląd profilu pokazuje „Lokalizacja: Błękitna Laguna”.
+
+## Widok podróży (F25-3, F31-2)
+
+`TravelService` czytał `loadMaps` tylko dla id i nazw. Teraz bierze `mapNames` (`world-runtime.mjs`: wszystkie mapy, także bez zatwierdzonej geometrii; `loadMap.names` je pomija). Bez `mapNames` (adaptery testowe) liczy je z `loadMaps`. Start lotu liczy widok raz (M35), więc zyskuje to samo.
+
+Pomiar: świat z repo (26 map, jedna niezatwierdzona), 25 celów na liście, Node 24, 20 rdzeni, 7 naprzemiennych przebiegów po 200 wywołań `read`; mediana (zakres) w ms.
+
+| `GET /travel` (`TravelService.read`) | przed | po |
+| --- | --- | --- |
+| czas | 14,6 (13,8–18,8) | 11,8 (9,1–12,7) |
+| CPU procesu Node | 4,3 (3,6–4,8) | 2,1 (1,6–2,4) |
+
+Odpowiedź identyczna. `POST /travel` osobno nie mierzony. Przeglądarki dla podróży nie uruchamiano; HTTP `GET /travel` sprawdza rozszerzony `profile-location-db`.
