@@ -68,6 +68,8 @@ const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[n,n]));options('minutes',[1,5,30,60,120,240,360].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n===240?'4 godziny':n===360?'6 godzin':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,mailShown=false,mapStale=false;
+// Odpowiedź /upgrades dla dymka, do zmiany plecaka albo profilu (walka daje złoto). showPage i applyWish ją kasują.
+let wishRead=null;
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,lastBattleInventory=0,battleOrbStale=false,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
@@ -261,6 +263,7 @@ function showPage(page,label,redraw=false){
  hideItemPopups();
  if(page!=='world'){if(worldQuestId)setWorldQuest();closeNpcPanels();}
  if(page==='quests'&&currentPage!==page)setJournalDetail();
+ if(currentPage!==page)wishRead=null;
  currentPage=page;currentLabel=label;closeProfileWindows();
  if(page!=='mail')clearMailView();
  if(page!=='guild')clearGuildView();
@@ -2098,14 +2101,23 @@ async function applyMark(source,target){
 // Działa tylko w Ekwipunku; panele NPC pożyczające plecak (bagGuest) go nie obsługują.
 const wishWindow=createWishWindow();
 let wishTargets=null;
+function readWishTargets(character){
+ if(wishRead?.character!==character||wishRead.inventory!==view.inventory||wishRead.profile!==view.profile){
+  const read={character,inventory:view.inventory,profile:view.profile,data:api.smith(character,'upgrades')};
+  read.data.catch(()=>{if(wishRead===read)wishRead=null;});
+  wishRead=read;
+ }
+ return wishRead.data;
+}
 async function loadWishTargets(character){
  wishTargets={list:null};
- try{const data=await api.smith(character,'upgrades');if(wishTargets)wishTargets={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
+ try{const data=await readWishTargets(character);if(wishTargets)wishTargets={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
 }
 const pendingWishOps=new Map();
 async function applyWish(entry){
  let message='';
  await inventoryAction(async character=>{
+  wishRead=null;
   const key=character+':'+entry.id,operationId=pendingWishOps.get(key)??crypto.randomUUID();pendingWishOps.set(key,operationId);
   let result;
   try{result=await api.smith(character,'upgrades','POST',{itemId:entry.id,operationId,expectedQuote:entry.quoteKey,useWish:true});}
