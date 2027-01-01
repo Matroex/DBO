@@ -6,20 +6,31 @@ import {artSource} from '/legacy-ui.mjs';
 const errors={attack_cooldown:'Musisz odczekać przed kolejnym atakiem.',ball_not_held:'Tej kuli nikt już nie posiada.',ball_moved:'Kula zmieniła właściciela.',ball_own:'To Twoja kula.',balls_missing:'Nie masz już wszystkich potrzebnych kul.'};
 const clock=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map((n,i)=>String(n).padStart(i?2:1,'0')).join(':');
 const art=name=>artSource('assets/items/'+name+'.png');
+const loadError='Nie udało się wczytać Smoczych Kul.';
 
 export function initDragonBalls({root,api,characterId,visible,changed}){
- let data=null,tab='real',busy=false,message='',failed=false,loadedAt=0,history=false,request=0,shownFor=null;
+ let data=null,tab='real',busy=false,message='',failed=false,loadedAt=0,history=false,request=0,shownFor=null,loading=false,retryAt=0;
  const left=seconds=>Math.max(0,Math.ceil(seconds-(Date.now()-loadedAt)/1000));
 
  async function refresh(){
   const id=characterId(),mine=++request;
   if(!id)return;
-  if(id!==shownFor){data=null;message='';shownFor=id;render();}
+  loading=true;
+  if(id!==shownFor){data=null;message='';retryAt=0;shownFor=id;render();}
   try{
    const next=await api.dragonBalls(id);
    if(mine!==request||id!==characterId())return;
-   data=next;loadedAt=Date.now();
-  }catch{if(mine===request){message='Nie udało się wczytać Smoczych Kul.';failed=true;}}
+   data=next;loadedAt=Date.now();retryAt=0;
+   if(message===loadError)message='';
+  }catch{
+   if(mine===request){
+    retryAt=Date.now()+5000;
+    // Kolejna nieudana próba nic nie zmienia na ekranie, więc nie kasujemy zaznaczonego życzenia.
+    if(message===loadError)return;
+    message=loadError;failed=true;
+   }
+  }
+  finally{if(mine===request)loading=false;}
   render();
  }
  async function send(input,success){
@@ -82,13 +93,17 @@ export function initDragonBalls({root,api,characterId,visible,changed}){
  }
 
  // Liczniki zmieniają sam tekst, żeby nie kasować zaznaczonego życzenia; po zerze pobieramy stan od nowa.
+ // Timer czeka na trwający odczyt, bo nowy unieważnia poprzedni. Po błędzie próbuje znowu po 5 s:
+ // przerysowanie usuwa licznik, który doszedł do zera, więc sam by już nie zapytał [L39].
  setInterval(()=>{
   if(!data||!visible())return;
+  let due=retryAt>0;
   for(const node of root.querySelectorAll('[data-dragon-clock]')){
    const seconds=left(node.dataset.dragonClock==='dormant'?data.dormantSeconds:data.cooldownSeconds);
    node.textContent=clock(seconds);
-   if(!seconds)void refresh();
+   due||=!seconds;
   }
+  if(due&&!loading&&Date.now()>=retryAt)void refresh();
  },1000);
  return {refresh,showMini(){tab='mini';message='';render();}};
 }
