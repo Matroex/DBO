@@ -16,6 +16,7 @@ import {markBagId,markRemnantsId,markCleanerId,markSiphonId,markItemId} from '..
 import {knowledgeRuleId,defaultKnowledgeRules,commonLayers,chanceWord} from './knowledge-rules.mjs';
 import {buildBonuses} from './knowledge-bonus-index.mjs';
 import {upgradesOf} from './knowledge-upgrades.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 
 export const slotLabels={bron:'Broń',zbroja:'Zbroja',rekawice:'Rękawice',pas:'Pas',opaska:'Opaska',buty:'Buty',kolczyki:'Kolczyki',naszyjnik:'Naszyjnik',pierscien:'Pierścień','materiał':'Materiały',particle:'Cząsteczki',
  energia:'Kula Energii KI','energia-ki':'Energia KI',chi:'Chi',symbol:'Symbol',stroj:'Strój',esencja:'Esencja',scouter:'Scouter',tytul:'Tytuły',wedka:'Wędka',uzytkowy:'Użytkowe',quest:'Fabularne','pozostałe':'Pozostałe'};
@@ -273,7 +274,7 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const shown=new Set(outLayers.map(l=>l.id));
  const outItems=[...listed].map(id=>{
   const d=items.get(id);
-  return {id,name:name(id),image:d.image??null,slot:d.slot,dept:departments[d.slot]??'inne',quality:qualityOf(d),category:d.slot==='particle'?'particle':itemCategories(id,d)[0]??'other',
+  return {id,name:name(id),image:d.image??null,slot:d.slot,dept:ownValue(departments,d.slot)??'inne',quality:qualityOf(d),category:d.slot==='particle'?'particle':itemCategories(id,d)[0]??'other',
    requiredLevel:d.requiredLevel??1,requiredRace:d.requiredRace??null,...(d.requiredRaces?{requiredRaces:d.requiredRaces}:{}),
    qualities:d.qualityIds??[],stats:d.base??{},
    // Szansa nałożenia znaku jest w opisie z treści; w bazie gracz nie widzi żadnej szansy liczbowej.
@@ -283,7 +284,7 @@ export function buildKnowledge(definitions,{enemyInfo=()=>({})}={}){
  const outEnemies=[...enemies.values()].filter(e=>!hiddenEnemies.has(e.id)).map(e=>({...e,drops:rows(e.drops),layers:e.layers.filter(l=>shown.has(l))}))
   .sort((a,b)=>(a.level??0)-(b.level??0)||a.name.localeCompare(b.name,'pl'));
  const named=kind=>of(kind).filter(d=>typeof d.data.name==='string').map(d=>({id:d.id,name:d.data.name,...(kind==='race'?{creationEnabled:d.data.creationEnabled===true}:{})})).sort((a,b)=>a.name.localeCompare(b.name,'pl'));
- const bonuses=buildBonuses({items,listed,rule,settings,nameOf:name,slotLabel:slot=>slotLabels[slot]??slot,
+ const bonuses=buildBonuses({items,listed,rule,settings,nameOf:name,slotLabel:slot=>ownValue(slotLabels,slot)??slot,
   planRules:of('plan_rules').find(d=>d.id==='equipment-plans')?.data});
  const view=id=>{
   const key=canon(id);

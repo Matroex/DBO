@@ -46,13 +46,14 @@ async function definitions(c,ids){
 }
 const bought=async(c,id,target)=>(await c.query("SELECT 1 FROM character_item_operation_receipts WHERE character_id=$1 AND action='premium_buy' AND target=$2 LIMIT 1",[id,target])).rowCount>0;
 const owns=async(c,id,definitionId)=>(await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=$2 LIMIT 1',[id,definitionId])).rowCount>0;
-// Ile czasu zostało do końca kolejki efektu.
-const remaining=async(c,id,key)=>(await c.query('SELECT max(ends_at) AS until FROM character_shop_effects WHERE character_id=$1 AND item_id=$2 AND ends_at>now()',[id,key])).rows[0].until;
+// Końce kolejek efektów, jednym zapytaniem dla wszystkich kluczy.
+const effectEnds=async(c,id,keys)=>new Map((await c.query('SELECT item_id,max(ends_at) AS until FROM character_shop_effects WHERE character_id=$1 AND item_id=ANY($2::text[]) AND ends_at>now() GROUP BY item_id',[id,keys])).rows.map(r=>[r.item_id,r.until]));
+const remaining=async(c,id,key)=>(await effectEnds(c,id,[key])).get(key)??null;
 
-export async function premiumState(c,characterId){
+// Oferty z cenami i blokadami: tyle zakup czyta przed płatnością.
+async function catalog(c,characterId){
  const ids=[...order,...starterContents.map(([id])=>id),...Object.keys(zeniPerWeek).flatMap(k=>[k+'-14',k+'-30'])];
  const defs=await definitions(c,ids);
- const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='zeni'",[characterId]);
  const {rows:[storage]}=await c.query('SELECT warehouse,capsule_level,capsule_pages FROM character_storage WHERE character_id=$1',[characterId]);
  const {rows:[guild]}=await c.query('SELECT g.premium_until FROM guild_members m JOIN guilds g ON g.id=m.guild_id WHERE m.character_id=$1',[characterId]);
  const hasCloud=await owns(c,characterId,'mroczna-chmurka');
@@ -71,16 +72,33 @@ export async function premiumState(c,characterId){
    :[{id:1,price:singles[key],original:singles[key],discount:0}];
   offers.push({key,kind:Object.hasOwn(zeniPerItem,key)?'count':Object.hasOwn(zeniPerWeek,key)?'days':'single',
    name:texts[key]?.[0]??def.name.replace(/ \(7 dni\)$/,''),description:texts[key]?.[1]??def.description??'',
-   image:images[key]??def?.image??null,options,blocked:blocked(key),
-   until:key===warehouseExtraId?await remaining(c,characterId,key):key===guildBoostId&&guild?.premium_until>new Date()?guild.premium_until:null});
+   image:images[key]??def?.image??null,options,blocked:blocked(key)});
  }
- const list=[];
- for(const [key,name] of Object.entries(upgrades))list.push({key,name,image:images[key],until:await remaining(c,characterId,key),options:upgradeOptions(false)});
+ return {defs,guild,offers};
+}
+const allOffer=()=>({key:allUpgradesId,image:images[allUpgradesId],options:upgradeOptions(true)});
+
+export async function premiumState(c,characterId){
+ const {defs,guild,offers}=await catalog(c,characterId);
+ const {rows:[wallet]}=await c.query("SELECT balance FROM wallets WHERE character_id=$1 AND currency_id='zeni'",[characterId]);
+ const ends=await effectEnds(c,characterId,[warehouseExtraId,...Object.keys(upgrades)]);
+ const guildUntil=guild?.premium_until>new Date()?guild.premium_until:null;
  const {rows:history}=await c.query("SELECT result,created_at FROM character_item_operation_receipts WHERE character_id=$1 AND action='premium_buy' ORDER BY created_at DESC LIMIT 100",[characterId]);
- return {zeni:String(wallet?.balance??0),offers,upgrades:list,all:{key:allUpgradesId,image:images[allUpgradesId],options:upgradeOptions(true)},
+ return {zeni:String(wallet?.balance??0),
+  offers:offers.map(o=>({...o,until:o.key===warehouseExtraId?ends.get(o.key)??null:o.key===guildBoostId?guildUntil:null})),
+  upgrades:Object.entries(upgrades).map(([key,name])=>({key,name,image:images[key],until:ends.get(key)??null,options:upgradeOptions(false)})),
+  all:allOffer(),
   starter:{key:starterId,image:images[starterId],price:starterPrice,original:starterOriginalPrice,bought:await bought(c,characterId,'premium:'+starterId),
    contents:starterContents.map(([id,quantity])=>({name:defs.get(id)?.name??id,quantity}))},
   history:history.map(r=>({name:r.result.name,price:r.result.price,at:r.created_at}))};
+}
+
+// Kupowana pozycja: pakiet i ulepszenia mają stałe ceny, reszta pochodzi z oferty.
+async function findOffer(c,characterId,key){
+ if(key===starterId)return {key,options:[{id:1,price:starterPrice}]};
+ if(key===allUpgradesId)return allOffer();
+ if(Object.hasOwn(upgrades,key))return {key,options:upgradeOptions(false)};
+ return (await catalog(c,characterId)).offers.find(o=>o.key===key);
 }
 
 // Przedłuża ulepszenie; łącznie najwyżej 90 dni w przód.
@@ -151,10 +169,7 @@ export class PremiumShopService{
  buy(accountId,characterId,_,{operationId,key,option,expectedPrice}){
   return this.locked(accountId,characterId,async c=>{
    await once(c,{characterId,operationId,action:'premium_buy',target:'premium:'+key},async()=>{
-    const state=await premiumState(c,characterId);
-    const offer=key===starterId?{...state.starter,options:[{id:1,price:starterPrice}]}
-     :key===allUpgradesId?state.all
-     :[...state.offers,...state.upgrades].find(o=>o.key===key);
+    const offer=await findOffer(c,characterId,key);
     const chosen=offer?.options.find(o=>o.id===option);
     if(!chosen)throw Error('premium_unavailable');
     if(chosen.price!==expectedPrice)throw Error('price_changed');

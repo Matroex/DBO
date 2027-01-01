@@ -51,7 +51,7 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=
  ],()=>items.length&&sources.length&&data.words.length?{item:items[0][0],source:sources[0][0],word:data.words[0].name}:undefined);
  // Bonusy i efekty: zapisujemy tylko to, co różni się od tekstów z gry. Wartości i zakresy liczy serwer z treści.
  const change=(id,key,value)=>{
-  const all=data.bonuses??={},entry=all[id]??={};
+  const all=data.bonuses??={},entry=Object.hasOwn(all,id)?all[id]:(all[id]={});
   if(value)entry[key]=value;else delete entry[key];
   if(!Object.keys(entry).length)delete all[id];
   changed();
@@ -67,7 +67,7 @@ export function knowledgeForm(host,data,{items=[],enemies=[],sources=[],entries=
    };
    body.replaceChildren(...rows.map((e,i)=>{
     const line=el('div');line.className='bar';
-    const own=data.bonuses?.[e.id]??{};
+    const own=Object.hasOwn(data.bonuses??{},e.id)?data.bonuses[e.id]:{};
     const name=el('input');name.value=own.name??'';name.placeholder=e.name;name.maxLength=60;name.oninput=()=>change(e.id,'name',name.value);
     const text=el('textarea');text.value=own.text??'';text.placeholder=e.text;text.maxLength=600;text.rows=2;text.oninput=()=>change(e.id,'text',text.value);
     const visible=el('input');visible.type='checkbox';visible.checked=!own.hidden;visible.onchange=()=>change(e.id,'hidden',!visible.checked);

@@ -63,7 +63,7 @@ export function shopForm(host,data,{items=[],artUrl=()=>null,onChange=()=>{}}={}
   const list=el('div','shop-list');
   const fill=()=>list.replaceChildren(...items.filter(i=>matches(i.id,saleSearch)).map(i=>{
    const effective=()=>salePrice(rules,i.id,i.data);
-   const current=rules.sale[i.id]??{sellable:effective()!==null,price:effective()??(Number.isSafeInteger(i.data.sell)&&i.data.sell>0?i.data.sell:1)};
+   const current=Object.hasOwn(rules.sale,i.id)?rules.sale[i.id]:{sellable:effective()!==null,price:effective()??(Number.isSafeInteger(i.data.sell)&&i.data.sell>0?i.data.sell:1)};
    const allowed=el('input');allowed.type='checkbox';allowed.checked=current.sellable&&current.price>0;
    const price=number(current.price,1,v=>{rules.sale[i.id]={sellable:allowed.checked,price:v};warn();});price.disabled=!allowed.checked;
    const warning=el('small','shop-warning');
