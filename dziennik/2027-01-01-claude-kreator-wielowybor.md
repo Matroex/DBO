@@ -1,0 +1,7 @@
+# [T-082] Kreator: wybór wielu przedmiotów naraz
+Harness: engine-v3/test/creator-multi.test.mjs
+Nauka: nową listę pozycji z przedmiotem w Kreatorze podpinaj pod `multiButton`/`pickMany` z `public/creator-multi.mjs` i podaj `limit` z `listLimits`, inaczej „Zaznacz wszystkie” zbuduje listę, której walidator nie zapisze. Okno blokuje Ctrl+S i zamyka się przed dodaniem; lista w `add` musi być tą, którą widać. Nowy moduł z `public/` trzeba dopisać do listy plików w `src/server.mjs`.
+
+Zrobione: okno z wyszukiwarką, działem, poziomem od–do, „Zaznacz wszystkie widoczne” i „Dodaj zaznaczone”; jedna waga/szansa/ilość/cena dla wszystkich dodawanych; pozycje już na liście są wyszarzone. Objęte: szkatułki i skrzynie bossów, World Bossy (zwykłe i światowe), łupy przeciwników (edytor map i formularz), handlarze, łowcy głów (pula i nagrody), wytwarzanie (składniki i wyniki), materiały ulepszania, nagrody i wymagane przedmioty questów (oba edytory), Baza wiedzy (ukryte przedmioty), listy przedmiotów w formularzach reguł (Wieża Mocy, Wysoka Wieża, skrzynie i sklep, aktywności). Format zapisu bez zmian.
+Pominięte: dodawanie nowych skrzyń w „Skrzynie i Sklep” (każda potrzebuje własnej zawartości), przedmioty na mapie (każdy potrzebuje miejsca), ukryte potwory i źródła, sety i cząsteczki (to nie listy przedmiotów), Skup (pokazuje już wszystko).
+Sprawdzone: `npm test`, w przeglądarce dodanie na każdej objętej liście poza aktywnościami dziennymi (tam tylko obecność guzika); zapis puli skrzyni odczytany z bazy. Testów bazy nie dotyczy.
