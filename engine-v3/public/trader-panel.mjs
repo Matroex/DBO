@@ -6,7 +6,7 @@ const errors={not_enough_gold:'Masz za mało złota.',inventory_full:'Zrób miej
 export const maxBuy=1000;
 // Energie KI (od epickiej) mają stałą cenę; serwer sprawdza ją sam.
 export const kiSellPrice=100;
-export const sellTotal=(rows,prices)=>rows.reduce((sum,row)=>sum+BigInt(row.definition?.slot==='energia-ki'?kiSellPrice:prices[row.definition_id]??0)*BigInt(row.quantity),0n);
+export const sellTotal=(rows,prices)=>rows.reduce((sum,row)=>sum+BigInt(row.definition?.slot==='energia-ki'?kiSellPrice:Object.hasOwn(prices,row.definition_id)?prices[row.definition_id]:0)*BigInt(row.quantity),0n);
 const coins=n=>BigInt(n).toLocaleString('pl-PL')+' złota';
 const el=(tag,className,text)=>{const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined&&text!==null)n.textContent=text;return n;};
 const button=(text,onclick,className='')=>{const b=el('button',className,text);b.type='button';b.onclick=onclick;return b;};
@@ -136,14 +136,14 @@ export function initTraderPanel({api,characterId,cell,bag,side,frame,onChange,on
   // Co handel zmienia w zwykłym plecaku: zaznaczanie do sprzedaży i podsumowanie pod spodem.
  const guest={
   decorate(node,row){
-   const price=row.attributes?.dragonBound?0:open.data.prices[row.definition_id];
+   const price=row.attributes?.dragonBound?0:Object.hasOwn(open.data.prices,row.definition_id)?open.data.prices[row.definition_id]:undefined;
    node.setAttribute('aria-label',name(row)+', '+(price?coins(price)+' za sztukę':'nie do sprzedania'));
    if(!price&&open.mode==='sell')node.classList.add('is-locked');
    if(open.selected.has(row.id))node.classList.add('is-selected');
    node.setAttribute('aria-pressed',String(open.selected.has(row.id)));
   },
   click(row){
-   if(open.mode!=='sell'||row.attributes?.dragonBound||!open.data.prices[row.definition_id]||open.pending)return;
+   if(open.mode!=='sell'||row.attributes?.dragonBound||!Object.hasOwn(open.data.prices,row.definition_id)||open.pending)return;
    if(!open.selected.delete(row.id))open.selected.add(row.id);
    bag.redraw();
   },

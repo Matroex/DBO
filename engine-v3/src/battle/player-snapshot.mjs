@@ -25,6 +25,7 @@ import {effectiveInheritance} from '../inventory/lineage.mjs';
 import {loadMarkRules,markStats} from '../inventory/marks.mjs';
 import {storedMarks,takesMarks} from '../client/marks.mjs';
 import {sumEquipment,readBonus,combatBonuses,planAttributeMultiplier} from '../../dist/domain/equipment-bonuses.js';
+import {ownValue} from '../../dist/domain/own.js';
 export async function loadResolvedEquipment(c,characterId,revisionId,scaling,signRules,loadout='main'){
  return resolveEquipment(c,await readCharacterState(c,characterId),revisionId,scaling,signRules,loadout);
 }
@@ -80,7 +81,7 @@ export async function resolveEquipment(c,state,revisionId,scaling,signRules,load
   const d=definitions.get(i.definition_id);if(!d||!Array.isArray(d.qualityIds))throw Error('Missing equipped item definition');
   // Kula Energii KI nie ma statystyk przedmiotu i nie skaluje się jakością: daje swój atrybut i bonusy energii z koła (w PvM i PvP).
   // [46b] Każda włożona energia to osobna mapa, bo w PvP jej redukcje liczą się osobno.
-  if(d.slot==='energia')return [{resolved:{},sign:{},orb:orbAttributes[i.definition_id]},...Object.values(i.attributes?.wheel??{}).map(energy=>({resolved:wheelBonuses({energy}),sign:{}}))];
+  if(d.slot==='energia')return [{resolved:{},sign:{},orb:ownValue(orbAttributes,i.definition_id)},...Object.values(i.attributes?.wheel??{}).map(energy=>({resolved:wheelBonuses({energy}),sign:{}}))];
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);

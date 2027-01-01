@@ -13,6 +13,7 @@ import {resolveTechniqueBonuses} from '../battle/technique-bonuses.mjs';
 import {validateTechniqueRules,attackRules,techniqueAttack} from '../../dist/domain/techniques.js';
 
 import {activeRebirthRules} from '../content/rebirth-rules.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 
 export {legacyTechniqueUpgrades};
 export function techniqueUpgradeQuote(technique,hero){
@@ -20,14 +21,14 @@ export function techniqueUpgradeQuote(technique,hero){
  if(!step)return null;
  // Z włączonym odrodzeniem progi literowe (G200, B50) stają się zwykłym poziomem z ustawień.
  const level=typeof step.level==='number'?step.level:hero.rebirthLevels?.[step.to];
- const reason=level===undefined?'rebirth_required':hero.level<level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(hero.particles?.[id]??0)<BigInt(n))?'insufficient_particles':null;
+ const reason=level===undefined?'rebirth_required':hero.level<level?'required_level':!meetsTechniqueKi(hero.ki,step.kiStat)?'required_ki':!meetsTechniqueKi(hero.divineKi??0,step.divineKi??0)?'required_divine_ki':BigInt(hero.gold)<BigInt(step.gold)?'insufficient_gold':Object.entries(step.particles??{}).some(([id,n])=>BigInt(ownValue(hero.particles,id)??0)<BigInt(n))?'insufficient_particles':null;
  return {...step,level:level??step.level,available:reason===null,reason};
 }
 // [43a] Pula formy w widoku: poziom, cena następnego poziomu i powód, dla którego nie można kupić.
 export function formPoolView(pool,technique,levels,particles){
- const particleId=technique.poolCurrency,amount=particles[particleId]??'0';
+ const particleId=technique.poolCurrency,amount=ownValue(particles,particleId)??'0';
  return {name:pool.name,particleId,bonuses:pool.bonuses.map(b=>{
-  const level=Math.min(b.maxLevel,levels[b.id]??0),cost=level<b.maxLevel?formBonusCost(pool,level+1):null;
+  const level=Math.min(b.maxLevel,ownValue(levels,b.id)??0),cost=level<b.maxLevel?formBonusCost(pool,level+1):null;
   const reason=unavailableFormBonuses.includes(b.id)?'bonus_unavailable':cost===null?'max_level':BigInt(amount)<BigInt(cost)?'insufficient_particles':null;
   return {id:b.id,name:b.name,step:b.step,unit:formBonusKinds[b.id],level,maxLevel:b.maxLevel,cost,reason};
  })};

@@ -14,6 +14,7 @@ import {bootsTravelPct,guildBoost,itemDays} from '../character/premium-effects.m
 import {purpleDurationMs,purpleMoveSpeedPct} from '../character/zen-effects.mjs';
 import {legacyBeanRules} from '../../dist/domain/world-effects.js';
 import {legacyWorldClockRules} from '../../dist/domain/world-clock.js';
+import {ownValue} from '../../dist/domain/own.js';
 
 const averages=['averageDamagePct','averageTechniqueDamagePct'];
 const unitOf=key=>bonusName(key)?.includes('(%)')||/Pct$/.test(key)?'%':key==='bossRespawnMinutes'?' min':'';
@@ -45,7 +46,7 @@ export function buildBonuses({items,listed,rule,planRules,settings,nameOf,slotLa
   // To liczby bazowe (zwykła jakość, +0); attackMin to wartość w PvM, attackMax w PvP.
   for(const [key,value] of Object.entries(d.base??{}).sort(([x],[y])=>Number(x.endsWith('Max'))-Number(y.endsWith('Max'))))if(Number(value))add(key==='ki'&&d.slot!=='tytul'?'maxKi':key,Number(value),Number(value),
    'Na przedmiocie'+(/AttackMin$|^attackMin$/.test(key)?' w PvM':/AttackMax$|^attackMax$/.test(key)?' w PvP':'')+' (wartość bazowa, rośnie z jakością i ulepszeniem)',place);
-  for(const b of rule.get('sign_bonuses')?.[id]??[])add(b.key,b.base,b.base,'Przedmiot-znak (rośnie z ulepszeniem)',place);
+  for(const b of ownValue(rule.get('sign_bonuses'),id)??[])add(b.key,b.base,b.base,'Przedmiot-znak (rośnie z ulepszeniem)',place);
   if(d.slot==='bron'&&hasFixedAverages(id))for(const key of averages)add(key,-30,60,'Na broni uniwersalnej',place);
  }
  // Zwoje, czipy i Zagubiony Zwój: pule i zakresy z kreatora, a bez wpisu z kodu.

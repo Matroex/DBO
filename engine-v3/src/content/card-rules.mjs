@@ -2,6 +2,7 @@
 import {rollLoot} from '../../dist/domain/loot.js';
 import {badSentence} from '../cards/abilities.mjs';
 import {revisionDefinitions,publishedRevisionId} from './content-cache.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 
 export const cardRuleId='card_rules';
 export const cardItemId='karta-dbo',boosterId='booster-dbo',holoBoosterId='booster-holo-dbo';
@@ -76,7 +77,7 @@ export function starterDeck(rules,color){
  if(cards.length*copyLimit<deckMin)cards.push(...pool('uncommon'));
  if(!color||cards.length*copyLimit<deckMin)return null;
  const deck={};
- for(let i=0;i<deckMin;i++){const {id}=cards[i%cards.length];deck[id]=(deck[id]??0)+1;}
+ for(let i=0;i<deckMin;i++){const {id}=cards[i%cards.length];deck[id]=(ownValue(deck,id)??0)+1;}
  return deck;
 }
 // `roll(n)` zwraca liczbę całkowitą z [0, n). Wagi mają do trzech miejsc po przecinku.

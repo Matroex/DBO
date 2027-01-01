@@ -1,5 +1,6 @@
 // Baza wiedzy → Bonusy i efekty: domyślne nazwy i opisy. Bez liczb z treści (te liczy knowledge-bonus-index.mjs).
 // Plik czyta też kreator w przeglądarce, dlatego nie ma importów.
+import {ownValue} from '../../dist/domain/own.js';
 export const bonusDepartments=Object.freeze({atak:'Atak',obrona:'Obrona',atrybuty:'Atrybuty',nagrody:'Nagrody i rozwój',pvp:'Tylko PvP',efekty:'Mikstury i ryby'});
 
 const stacks=' Kolejne źródła mnożą się: każde tnie to, co zostało po poprzednich.';
@@ -162,11 +163,11 @@ const effects=fishIds=>[
 export const bonusDefaults=Object.freeze(Object.entries(rows).flatMap(([dept,entries])=>entries.map(([id,name,text])=>Object.freeze({id,dept,name,text}))));
 // Nazwa efektu bez czasu z przedmiotu: ten sam efekt ma warianty 7, 14 i 30 dni.
 export const effectName=name=>name.replace(/\s*\(\d+ dni\)$/,'');
-export const bonusIdOf=key=>bonusAliases[key]??key;
+export const bonusIdOf=key=>ownValue(bonusAliases,key)??key;
 // Domyślne wpisy z nadpisaniami z kreatora: nazwa, opis, ukrycie i kolejność.
 export function knowledgeEntries(settings={},fishIds=[]){
  const changes=settings.bonuses??{},order=new Map((settings.order??[]).map((id,i)=>[id,i]));
  const place=e=>order.get(e.id)??order.size;
- return [...bonusDefaults,...effects(fishIds)].map(e=>{const c=changes[e.id]??{};return {...e,name:c.name?.trim()||e.name,text:c.text?.trim()||e.text,hidden:c.hidden===true};})
+ return [...bonusDefaults,...effects(fishIds)].map(e=>{const c=ownValue(changes,e.id)??{};return {...e,name:c.name?.trim()||e.name,text:c.text?.trim()||e.text,hidden:c.hidden===true};})
   .sort((a,b)=>place(a)-place(b));
 }

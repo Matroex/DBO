@@ -5,6 +5,7 @@ import {bonusDepartments} from './knowledge-bonuses.mjs';
 import {loadEnemyStatRules,enemyStats} from '../battle/enemy-stats.mjs';
 import {mobRewardXp,validateMobXpRules} from '../../dist/domain/mob-rewards.js';
 import {fitsItemRace} from '../client/item-categories.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 
 const reply=(status,body)=>({status,body});
 const size=30;
@@ -22,7 +23,7 @@ function department(items,dept,wantedSet,wantedSlot){
  const inSet=inDept.filter(x=>itemSet(x)===set);
  const present=[...new Set(inSet.map(x=>x.slot))].sort((a,b)=>slotOrder.indexOf(a)-slotOrder.indexOf(b));
  const slot=present.includes(wantedSlot)?wantedSlot:present[0]??'';
- return {entries:inSet.filter(x=>x.slot===slot),facets:{dept,set,slot,sets,slots:present.map(id=>({id,label:slotLabels[id]??id}))}};
+ return {entries:inSet.filter(x=>x.slot===slot),facets:{dept,set,slot,sets,slots:present.map(id=>({id,label:ownValue(slotLabels,id)??id}))}};
 }
 const noXpBonuses={guildEducation:0,gearExpPct:0,spiritExp:0,skillMobPct:0,gearMobPct:0,skillDoublePct:0,gearDoublePct:0,chipDoublePct:0};
 

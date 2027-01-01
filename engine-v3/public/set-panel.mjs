@@ -12,7 +12,7 @@ export function createSetPanel(ctx){
   const set=itemSets.find(s=>s.id===el('setSelect').value)??itemSets[0],locked=ctx.locked();
   const keys=setBonusKeys().map(k=>[k,bonusName(k)]).sort((a,b)=>a[1].localeCompare(b[1],'pl'));
   for(const id of set.items){
-   const name=ctx.nameOf(id),row=working[id]??{key:'',value:0,where:'all'};
+   const name=ctx.nameOf(id),row=Object.hasOwn(working,id)?working[id]:{key:'',value:0,where:'all'};
    const bonus=make('select'),value=make('input'),where=make('select');
    bonus.replaceChildren(new Option('— brak bonusu —',''),...keys.map(([k,label])=>new Option(label,k)));bonus.value=row.key;
    value.type='number';value.min='0';value.max='1000000';value.step='any';value.value=row.value||'';

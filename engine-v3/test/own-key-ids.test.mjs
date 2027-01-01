@@ -11,6 +11,7 @@ import {buildBonuses} from '../src/content/knowledge-bonus-index.mjs';
 
 const id='constructor';
 const r={normalCritPct:120,techniqueCritPct:200,techniqueArmorPct:20,minimumDamagePct:10,armorDivisor:2};
+const worldHit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReduction:0,guardReduction:0};
 const t={kiAttackFactor:.01,intelligenceReductionFactor:.00001,maxIntelligenceReduction:.5,cooldownRounds:13};
 const hit={attack:100,armor:0,attackerSpeed:0,defenderSpeed:0,technique:false,penetrationPct:0,criticalChancePct:0,criticalBonusPct:0,criticalReductionPct:0,averageDamagePct:0,outgoingRacePct:0,incomingRacePct:0,techniqueReductionPct:0,intelligenceReductionPct:0};
 const fighter=()=>({hp:500,ki:100,attack:100,armor:0,speed:100,intelligence:0,kiStat:0,techniquePvm:0,techniquePvp:0,techniqueValuePct:0,techniqueDamagePct:0,normal:hit,technique:hit,stunChancePct:0,stunResistancePct:0,bleedChancePct:0,bleedResistancePct:0,stunTurns:0,bleedTurns:0,bleedDamage:0,guardTurns:0,guardReduction:0,lastTechniqueRound:{}});
@@ -29,8 +30,8 @@ test('przemiana i zbieranie o id „constructor” działają',()=>{
  assert.equal(gather.actor.gathered[id],25);
 });
 
-const hero=definition=>({ki:100,techniqueId:id,nextWaveAt:0,waveEnabled:true,waveDefinition:definition,attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0});
-const strike=h=>heroWorldAttack(r,t,h,[{hp:1000,max:1000,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null}],0,()=>hit,()=>.5,{boss:false,guardian:false,storySoldier:false});
+const hero=definition=>({ki:100,techniqueId:id,nextWaveAt:0,waveEnabled:true,waveDefinition:definition,gathered:{inna:0},gatheredAt:{inna:0},attack:100,techniquePvm:0,techniqueKi:0,techniqueValuePct:0,techniqueDamagePct:0,stunPct:0,bleedPct:0,bossDamagePct:0});
+const strike=h=>heroWorldAttack(r,t,h,[{hp:1000,max:1000,intelligence:0,stunResistancePct:0,stunnedUntil:0,bleedTicks:0,bleedDamage:0,nextBleedAt:null}],0,()=>worldHit,()=>.5,{boss:false,guardian:false,storySoldier:false});
 
 test('technika o id „constructor” zbiera i strzela w walce ze światem',()=>{
  const gathering=hero({cost:30,baseDamage:50,effects:{gather:{bonusPct:25,cooldownRounds:3}}});
