@@ -43,7 +43,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition,walkPace} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {redrawEvery} from '/world-redraw.mjs';
+import {redrawEvery,frameDue} from '/world-redraw.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
@@ -3462,7 +3462,7 @@ async function refreshPresence(){
 // Rytm odczytów: co 1 s przy innych graczach, co 2,5 s bez nich, co 4 s, gdy nikt się nie rusza (presencePace).
 // Sprawdzamy co 100 ms, żeby własny krok przywrócił szybki rytm od razu, a nie po dłuższej przerwie.
 setInterval(()=>{const now=performance.now();if(presenceRhythm.due(world?.position,now,visiblePeers().length>0)){presenceRhythm.sent(now);void refreshPresence();}},100);
-let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
+let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0,worldStepDrawnAt=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
  if(!anim||anim.to!==position||time>=anim.start+anim.duration)return position;
@@ -3478,10 +3478,11 @@ function animateWorldStep(from,to,duration){
 function drawWorldStep(time){
  worldAnimationFrame=0;
  if(currentPage!=='world'||document.hidden)return;
- renderWorldOverview();
+ const anim=worldStepAnimation,shown=world?.position&&displayedWorldPosition(world.position,time);
+ const running=anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time)||visibleBosses().length;
+ if(frameDue({ownMoved:shown?.x!==worldLastPosition?.x||shown?.y!==worldLastPosition?.y,last:!running,sinceDrawn:time-worldStepDrawnAt})){worldStepDrawnAt=time;renderWorldOverview();}
  checkBossContact();
- const anim=worldStepAnimation;
- if(anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time)||visibleBosses().length)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+ if(running)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
 }
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;
