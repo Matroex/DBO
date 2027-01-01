@@ -61,9 +61,9 @@ export async function readCharacterStates(c,characterIds){
 export async function resolveEquipment(c,state,revisionId,scaling,signRules,loadout){
  const equipped=state?.worn??[];
  const worn=equipped.filter(i=>i.equipment_slot.startsWith(loadout+':')||i.equipment_slot===orbSlotKey);
- // Stan postaci jest bieżący: przedmiot ulepszony ponad limit wersji walki liczy się z limitem z publikacji.
+ // Stan postaci jest bieżący: przedmiot ulepszony ponad limit wersji walki liczy się z regułami skalowania z publikacji,
+ // razem z krzywą wzrostu. Sam nowy limit na dawnej krzywej dałby wartość, której nie ma żadna wersja gry.
  const newer=(await characterDefinitions(c,revisionId,'combat_rules',['item_scaling'],(_,d)=>worn.some(i=>i.upgrade_level>d.maxUpgrade))).get('item_scaling');
- scaling={...scaling,maxUpgrade:Math.max(scaling.maxUpgrade,newer?.maxUpgrade??0)};
  // Aktywny tytuł działa jak dodatkowy przedmiot, w obu zestawach.
  // Dziedziczenie z historii przekuć liczone z aktualnej zawartości (lineage), nie ze starej kopii.
  const lineageIds=worn.flatMap(i=>Array.isArray(i.attributes?.lineage)?i.attributes.lineage.map(s=>s.id):[]);
@@ -89,8 +89,10 @@ export async function resolveEquipment(c,state,revisionId,scaling,signRules,load
   if(!d.qualityIds.includes(i.quality_id))throw Error('Invalid equipped item quality');
   if(!fitsEquipmentSet(i.definition_id,d,loadout))return [];
   const q=qualityRecipeTier(i.quality_id);
-  const base=scaleItem(scaling,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(scaling,lineageDefs,i),d.category==='pvp'||isEndlessEquipment(i.definition_id),d.growth,i.definition_id);
-  const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(scaling,signRules[i.definition_id],i.upgrade_level):{};
+  const endless=d.category==='pvp'||isEndlessEquipment(i.definition_id);
+  const rules=!endless&&newer&&i.upgrade_level>scaling.maxUpgrade?newer:scaling;
+  const base=scaleItem(rules,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(rules,lineageDefs,i),endless,d.growth,i.definition_id);
+  const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(rules,signRules[i.definition_id],i.upgrade_level):{};
   const resolved=resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id);
   // Rodzaj broni dla bonusu „Redukcja obrażeń od broni: bicz, miecz, kij” (laska liczy się jak kij, ostrze i szabla jak miecz; broń uniwersalna jak każda).
   if(d.slot==='bron'&&(/-(whip|blade|staff|universal)$/.test(i.definition_id)||/bicz|miecz|kij|lask|ostrze|szabla/i.test(d.name??'')))resolved.weaponWhipSwordStaff=1;
