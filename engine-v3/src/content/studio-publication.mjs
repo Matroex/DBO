@@ -109,9 +109,11 @@ export class StudioPublication{
   const report=auditStudioContent(rows,maps);
   const artIssues=await auditCustomAssetReferences(this.pool,rows.map(r=>r.data));report.issues.push(...artIssues);report.ok=report.ok&&!artIssues.length;
   const runtime=await auditRuntime(this.pool,revisionId,rows,maps);
-  // Audyty czytają zapisaną rewizję; braki, które uzupełni kopia, nie blokują przywrócenia.
-  const added=new Set(carried.map(d=>d.id)),filled=['removed_published_item','missing_definition','missing_pending_reward','missing_pinned_item'];
-  const runtimeIssues=runtime.issues.filter(i=>i.kind||!(added.has(i.definition_id)&&filled.includes(i.reason)));
+  // Przenoszone przedmioty wejdą do gry z definicjami opublikowanej wersji, więc ich braki liczy audyt na niej;
+  // reszta pochodzi z zapisanej rewizji. Razem daje to ten sam wynik co audyt kopii przy przywracaniu.
+  const added=new Set(carried.map(d=>d.id)),isCarried=i=>!i.kind&&added.has(i.definition_id);
+  const runtimeIssues=runtime.issues.filter(i=>!isCarried(i));
+  if(added.size)runtimeIssues.push(...(await auditRuntime(this.pool,base.id,rows,maps)).issues.filter(isCarried));
   const story=reviewStoryProgression(maps,rows);
   const retired=retiredItemIssues(rows);report.issues.push(...retired);report.ok=report.ok&&!retired.length;
   return {...report,story,ok:report.ok&&!runtimeIssues.length,runtimeIssues,fingerprint:fingerprint(revisionId,stored,maps)};

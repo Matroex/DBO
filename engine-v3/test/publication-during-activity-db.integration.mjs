@@ -12,6 +12,8 @@ import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 import {settleStaleWorldBattles} from '../src/battle/world-worker.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
+import {StudioPublication} from '../src/content/studio-publication.mjs';
 import {studioPublisher,patchDefinition} from './helpers/publish-during-activity.mjs';
 
 // Walka i sesja trzymają wersję treści ze startu. Po publikacji z wyższym limitem ulepszeń
@@ -71,6 +73,22 @@ test('items and signs above the old limit use the new limit in an older revision
  await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,level]);
  const before=await loadPlayerSnapshot(pool,h.id,old),after=await loadPlayerSnapshot(pool,h.id,await publishedRevision());
  assert.equal(before.attack.max,after.attack.max);
+ assert.deepEqual(before.equipment,after.equipment);
+});
+
+test('a publication raising the limit and changing the growth curve does not mix them in an older revision',async()=>{
+ const h=await hero();
+ const old=await publishedRevision(),{maxUpgrade,flatGrowth}=await definition('combat_rules','item_scaling');
+ const weapon=()=>pool.query("SELECT upgrade_level FROM inventory_items WHERE character_id=$1 AND equipment_slot='main:bron'",[h.id]);
+ await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,maxUpgrade]);
+ const within=await loadPlayerSnapshot(pool,h.id,old);
+ await publish(patchDefinition('combat_rules','item_scaling',{maxUpgrade:maxUpgrade+5,flatGrowth:flatGrowth+0.5}));
+ // W starym limicie walka dalej liczy się zasadami swojej wersji.
+ assert.equal((await weapon()).rows[0].upgrade_level,maxUpgrade);
+ assert.deepEqual((await loadPlayerSnapshot(pool,h.id,old)).equipment,within.equipment);
+ // Ponad starym limitem: limit i krzywa razem z publikacji.
+ await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,maxUpgrade+3]);
+ const before=await loadPlayerSnapshot(pool,h.id,old),after=await loadPlayerSnapshot(pool,h.id,await publishedRevision());
  assert.deepEqual(before.equipment,after.equipment);
 });
 
@@ -161,4 +179,19 @@ test('spirit sessions are settled for a whole group',async()=>{
   await c.query('COMMIT');
  }finally{c.release();}
  assert.deepEqual(await job(h),[{status:'completed',processed:'5'}]);
+});
+
+test('release review of an older version agrees with restore about a pending reward for a carried item',async()=>{
+ const h=await hero(),old=await publishedRevision(),item='nowsza-zbroja';
+ const first=await publish((c,draft)=>c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT revision_id,kind,$2,data||$3::jsonb FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'slot'='bron' AND data->>'stackable'='false' AND data->'qualityIds' ? 'common' ORDER BY definition_id LIMIT 1",[draft,item,JSON.stringify({id:item,name:'Nowsza Zbroja'})]));
+ await publish(patchDefinition('item',item,{slot:'zbroja'}));
+ // Wykucie rozpoczęte przed drugą publikacją i zapisane po niej zostawia nagrodę z dawnym slotem.
+ await pool.query("INSERT INTO craft_attempts(character_id,operation_id,revision_id,recipe_id,status,result) VALUES($1,$2,$3,'test','pending',$4::jsonb)",[h.id,randomUUID(),first,JSON.stringify({definitionId:item})]);
+ try{
+  const maps=(await (await createWorldRuntime(pool)).initialSnapshot()).maps,loadMaps=async()=>maps,studio=new StudioPublication(pool);
+  const review=await studio.review(old,loadMaps);
+  await assert.rejects(studio.activate({revisionId:old,expectedPublishedId:await publishedRevision(),expectedFingerprint:review.fingerprint,actorAccountId:h.account,loadMaps,restore:true}),/content_runtime_conflict/);
+  assert.equal(review.ok,false);
+  assert.ok(review.runtimeIssues.some(i=>i.definition_id===item&&i.reason==='missing_pending_reward'),JSON.stringify(review.runtimeIssues));
+ }finally{await pool.query('DELETE FROM craft_attempts WHERE character_id=$1',[h.id]);}
 });

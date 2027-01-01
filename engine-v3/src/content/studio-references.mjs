@@ -1,3 +1,4 @@
+import {defaultFishingRules,fishingItemIds,validateFishingRules} from './fishing-rules.mjs';
 // Gdzie użyto definicji: przeszukuje wartości i klucze (np. „rasa:przedmiot:poziom”) wszystkich definicji i map.
 export function findReferences(definitions,maps,{kind,id}){
  const out=[];
@@ -20,17 +21,24 @@ export function findReferences(definitions,maps,{kind,id}){
  for(const m of maps){const {id:mapId,...data}=m;walk(data,'',path=>out.push({kind:'map',id:mapId,name:m.name??mapId,path}));}
  return out.slice(0,500);
 }
+// Łowienie bez definicji działa na zasadach domyślnych; wadliwą definicję zgłasza audyt treści.
+function fishingSources(definitions){
+ try{return new Set(fishingItemIds(validateFishingRules(definitions.find(d=>d.kind==='combat_rules'&&d.id==='fishing')?.data??defaultFishingRules())));}
+ catch{return [];}
+}
 // Wycofany przedmiot zostaje u graczy, ale nie może mieć nowych źródeł.
 export function retiredItemIssues(definitions){
  const retired=new Set(definitions.filter(d=>d.kind==='item'&&d.data?.retired===true).map(d=>d.id));
  const issues=[];
  if(!retired.size)return issues;
  const check=(id,step,target)=>{if(retired.has(target))issues.push({id,step,code:'retired_item_source',target});};
+ for(const target of fishingSources(definitions))check('fishing',null,target);
  for(const d of definitions){
   const x=d.data??{};
   if(d.kind==='enemy')for(const r of x.drops??[])check(d.id,null,r.itemId);
   if(d.kind==='loot_table')for(const r of x.rows??x.entries??[])check(d.id,null,r.itemId);
   if(d.kind==='pickup')check(d.id,null,x.itemId);
+  if(d.kind==='combat_rules'&&d.id==='shops')for(const t of x.traders??[])for(const r of t.stock??[])check(d.id,null,r.itemId);
   if(d.kind==='combat_rules'&&d.id==='world_bosses')for(const b of x.bosses??[])for(const target of [b.essence,...(b.loot??[]).map(r=>r.itemId)])check(d.id,null,target);
   if(d.kind==='combat_rules'&&d.id==='group_bosses')for(const b of x.bosses??[])for(const r of b.loot??[])check(d.id,null,r.itemId);
   if(d.kind==='combat_rules'&&d.id==='high_tower')for(const row of x.contents??[])check(d.id,null,row.itemId);
