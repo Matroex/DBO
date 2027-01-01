@@ -4492,7 +4492,10 @@ document.addEventListener('keydown',event=>{
  }
  const key=directions[event.key.toLowerCase()];
  if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed({whileBusy:true}))return;
- event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
+ event.preventDefault();
+ // Powtórki przytrzymanego klawisza nie mogą wznowić ruchu po błędzie ani po wyczyszczeniu klawiszy.
+ if(event.repeat)return;
+ movementKeys.add(key);scheduleWorldMovement();
 });
 let queuedInteraction=null;
 // Przycisk E na ekranie dotykowym działa jak klawisz E.
@@ -4553,6 +4556,7 @@ async function walkFromInput(){
  try{
   const {position}=await api.walkWorld(character,dx,dy);
   if(character!==id()||from.mapId!==world?.map?.id)return;
+  pace.settled(step,from,position);
   // Animacja płynnie przechodzi od tego, co widać, do pozycji potwierdzonej przez serwer.
   const now=performance.now(),shown={...displayedWorldPosition(world.position,now)};
   world={...world,position};
@@ -4560,6 +4564,7 @@ async function walkFromInput(){
  }catch(error){
   if(predicted&&character===id()&&world?.position===predicted)world={...world,position:from};
   if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
+   clearMovement();
    $('status').textContent='Ruch: '+error.message;
    // Odpowiedź sprzed dotarcia po podróży nie może nadpisać nowszej mapy.
    const version=viewVersion;
