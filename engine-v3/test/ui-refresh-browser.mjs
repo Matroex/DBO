@@ -192,3 +192,62 @@ export async function checkOthersFrameLimit(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [L9] Po potwierdzonym kroku klient liczy długość następnego od czasu tego kroku (pace.settled),
+// a powtórki przytrzymanego klawisza nie wznawiają ruchu po błędzie (event.repeat).
+export async function checkWalkPaceAndRepeat(browser,base,pool){
+ let start;
+ const {page,errors}=await enterGame(browser,base,pool,'walk_pace_check','Walk Pace',async({page,get,characterId})=>{
+  ({position:start}=await get('characters/'+characterId+'/world-position'));
+  // Elipsa 11×4 to cień postaci; własną rysujemy na końcu, więc zostaje jej narysowane x.
+  await page.addInitScript(()=>{
+   const ellipse=CanvasRenderingContext2D.prototype.ellipse;
+   CanvasRenderingContext2D.prototype.ellipse=function(x,y,rx,ry,...args){
+    if(this.canvas.id==='worldOverview'&&rx===11&&ry===4)window.heroX=x;
+    return ellipse.call(this,x,y,rx,ry,...args);
+   };
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.locator('#movementPad button[data-direction="left"]:enabled').waitFor({state:'attached'});
+ await sleep(1500);
+
+ // Serwer potwierdza pierwszy krok (tap 150 ms = 21,75 px) po 260 ms; drugi czeka, aż odczytamy przewidywanie.
+ const movePath='**/world-position/move',confirmed=start.x-21.75;
+ let moves=0,secondSent,release;
+ const second=new Promise(resolve=>{secondSent=resolve;}),held=new Promise(resolve=>{release=resolve;});
+ await page.route(movePath,async route=>{
+  if(++moves===1)await sleep(260);else{secondSent();await held;}
+  await route.fulfill({json:{position:{...start,x:confirmed}}});
+ });
+ await page.keyboard.down('ArrowLeft');
+ await second;
+ await sleep(600);
+ const predicted=confirmed-await page.evaluate(()=>window.heroX);
+ await page.keyboard.up('ArrowLeft');
+ release();
+ await sleep(800);
+ await page.unroute(movePath);
+ console.log('WALK_PACE '+JSON.stringify({predictedSecondStep:predicted}));
+ // Bez pace.settled każdy krok liczy się jak pierwszy (21,75 px); z nim od ok. 260 ms, czyli co najmniej 37 px.
+ assert.ok(predicted>30,'The second step must be predicted from the confirmed one: '+predicted);
+
+ let refused=0;
+ await page.route(movePath,route=>{refused++;return route.fulfill({status:409,json:{error:'world_movement_busy'}});});
+ await page.keyboard.down('ArrowLeft');
+ await page.locator('#status').filter({hasText:'Ruch: world_movement_busy'}).waitFor({state:'attached'});
+ await sleep(800);
+ // Drugie down bez up to w przeglądarce powtórka (event.repeat) wciąż trzymanego klawisza.
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ assert.equal(refused,1,'A repeated keydown must not resume walking after an error');
+ // Dopiero nowe naciśnięcie rusza.
+ await page.keyboard.up('ArrowLeft');
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ await page.keyboard.up('ArrowLeft');
+ assert.equal(refused,2,'A new press must try to walk again');
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
