@@ -15,6 +15,14 @@ import {characterBonus} from '../../dist/domain/equipment-bonuses.js';
 import {addMedalProgress} from './medals.mjs';
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 
+// [L40] Ile ms (zegar bazy) do pierwszej zmiany nagrody, która przyjdzie sama: koniec dnia w Polsce (premie kwatery, seria),
+// początek lub koniec efektu i premium gildii, koniec przemiany.
+const validForSql=`SELECT FLOOR(EXTRACT(EPOCH FROM LEAST(
+ (date_trunc('day',clock_timestamp() AT TIME ZONE 'Europe/Warsaw')+interval '1 day') AT TIME ZONE 'Europe/Warsaw',
+ (SELECT min(t) FROM character_shop_effects e,unnest(ARRAY[e.starts_at,e.ends_at]) t WHERE e.character_id=$1 AND t>clock_timestamp()),
+ (SELECT min(t) FROM guild_members m JOIN guilds g ON g.id=m.guild_id,unnest(ARRAY[g.premium_from,g.premium_until]) t WHERE m.character_id=$1 AND t>clock_timestamp()),
+ (SELECT active_until FROM character_transformation_state WHERE character_id=$1 AND active_until>clock_timestamp())
+)-clock_timestamp())*1000)::float8 AS ms`;
 // at: chwila startu treningu (drugi z kolejki rusza w przeszłości); null = teraz.
 export async function loadTrainingModifiers(c,id,revision,at=null){
  const snapshot=await loadPlayerSnapshot(c,id,revision,{at});
@@ -44,12 +52,15 @@ export class TrainingService{
   if(!trainingAttributes.includes(attribute)||!trainingHours.includes(hours))throw Error('invalid_training');
   return this.locked(accountId,id,async(c,hero)=>{
    if(hours>await trainingHoursLimit(c,id))throw Error('training_hours_limit');
-   await settleSpiritJob(c,id);
+   const spirit=await settleSpiritJob(c,id);
    const {rows:[revision]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");
    if(!revision)throw Error('missing_content');
    const {rows:[config]}=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='combat_rules' AND definition_id='training'",[revision.id]);
    const rules=validateTrainingRules(config?.data??legacyTrainingRules);
-   return {attribute,hours,level:hero.level,reward:trainingReward(attribute,hours,hero.level,await this.loadModifiers(c,id,revision.id),rules),revisionId:revision.id};
+   // Przed odczytem bonusów: efekt wygasający w trakcie liczenia skraca ważność, a nie ją gubi. Medytacja zmienia bonusy co minutę.
+   const {rows:[expiry]}=await c.query(validForSql,[id]);
+   const validForMs=Math.max(0,Math.min(expiry.ms,spirit?.nextMs??Infinity));
+   return {attribute,hours,level:hero.level,reward:trainingReward(attribute,hours,hero.level,await this.loadModifiers(c,id,revision.id),rules),revisionId:revision.id,validForMs};
   });
  }
  // Reguły i nagroda są ustalane w chwili startu; startsAt podaje kolejka drugiego treningu.

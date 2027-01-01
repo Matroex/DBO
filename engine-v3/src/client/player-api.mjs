@@ -4,10 +4,11 @@ const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
 export const sessionIdleMs=60*60*1000;
 // [L40] Podgląd nagrody treningu pamiętamy per postać, atrybut i godziny (serwer liczy go pod blokadą postaci).
-// Czyści go każdy zapis gracza i odczyt, który coś rozlicza (duch, trening, walka), a TTL łapie resztę: wygasłe efekty, ulepszenia gildii, inną kartę.
+// Czyści go każdy zapis gracza i odczyt, który coś rozlicza (duch, trening, walka). Serwer podaje, jak długo wynik jest ważny (validForMs:
+// wygasające efekty, przemiana, północ, medytacja), a TTL ogranicza zmiany z zewnątrz: ulepszenia gildii, inną kartę, publikację treści.
 export const previewTtlMs=30000;
 const settlingRead=/\/(spirit|training|world-battle)$/;
-export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now}={}){
+export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now,monotonic=()=>performance.now()}={}){
  const key='dboidle_session';
  let token=null,activeAt=0,touchedAt=0;
  try{const saved=JSON.parse(storage?.getItem(key));if(typeof saved?.token==='string'&&now()-saved.activeAt<sessionIdleMs){token=saved.token;activeAt=saved.activeAt;}}catch{}
@@ -198,10 +199,11 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   previewTraining(id,attribute,hours){
    const path=character(id,'/training/preview'),key=path+' '+attribute+' '+hours;
    const saved=previews.get(key);
-   if(saved&&now()-saved.at<previewTtlMs)return saved.reply;
-   const entry={at:now(),reply:post(path,{attribute,hours})};
+   // Wiek z obu zegarów: cofnięcie zegara gracza nie zatrzymuje monotonicznego, a ten potrafi stać w uśpieniu.
+   if(saved&&Math.max(monotonic()-saved.started,now()-saved.at)<saved.life)return saved.reply;
+   const entry={started:monotonic(),at:now(),life:previewTtlMs,reply:post(path,{attribute,hours})};
    previews.set(key,entry);
-   entry.reply.catch(()=>{if(previews.get(key)===entry)previews.delete(key);});
+   entry.reply.then(data=>{entry.life=Math.min(entry.life,data.preview?.validForMs??entry.life);},()=>{if(previews.get(key)===entry)previews.delete(key);});
    return entry.reply;
   },
   startTraining:(id,attribute,hours)=>post(character(id,'/training/start'),{attribute,hours}),
