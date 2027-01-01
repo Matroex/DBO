@@ -1569,8 +1569,12 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
  }
 ];
  const atlas=new Image();let ready=false;const listeners=new Set(),cache=new Map();
+ // Atlasy, które już przyszły albo padły. Nasłuch zakładamy przed odrysowującym, żeby odrysowanie widziało aktualny stan.
+ const settled=new Set(),track=image=>{for(const type of ['load','error'])image.addEventListener(type,()=>settled.add(image));};
+ track(atlas);
  atlas.addEventListener('load',()=>{ready=atlas.naturalWidth===COLS*ATLAS_TILE&&atlas.naturalHeight===3328;cache.clear();for(const fn of listeners)try{fn()}catch(e){console.warn(e)}});
  const hdAtlas=new Image(),detailAtlas=new Image();let hdReady=false,detailReady=false;
+ track(hdAtlas);track(detailAtlas);
  const hdMaterials=new Set([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 27, 29, 30, 31, 37, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 70, 71, 72, 73, 74, 76, 77, 78, 79]);
  const naturalGroups=new Set(['grass','ground','path','sand','forest','rock','planet','namekGrass','namekGround','namekRock']);
  const limit=(n,a,b,d)=>Number.isFinite(Number(n))?Math.max(a,Math.min(b,Math.round(Number(n)))):d;
@@ -1669,7 +1673,7 @@ import {realmFloors,realmGroups} from './world-realm.mjs';
    if(cache.size>=768)cache.clear();cache.set(key,c);
   }ctx.drawImage(c,px,py);
  }
- const marble=new Image();
+ const marble=new Image();track(marble);
  marble.addEventListener('load',()=>{for(const redraw of listeners)redraw()});
  function marbleRect(ctx,x,y,w,h){
   if(marble.complete&&marble.naturalWidth===128)ctx.drawImage(marble,x%128,y%128,w,h,x,y,w,h);
@@ -1745,6 +1749,7 @@ function drawSerpent(ctx,map,x,y,id){
   detailAtlas.src='/engine-art/ui/map-editor/terrain-details-v452.png';
   marble.src='/engine-art/ui/map-editor/palace49/marble.png';
  }
+ const atlasesPending=()=>atlasesRequested&&settled.size<4;
  function drawCell(ctx,map,x,y){const id=getTile(map,x,y);if(id<0)return;loadAtlases();const t=palette[id],v=variant(x,y,id),px=x*TILE,py=y*TILE,s=settings(map),hd=s.enabled&&hdReady;
   if(id>=legacyCount){
    const cloud=id<196?null:[[0,-1],[1,0],[0,1],[-1,0]].map(([dx,dy])=>getTile(map,x+dx,y+dy)).find(t=>t>=180&&t<190);
@@ -1830,5 +1835,5 @@ function drawSerpent(ctx,map,x,y,id){
    art: 'assets/ui/map-editor/ploty/' + finish + '-' + shape + '.png'
   }))
  );
- globalThis.DBIEditorTerrain={hasWater,realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
+ globalThis.DBIEditorTerrain={hasWater,atlasesPending,realmReady:()=>realmReady,marble,hdAtlas,detailAtlas,settings,readiness,hdSwatch,palette,groups,props:[...props,...catalog,...realmObjects,...palaceObjects,...spaceProps,...sagaProps,...fenceProps],drawEffect,drawWater,swatch,create,valid,draw,drawCell,redrawNeighborhood,isBlocked,onReady,getTile,atlas,TILE};
 })();

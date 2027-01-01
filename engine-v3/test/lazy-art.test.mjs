@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
 import {createWorldForms} from '../public/world-forms.mjs';
 
 const images=[];
 globalThis.Image=class{
- constructor(){this.listeners=[];images.push(this);}
- addEventListener(type,fn){if(type==='load')this.listeners.push(fn);}
+ constructor(){this.listeners=[];this.all=[];images.push(this);}
+ addEventListener(type,fn){this.all.push([type,fn]);if(type==='load')this.listeners.push(fn);}
+ emit(type){for(const [on,fn] of this.all)if(on===type)fn();}
 };
 const requested=()=>images.map(image=>image.src?.split('/').pop()).filter(Boolean);
 const atlases=['terrain-v411.png','terrain-v452.webp','terrain-details-v452.png','marble.png'];
@@ -50,4 +52,31 @@ test('[L7] drugi adres renderera nie tworzy drugiej instancji z własnymi nasłu
  const first=globalThis.DBIEditorTerrain;
  await import('../public/world-editor-renderer.mjs?druga');
  assert.equal(globalThis.DBIEditorTerrain,first);
+});
+
+test('[L7] podgląd mapy z terenem nie jest gotowy przed atlasami i odrysowuje się po ostatnim',async t=>{
+ // Moduły edytora importują się ścieżkami z serwera (/world-visual.mjs).
+ // Serwer podaje ten adres z src/client: to tylko rozwiązanie importu, test nie czyta tekstu modułu.
+ const served={'/world-visual.mjs':'../src/client/world-visual.mjs'};
+ const hooks=registerHooks({resolve:(specifier,context,next)=>next(served[specifier]?import.meta.resolve(served[specifier]):specifier,context)});
+ const ctx=new Proxy({},{get:(target,key)=>target[key]??(()=>ctx),set:(target,key,value)=>{target[key]=value;return true;}});
+ const canvas=()=>({getContext:()=>ctx,isConnected:true});
+ globalThis.document={createElement:canvas};
+ t.after(()=>{hooks.deregister();delete globalThis.document;});
+ // Świeża kopia renderera: atlasy z pierwszego testu są już częściowo doczytane.
+ delete globalThis.DBIEditorTerrain;
+ const before=images.length;
+ await import('../public/world-editor-renderer.mjs?podglad');
+ const own=images.slice(before);
+ const {renderMapPreview}=await import('../public/world-editor-canvas.mjs');
+ const map={sizeX:10,sizeY:10,terrain:{version:1,tiles:Array(100).fill(0)}},target=canvas();
+ let done=0,redraw=0;
+ const draw=()=>renderMapPreview(target,map,{redraw:()=>{redraw++;draw();},done:()=>done++});
+ draw();
+ const atlasImages=atlases.map(name=>own.find(image=>image.src?.endsWith('/'+name)));
+ for(const image of atlasImages.slice(0,-1))image.emit('load');
+ assert.equal(done,0);
+ atlasImages.at(-1).emit('load');
+ assert.equal(done,1);
+ assert.ok(redraw>0);
 });
