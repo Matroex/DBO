@@ -242,7 +242,7 @@ export function initCapsuleWindow({api,cell,host,bagHost,bag,run}){
   await run(async character=>{
    try{state.data=await api.capsuleMove(character,{from,to,itemId,cell:target});state.message='';}
    catch(e){state.message=explain(e);try{state.data=await api.capsule(character);}catch{}}
-  });
+  },from!=='capsule'||to!=='capsule');
   if(open===state)render();
  }
  function render(){
