@@ -151,3 +151,44 @@ export async function checkDragonBallTimer(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [T-076] Gdy ruszają się tylko inni (tu: World Boss), pętla rAF rysuje mapę co ok. 30 ms, a nie w każdej klatce.
+// Klatki podajemy ręcznie co 8 ms, więc wynik nie zależy od szybkości komputera.
+export async function checkOthersFrameLimit(browser,base,pool){
+ const {page,errors}=await enterGame(browser,base,pool,'frame_limit_check','Frame Limit',async({page,get,characterId})=>{
+  const {position}=await get('characters/'+characterId+'/world-position');
+  await page.addInitScript(()=>{
+   const real=window.requestAnimationFrame.bind(window);
+   window.mapDraws=0;window.heldFrames=null;
+   window.requestAnimationFrame=callback=>window.heldFrames?window.heldFrames.push(callback):real(callback);
+   const clear=CanvasRenderingContext2D.prototype.clearRect;
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    if(this.canvas.id==='worldOverview')window.mapDraws++;
+    return clear.apply(this,args);
+   };
+  });
+  await page.route('**/world-presence',async route=>{
+   const response=await route.fetch(),body=await response.json();
+   body.bosses=[{id:'test-boss',name:'Boss testowy',image:'',path:[[position.x+300,position.y]],since:0,cooldownMs:0}];
+   await route.fulfill({response,json:body});
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.waitForResponse(response=>response.url().endsWith('/world-presence'));
+ await sleep(500);
+ await page.evaluate(()=>{window.heldFrames=[];});
+ // Odpytywanie co 50 ms: domyślne szłoby przez podmienione requestAnimationFrame.
+ await page.waitForFunction(()=>window.heldFrames.length>0,null,{polling:50});
+ const result=await page.evaluate(()=>{
+  const start=performance.now(),before=window.mapDraws;
+  let frames=0;
+  for(;frames<24&&window.heldFrames.length;frames++)for(const callback of window.heldFrames.splice(0))callback(start+frames*8);
+  return {frames,draws:window.mapDraws-before};
+ });
+ console.log('OTHERS_FRAME_LIMIT '+JSON.stringify(result));
+ assert.equal(result.frames,24,'The animation loop must keep running while a boss is on the map');
+ assert.ok(result.draws>=5&&result.draws<=6,'192 ms of 8 ms frames must draw the map 5-6 times: '+result.draws);
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
