@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
-import {pruneDailyRows,pruneSmithAttempts} from '../src/db/history-retention.mjs';
+import {pruneDailyRows,pruneSmithAttempts,pruneOrbOpponents} from '../src/db/history-retention.mjs';
+import {recordOrbDuel} from '../src/inventory/ki-orb.mjs';
 import {attemptCraft,finishCraft,listCrafts} from '../src/inventory/craft.mjs';
 import {upgradeBagItem,listBagUpgrades} from '../src/inventory/upgrade.mjs';
 import {grantItem,defaultBagCapacity} from '../src/inventory/repository.mjs';
@@ -104,5 +105,42 @@ test('[L27] do 90 dni ponowienie kowala dostaje zapisany wynik i nic nie płaci 
   assert.deepEqual(await counts(),[0,0,0]);
   assert.deepEqual(await snapshot(),before,'sprzątanie nie rusza rzeczy, złota ani doświadczenia');
   assert.ok((await pool.query("SELECT count(*)::int AS n FROM wallet_ledger WHERE character_id=$1",[characterId])).rows[0].n>=1+attempts,'księga portfela zostaje');
+ }finally{await pool.end();}
+});
+
+test('[L38] przeciwnicy kuli: dzisiejsi i wczorajsi zostają, starsi znikają, doba liczona po polsku',async()=>{
+ const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+ try{
+  const {characterId}=await hero(pool);
+  const add=(day,opponent=randomUUID())=>pool.query('INSERT INTO character_ki_orb_opponents(character_id,opponent_id,day,uses) VALUES($1,$2,$3::date,1)',[characterId,opponent,day]);
+  const days=async()=>(await pool.query('SELECT day::text FROM character_ki_orb_opponents WHERE character_id=$1 ORDER BY day',[characterId])).rows.map(r=>r.day);
+
+  // Granica doby przy podanym zegarze: o północy czasu polskiego (22:00 UTC) przedwczorajszy staje się zbędny.
+  for(const day of ['2001-06-12','2001-06-13','2001-06-14','2001-06-15'])await add(day);
+  assert.equal((await pruneOrbOpponents(pool,{limit:1,now:'2001-06-15T23:59:59.999+02:00'})),1,'partia nie przekracza limitu');
+  await pruneOrbOpponents(pool,{now:'2001-06-15T23:59:59.999+02:00'});
+  assert.deepEqual(await days(),['2001-06-14','2001-06-15']);
+  await pruneOrbOpponents(pool,{now:'2001-06-16T00:00:00+02:00'});
+  assert.deepEqual(await days(),['2001-06-15']);
+
+  // Prawdziwy zegar: dzień zapisuje sama gra, a strefa sesji bazy niczego nie zmienia.
+  await pool.query('DELETE FROM character_ki_orb_opponents WHERE character_id=$1',[characterId]);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot) VALUES($1,'energia-ki-czerwona','common',1,'main:energia')",[characterId]);
+  for(const zone of ['Etc/GMT+12','Pacific/Kiritimati']){
+   const c=await pool.connect();
+   try{
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('TimeZone',$1,true)",[zone]);
+    await recordOrbDuel(c,characterId,{opponentId:randomUUID(),won:true,damage:{fight:randomUUID(),total:1}});
+    await c.query('COMMIT');
+    const today=(await pool.query('SELECT max(day)::text AS day FROM character_ki_orb_opponents WHERE character_id=$1',[characterId])).rows[0].day;
+    for(const age of [1,2,30])await pool.query('INSERT INTO character_ki_orb_opponents(character_id,opponent_id,day,uses) VALUES($1,$2,$3::date-$4::int,1)',[characterId,randomUUID(),today,age]);
+    await c.query("SELECT set_config('TimeZone',$1,false)",[zone]);
+    await pruneOrbOpponents(c);
+    await c.query('RESET TimeZone');
+    const left=(await pool.query('SELECT DISTINCT $2::date-day AS age FROM character_ki_orb_opponents WHERE character_id=$1 ORDER BY 1',[characterId,today])).rows.map(r=>r.age);
+    assert.deepEqual(left,[0,1],zone);
+   }finally{c.release();}
+  }
  }finally{await pool.end();}
 });
