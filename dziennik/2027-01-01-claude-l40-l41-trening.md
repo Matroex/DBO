@@ -1,0 +1,6 @@
+# [L40][L41] Trening: podgląd nagrody z pamięci, odliczanie w gildii w przeglądarce
+Harness: engine-v3/test/training-preview-cache.test.mjs, engine-v3/test/guild-training-clock.test.mjs, engine-v3/test/guild-hq-db.integration.mjs
+Nauka: odpowiedź porównywana przed przerysowaniem nie może zawierać pól zależnych od chwili pobrania (pozostałych sekund, czasu serwera): podaj koniec, odliczaj w kliencie, czas serwera zdejmij przed porównaniem. Pamięć odpowiedzi serwera czyść w jednym miejscu (klient API), przed zapisem i po nim.
+Zrobione: L40 - klient API pamięta podgląd per postać, atrybut i godziny; czyści go każdy zapis gracza i odczyt rozliczający, TTL 30 s łapie zmiany spoza tej karty. L41 - widok treningów gildii podaje `endsAt` i `serverTime` zamiast `seconds`; licznik liczy czas serwera na zegarze monotonicznym, a skończony trening odświeża listę.
+Sprawdzone (przeglądarka, zegar gracza cofnięty o 10 minut, przed i po): 8 kliknięć w podgląd 8 → 4 żądania i 104 → 52 zapytania SQL (13 na podgląd; 4 różne wybory); karta Trening gildii w 12 s: 2 → 0 przerysowań, licznik idzie, zakończony trening znika.
+Zostało: zmiana z innej karty lub urządzenia, wygasły efekt albo ulepszenie gildii mogą być widoczne w podglądzie najwyżej do 30 s; samą nagrodę przy starcie i tak liczy serwer.
