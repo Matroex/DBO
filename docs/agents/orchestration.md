@@ -117,7 +117,9 @@ Harness to zestaw reguł poprawności agentów: `AGENTS.md`, `CLAUDE.md`, `GLOSS
 - dla nowej bramki uruchamia ją na prawdziwym dawnym błędzie i widzi, że pada,
 - uruchamia `npm test` i `npm run test:db`, a gdy zmiana dotyczy gry w przeglądarce, także `verify-dbo-engine`,
 - próbuje zepsuć zmianę (pstack `interrogate`),
-- w komentarzu z oceną wypisuje, co sprawdził i z jakim wynikiem.
+- w komentarzu z oceną wypisuje, co sprawdził i z jakim wynikiem, w tym osobną linię `interrogate: <kto atakował i wynik>`.
+
+Bez tej linii `merge-gate.mjs` nie scali PR-a harnessu. W powtórce linia wskazuje head, z którego pochodzi przebieg. Skrypt widzi tylko ten zapis, nie sam przebieg.
 
 Bez któregoś z tych punktów ocena to najwyżej 7, czyli PR nie przejdzie bramki.
 
