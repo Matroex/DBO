@@ -151,3 +151,172 @@ export async function checkDragonBallTimer(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [T-076] Gdy ruszają się tylko inni (tu: World Boss), pętla rAF rysuje mapę co ok. 30 ms, a nie w każdej klatce.
+// Klatki podajemy ręcznie co 8 ms, więc wynik nie zależy od szybkości komputera.
+export async function checkOthersFrameLimit(browser,base,pool){
+ const {page,errors}=await enterGame(browser,base,pool,'frame_limit_check','Frame Limit',async({page,get,characterId})=>{
+  const {position}=await get('characters/'+characterId+'/world-position');
+  await page.addInitScript(()=>{
+   const real=window.requestAnimationFrame.bind(window);
+   window.mapDraws=0;window.heldFrames=null;
+   window.requestAnimationFrame=callback=>window.heldFrames?window.heldFrames.push(callback):real(callback);
+   const clear=CanvasRenderingContext2D.prototype.clearRect;
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    if(this.canvas.id==='worldOverview')window.mapDraws++;
+    return clear.apply(this,args);
+   };
+  });
+  await page.route('**/world-presence',async route=>{
+   const response=await route.fetch(),body=await response.json();
+   body.bosses=[{id:'test-boss',name:'Boss testowy',image:'',path:[[position.x+300,position.y]],since:0,cooldownMs:0}];
+   await route.fulfill({response,json:body});
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.waitForResponse(response=>response.url().endsWith('/world-presence'));
+ await sleep(500);
+ await page.evaluate(()=>{window.heldFrames=[];});
+ // Odpytywanie co 50 ms: domyślne szłoby przez podmienione requestAnimationFrame.
+ await page.waitForFunction(()=>window.heldFrames.length>0,null,{polling:50});
+ const result=await page.evaluate(()=>{
+  const start=performance.now(),before=window.mapDraws;
+  let frames=0;
+  for(;frames<24&&window.heldFrames.length;frames++)for(const callback of window.heldFrames.splice(0))callback(start+frames*8);
+  return {frames,draws:window.mapDraws-before};
+ });
+ console.log('OTHERS_FRAME_LIMIT '+JSON.stringify(result));
+ assert.equal(result.frames,24,'The animation loop must keep running while a boss is on the map');
+ assert.ok(result.draws>=5&&result.draws<=6,'192 ms of 8 ms frames must draw the map 5-6 times: '+result.draws);
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
+
+// [L9] Po potwierdzonym kroku klient liczy długość następnego od czasu tego kroku (pace.settled),
+// a powtórki przytrzymanego klawisza nie wznawiają ruchu po błędzie (event.repeat).
+export async function checkWalkPaceAndRepeat(browser,base,pool){
+ let start;
+ const {page,errors}=await enterGame(browser,base,pool,'walk_pace_check','Walk Pace',async({page,get,characterId})=>{
+  ({position:start}=await get('characters/'+characterId+'/world-position'));
+  // Elipsa 11×4 to cień postaci; własną rysujemy na końcu, więc zostaje jej narysowane x.
+  await page.addInitScript(()=>{
+   const ellipse=CanvasRenderingContext2D.prototype.ellipse;
+   CanvasRenderingContext2D.prototype.ellipse=function(x,y,rx,ry,...args){
+    if(this.canvas.id==='worldOverview'&&rx===11&&ry===4)window.heroX=x;
+    return ellipse.call(this,x,y,rx,ry,...args);
+   };
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.locator('#movementPad button[data-direction="left"]:enabled').waitFor({state:'attached'});
+ await sleep(1500);
+
+ // Serwer potwierdza pierwszy krok (tap 150 ms = 21,75 px) po 260 ms; drugi czeka, aż odczytamy przewidywanie.
+ const movePath='**/world-position/move',confirmed=start.x-21.75;
+ let moves=0,secondSent,release;
+ const second=new Promise(resolve=>{secondSent=resolve;}),held=new Promise(resolve=>{release=resolve;});
+ await page.route(movePath,async route=>{
+  if(++moves===1)await sleep(260);else{secondSent();await held;}
+  await route.fulfill({json:{position:{...start,x:confirmed}}});
+ });
+ await page.keyboard.down('ArrowLeft');
+ await second;
+ await sleep(600);
+ const predicted=confirmed-await page.evaluate(()=>window.heroX);
+ await page.keyboard.up('ArrowLeft');
+ release();
+ await sleep(800);
+ await page.unroute(movePath);
+ console.log('WALK_PACE '+JSON.stringify({predictedSecondStep:predicted}));
+ // Bez pace.settled każdy krok liczy się jak pierwszy (21,75 px); z nim od ok. 260 ms, czyli co najmniej 37 px.
+ assert.ok(predicted>30,'The second step must be predicted from the confirmed one: '+predicted);
+
+ let refused=0;
+ await page.route(movePath,route=>{refused++;return route.fulfill({status:409,json:{error:'world_movement_busy'}});});
+ await page.keyboard.down('ArrowLeft');
+ await page.locator('#status').filter({hasText:'Ruch: world_movement_busy'}).waitFor({state:'attached'});
+ await sleep(800);
+ // Drugie down bez up to w przeglądarce powtórka (event.repeat) wciąż trzymanego klawisza.
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ assert.equal(refused,1,'A repeated keydown must not resume walking after an error');
+ // Dopiero nowe naciśnięcie rusza.
+ await page.keyboard.up('ArrowLeft');
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ await page.keyboard.up('ArrowLeft');
+ assert.equal(refused,2,'A new press must try to walk again');
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
+
+// [L32] Ruch w kapsule nie odświeża całej gry: przeniesienie między kapsułą a plecakiem pobiera plecak
+// i katalog misji po razie, a przestawienie w kapsule nie pobiera nic. Widok po ruchu jest aktualny.
+export async function checkCapsuleMove(browser,base,pool){
+ const {page,errors}=await enterGame(browser,base,pool,'capsule_move_check','Capsule Move',async({characterId})=>{
+  await pool.query('INSERT INTO character_storage(character_id,capsule_level) VALUES($1,0)',[characterId]);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'kapsula-cc','common',1,0),($1,'white-ring','common',1,1)",[characterId]);
+ });
+ await page.getByRole('button',{name:'Postać',exact:true}).click();
+ await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
+ const bag=page.locator('#items'),box=page.locator('.capsule-window'),capsuleCells=box.locator('.inv-grid .has-item');
+ const id=async definition=>(await pool.query("SELECT i.id FROM inventory_items i JOIN characters c ON c.id=i.character_id WHERE c.name='Capsule Move' AND i.definition_id=$1",[definition])).rows[0].id;
+ const ring=await id('white-ring');
+ await bag.locator('[data-item="'+await id('kapsula-cc')+'"]').dblclick();
+ await box.waitFor();
+ await sleep(1000);
+ const count=async(name,act,done)=>{
+  const reads=[],record=request=>{const path=new URL(request.url()).pathname;if(request.method()==='GET'&&path.startsWith('/api/'))reads.push(path.replace(/[0-9a-f-]{36}/,':id'));};
+  page.on('request',record);
+  await act();await done();await sleep(1500);
+  page.off('request',record);
+  const ends=suffix=>reads.filter(path=>path.endsWith(suffix)).length;
+  const result={reads:reads.length,inventory:ends('/inventory'),catalog:ends('/quests/catalog'),profile:ends('/characters/:id')};
+  console.log('CAPSULE_MOVE '+name+' '+JSON.stringify(result));
+  return result;
+ };
+ const inBag=bag.locator('[data-item="'+ring+'"]');
+ const deposit=await count('bag->capsule',()=>inBag.dblclick(),async()=>{await capsuleCells.first().waitFor();await inBag.waitFor({state:'detached'});});
+ const moved=box.locator('.inv-grid [data-cell="7"]');
+ const inside=await count('capsule->capsule',()=>capsuleCells.first().dragTo(moved),()=>moved.waitFor({state:'detached'}));
+ const withdraw=await count('capsule->bag',()=>capsuleCells.first().dblclick(),async()=>{await inBag.waitFor();assert.equal(await capsuleCells.count(),0);});
+ for(const move of [deposit,withdraw])assert.deepEqual([move.inventory,move.catalog,move.profile],[1,1,0],'A move between bag and capsule reads the bag and the quests only');
+ assert.deepEqual([inside.inventory,inside.profile],[0,0],'Rearranging the capsule reads nothing of the game');
+ const {rows}=await pool.query('SELECT count(*)::int AS stored FROM stored_items WHERE id=$1',[ring]);
+ assert.equal(rows[0].stored,0);
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
+
+// [L29] Udane podniesienie jakości świeci kolorem uzyskanej jakości; klasę koloru smith.mjs składa dopiero
+// z wyniku próby, więc czyszczenie arkusza łatwo ją gubi. Los zastępujemy odpowiedzią o udanej próbie.
+export async function checkQualityGlow(browser,base,pool){
+ let itemId,quality='common';
+ const {page,errors}=await enterGame(browser,base,pool,'quality_glow_check','Quality Glow',async({page,characterId})=>{
+  ({rows:[{id:itemId}]}=await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'white-ring','common',1,0) RETURNING id",[characterId]));
+  await page.route('**/characters/*/quality',route=>route.fulfill({json:route.request().method()==='POST'
+   ?{success:true,qualityId:quality}
+   :{gold:'0',smithRank:1,items:[{id:itemId,name:'Pierścień',qualityId:'common',level:0,quoteKey:'q',materials:[],quote:{qualityId:'uncommon',gold:'0',chance:'100'}}]}}));
+ });
+ await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Kowalstwo',exact:true}).click();
+ const forge=page.frameLocator('iframe[src*="/smith"]');
+ await forge.locator('[data-forge-tab="quality"]').click();
+ await forge.locator('.dbi-forge-inventory [data-item="'+itemId+'"]').dblclick();
+ const colours={common:'159, 173, 183',uncommon:'230, 223, 208',rare:'88, 186, 255',epic:'255, 85, 85',legendary:'255, 205, 102'};
+ for(const [id,rgb] of Object.entries(colours)){
+  quality=id;
+  await forge.locator('#forgeAction:enabled').click();
+  const aura=forge.locator('.dbi-forge-result-tier-'+Object.keys(colours).indexOf(id)+' .dbi-forge-quality-aura');
+  await aura.waitFor({state:'attached'});
+  // Jeden odczyt ze stałego węzła: po próbie kapsuła rysuje się jeszcze raz.
+  const [glow,flash]=await forge.locator('#forgeView').evaluate(host=>[getComputedStyle(host.querySelector('.dbi-forge-quality-aura')).boxShadow,
+   getComputedStyle(host.querySelector('.dbi-forge-stage'),'::after').backgroundImage]);
+  assert.ok(glow.includes('rgba('+rgb+', 0.63)'),'Aura of a successful '+id+' upgrade: '+glow);
+  assert.ok(flash.includes('rgba('+rgb),'Flash of a successful '+id+' upgrade: '+flash);
+ }
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}

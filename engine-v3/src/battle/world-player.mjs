@@ -1,7 +1,7 @@
 import {resolveTechniqueBonuses} from './technique-bonuses.mjs';
 import {ownedTechniques} from '../character/technique-catalog.mjs';
 import {loadPlayerState} from './player-snapshot.mjs';
-import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
+import {revisionContent,revisionDefinitions,characterDefinitions} from '../content/content-cache.mjs';
 import {stackedBonus,sumEquipment,characterBonus} from '../../dist/domain/equipment-bonuses.js';
 import {kiSelf,kiWakes,kiBonus} from '../../dist/domain/ki-tree.js';
 import {startEffects} from '../../dist/domain/turn.js';
@@ -50,7 +50,7 @@ export async function refreshWorldPlayer(c,state,row,{pve=true,random=Math.rando
  const {snapshot:p,techniques}=await loadPlayerState(c,row.character_id,row.revision_id,{pve});
  const gear=(...keys)=>sumEquipment(p.equipment,keys);
  const h=state.hero;
- const definitions=await revisionDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
+ const definitions=await characterDefinitions(c,row.revision_id,'technique',techniques.map(t=>t.technique_id));
  const owned=ownedTechniques(techniques.map(t=>({...t,data:definitions.get(t.technique_id)})),{raceId:p.character.race_id});
  const wave=owned.find(t=>t.id===(h.techniqueId??'fala_uderzeniowa'));
  // [T-014] „Sam na sam”: w walce ze wspólnym przeciwnikiem (boss grupowy) Pojedynek Umysłów nie działa.

@@ -2,7 +2,7 @@ import {projectStreak,streakStats} from '../character/streak.mjs';
 import {guildFrom} from '../character/guild-bonuses.mjs';
 import {warsawToday} from '../character/guild-hq-rules.mjs';
 import {legacyGuildRules,validateGuildRules} from '../content/guild-rules.mjs';
-import {revisionContent,revisionDefinitions} from '../content/content-cache.mjs';
+import {revisionContent,revisionDefinitions,characterDefinitions} from '../content/content-cache.mjs';
 import {spiritBonuses} from '../character/spirit.mjs';
 import {passiveSkillBonuses} from './passive-skills.mjs';
 import {resolveStoredPlans} from './stored-plans.mjs';
@@ -65,7 +65,8 @@ export async function resolveEquipment(c,state,revisionId,scaling,signRules,load
  // Dziedziczenie z historii przekuć liczone z aktualnej zawartości (lineage), nie ze starej kopii.
  const lineageIds=worn.flatMap(i=>Array.isArray(i.attributes?.lineage)?i.attributes.lineage.map(s=>s.id):[]);
  const titleIds=state?.titles??[];
- const definitions=await revisionDefinitions(c,revisionId,'item',[...worn.map(i=>i.definition_id),...lineageIds,...titleIds]);
+ const lacksQuality=(id,d)=>d.slot!=='energia'&&worn.some(i=>i.definition_id===id&&!d.qualityIds?.includes(i.quality_id));
+ const definitions=await characterDefinitions(c,revisionId,'item',[...worn.map(i=>i.definition_id),...lineageIds,...titleIds],lacksQuality);
  const lineageDefs=lineageIds.length?definitions:null;
  const titles=titleIds.flatMap(id=>definitions.has(id)?[definitions.get(id)]:[]);
  // Bonusy z medali działają jak dodatkowy przedmiot (podobnie jak tytuł), w obu zestawach.
@@ -169,7 +170,7 @@ async function playerState(c,state,revisionId,{mode='pvm',squad=false,pve=false}
  const items=loaded.map(i=>i.resolved);
  if(mode==='pvm'){
   const worn=(state.worn??[]).filter(i=>i.equipment_slot.startsWith('pvp:'));
-  const defs=await revisionDefinitions(c,revisionId,'item',worn.map(i=>i.definition_id));
+  const defs=await characterDefinitions(c,revisionId,'item',worn.map(i=>i.definition_id));
   items.push(sumRolled(worn.flatMap(i=>defs.has(i.definition_id)?[{...i,data:defs.get(i.definition_id)}]:[]),outsideDuelKeys));
  }
  const gear=(...keys)=>sumEquipment(items,keys);
@@ -179,7 +180,7 @@ async function playerState(c,state,revisionId,{mode='pvm',squad=false,pve=false}
  // Przemiana włączona w PvM mnoży pięć statystyk; w PvP nie (tam działa jako ruch w walce).
  // [42a] W walkach gildyjnych (squad) też nie.
  const active=mode==='pvm'&&!squad?state.transformation:null;
- const tf=active?transformationFrom(active,(await revisionDefinitions(c,revisionId,'technique',[active.technique_id])).get(active.technique_id)):null;
+ const tf=active?transformationFrom(active,(await characterDefinitions(c,revisionId,'technique',[active.technique_id])).get(active.technique_id)):null;
  // [43a] Pula bonusów włączonej formy. Forma z pulą nie ma własnego mnożnika: daje go bonus „stats”.
  let formPool={};
  if(tf?.poolCurrency){

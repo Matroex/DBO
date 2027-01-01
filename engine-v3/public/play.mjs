@@ -207,7 +207,8 @@ const elderKaiPanel=initElderKaiPanel({api,characterId:id,side:$('worldSide'),
  onChange:()=>void refresh().then(render).catch(()=>{}),onQuest:questId=>openWorldQuest(questId),
  onClose:()=>{$('worldInteraction').hidden=Boolean(worldQuestId);if(currentPage==='world')renderWorldPrompt();}});
 const capsuleWindow=initCapsuleWindow({api,cell:bagCell,bag:npcBag,host:document.querySelector('.engine-inventory .eq-left'),bagHost:document.querySelector('.engine-inventory .eq-right'),
- run:apply=>inventoryAction(async character=>{await apply(character);return api.inventory(character);},()=>'')});
+ // Przestawienie w samej kapsule nie zmienia plecaka; przeniesienie zmienia plecak i to, co misje z niego liczą.
+ run:(apply,bagChanged)=>quietAction(async character=>{await apply(character);$('eqSelection').textContent='';if(bagChanged)await refreshInventoryAfterStorage();return {};})});
 const fishingPanel=initFishingPanel({api,characterId:id,page:$('fishingPage'),isVisible:()=>currentPage==='fishing',status:text=>{$('gameStatus').textContent=text;},
  onChange:()=>void refresh().then(render).catch(()=>{})});
 const closeNpcPanels=()=>{traderPanel.close();forgePanel.close();hunterPanel.close();storagePanel.close();markPanel.close();elderKaiPanel.close();};
