@@ -3037,38 +3037,15 @@ function updateBattleStart(){
  const b=world?.battle;
  $('battleStart').disabled=dimmed()||!world?.map?.geometryApproved||!chosenWorldEncounter()||!!view?.training||view?.spirit?.session?.status==='active'||b?.status==='running'||(b?.status==='finished'&&!b.lootClaimed&&b.pendingLoot.length>0);
 }
-function renderWorld(){
- const w=world,b=w?.battle,p=w?.position;
- if(id()&&worldFormsOwner!==id()){
-  selectedEncounterSlots.clear();
-  worldFormsOwner=id();
-  $('worldForms').replaceChildren(worldForms.selector(id()));
- }
- $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
- // Jak w main (world.js): pozycja w kratkach, breadcrumb z nazwą lokacji i podpowiedź zależna od mapy.
+// To, co zależy od pozycji postaci: tyle przerysowuje się po kroku [L10].
+function renderWorldPosition(){
+ const w=world,b=w?.battle,p=w?.position,m=w?.map;
  $('worldCoords').textContent='Pozycja: '+(p?Math.floor(p.x/32)+' / '+Math.floor(p.y/32):'—');
- if(currentPage==='world')$('breadcrumb').textContent='';
- const mapId=w?.map?.id??'';
- $('worldHelp').textContent=mapId==='laguna'||mapId==='blue-lagoon'||/laguna/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Wejdź na namiot, aby wybrać potwory. Podejdź do Opiekuna Laguny i naciśnij E, aby rozpocząć misję.'
-  :/wyspa genialnego/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Krillin: E — rozmowa. Domek mistrza: E — quest. Kukła treningowa — uczniowie LVL 3. Woda jest nieprzechodnia.'
-  :'WASD / strzałki — ruch. Przy portalu naciśnij E, aby zmienić lokację. NPC: E — rozmowa.';
- const worldSide=$('worldSide'),art=w?.map?.art;
- worldSide.dataset.region=w?.map?.id??'';
- if(typeof art==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(art)){
-  worldSide.style.setProperty('--region-art','url("/engine-art/'+art.slice(7)+'")');
- }else worldSide.style.removeProperty('--region-art');
- lines('worldState',[w?.available?(p?(p.mapId+' · '+displayNumber(p.x)+' / '+displayNumber(p.y)):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+displayNumber(b.hero.hp)+'/'+displayNumber(b.hero.maxHp),'Pokonani: '+b.kills,'EXP: '+b.earnedXp+' · złoto: '+b.earnedGold,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
- if(w?.map){
-  const m=w.map;
-  lines('worldState',[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[displayNumber(p.x)+' / '+displayNumber(p.y)]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...(b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+displayNumber(b.hero.hp)+'/'+displayNumber(b.hero.maxHp),'Pokonani: '+b.kills,...b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity)]:[])]);
- }
- // Jak w main: okno NPC znika po wyjściu z zasięgu.
- if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
+ const fight=b?['Walka: '+b.status+' · '+b.encounterId,'HP: '+displayNumber(b.hero.hp)+'/'+displayNumber(b.hero.maxHp),'Pokonani: '+b.kills]:[];
+ const loot=b?b.pendingLoot.map(i=>i.definitionId+' ×'+i.quantity):[];
+ lines('worldState',m?[m.name,m.geometryApproved?'Geometria zatwierdzona':'Geometria niezatwierdzona — ruch zablokowany',...(p?[displayNumber(p.x)+' / '+displayNumber(p.y)]:[]),...m.portals.map(p=>'Portal '+p.id+' → '+p.to),...m.encounters.map(e=>e.name+' · '+e.id),...fight,...loot]
+  :[w?.available?(p?(p.mapId+' · '+displayNumber(p.x)+' / '+displayNumber(p.y)):'Brak pozycji postaci'):'API świata niedostępne w tym trybie',...fight,...(b?['EXP: '+b.earnedXp+' · złoto: '+b.earnedGold]:[]),...loot]);
  traderPanel.sync(w);forgePanel.sync(w);hunterPanel.sync(w);storagePanel.sync(w);elderKaiPanel.sync(w);
- renderQuestJournal(w);
- $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
- preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
- renderQuest();
  renderPickups();
  const portals=nearbyPortals(p,w?.map);
  preserveOptions('portalId',portals.map(p=>[p.id,p.to]));
@@ -3081,7 +3058,41 @@ function renderWorld(){
  for(const button of $('movementPad').querySelectorAll('button'))button.disabled=movementBlocked||!p;
  $('portal').disabled=movementBlocked||!$('portalId').value;
  updateBattleStart();
+}
+function renderWorld(){
+ // Przerysowanie w trakcie kroku widzi zajętą grę i wygasza przyciski, więc po kroku trzeba je odtworzyć całe.
+ if(moving)walkStale=true;
+ const w=world;
+ if(id()&&worldFormsOwner!==id()){
+  selectedEncounterSlots.clear();
+  worldFormsOwner=id();
+  $('worldForms').replaceChildren(worldForms.selector(id()));
+ }
+ $('worldRegionTitle').textContent=w?.map?.name??'Mapa świata';
+ // Jak w main (world.js): pozycja w kratkach, breadcrumb z nazwą lokacji i podpowiedź zależna od mapy.
+ if(currentPage==='world')$('breadcrumb').textContent='';
+ const mapId=w?.map?.id??'';
+ $('worldHelp').textContent=mapId==='laguna'||mapId==='blue-lagoon'||/laguna/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Wejdź na namiot, aby wybrać potwory. Podejdź do Opiekuna Laguny i naciśnij E, aby rozpocząć misję.'
+  :/wyspa genialnego/i.test(w?.map?.name??'')?'WASD / strzałki — ruch. Krillin: E — rozmowa. Domek mistrza: E — quest. Kukła treningowa — uczniowie LVL 3. Woda jest nieprzechodnia.'
+  :'WASD / strzałki — ruch. Przy portalu naciśnij E, aby zmienić lokację. NPC: E — rozmowa.';
+ const worldSide=$('worldSide'),art=w?.map?.art;
+ worldSide.dataset.region=w?.map?.id??'';
+ if(typeof art==='string'&&/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:png|webp|jpe?g|gif)$/i.test(art)){
+  worldSide.style.setProperty('--region-art','url("/engine-art/'+art.slice(7)+'")');
+ }else worldSide.style.removeProperty('--region-art');
+ // Jak w main: okno NPC znika po wyjściu z zasięgu.
+ if(worldQuestId&&!(worldQuestAnchor=talkAnchor(w,worldQuestAnchor)))setWorldQuest();
+ renderQuestJournal(w);
+ $('worldCommands').disabled=$('questCommands').disabled=dimmed()||!w?.available;
+ preserveOptions('questId',(w?.catalog??[]).map(q=>[q.id,q.name+(q.started?' · etap '+(q.stepIndex+1):' · nowe')]));
+ renderQuest();
+ renderWorldPosition();
  renderBattleControls();
+}
+// Po kroku wystarcza pozycja. Całość tylko, gdy coś przerysowało się w międzyczasie albo okno NPC ma się zamknąć.
+function renderWorldAfterStep(){
+ if(walkStale||(worldQuestId&&!talkAnchor(world,worldQuestAnchor)))return renderWorld();
+ renderWorldPosition();
 }
 function renderBattleControls(paint=true){
  const w=world,b=w?.battle;
@@ -3707,6 +3718,7 @@ function renderQuestJournal(w){
 const ascensionPicker=initAscensionPicker({api,characterId:()=>id(),host:$('questAscension'),onChange:()=>renderQuest()});
 $('questReturn').onclick=()=>{if(worldQuestId)setWorldQuest();else showPage('world','Mapa świata');};
 function renderQuest(){
+ if(moving)walkStale=true;
  const q=selectedQuest();
  if(worldQuestId&&q?.id!==worldQuestId)setWorldQuest();
  const blocked=dimmed()||!world?.available||world?.battle?.status==='running'||!!view?.training||view?.spirit?.session?.status==='active';
@@ -4465,7 +4477,7 @@ window.addEventListener('message',event=>{
 const movementKeys=new Set(),movementPointers=new Map();
 const directions={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
 const worldStepInterval=250;
-let moving=false,moveTimer=0;
+let moving=false,moveTimer=0,walkStale=false;
 const pace=walkPace();
 function clearMovement(){movementKeys.clear();movementPointers.clear();}
 function movementAllowed({whileBusy=false}={}){return currentPage==='world'&&api.authenticated()&&view&&world?.available&&world.map?.geometryApproved&&world.position&&(whileBusy||!busy)&&!document.hidden&&!view.training&&view.spirit?.session?.status!=='active'&&world.battle?.status!=='running'&&!document.querySelector('dialog[open]');}
@@ -4480,7 +4492,10 @@ document.addEventListener('keydown',event=>{
  }
  const key=directions[event.key.toLowerCase()];
  if(!key||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,select,textarea,[contenteditable]')||!movementAllowed({whileBusy:true}))return;
- event.preventDefault();movementKeys.add(key);scheduleWorldMovement();
+ event.preventDefault();
+ // Powtórki przytrzymanego klawisza nie mogą wznowić ruchu po błędzie ani po wyczyszczeniu klawiszy.
+ if(event.repeat)return;
+ movementKeys.add(key);scheduleWorldMovement();
 });
 let queuedInteraction=null;
 // Przycisk E na ekranie dotykowym działa jak klawisz E.
@@ -4537,10 +4552,11 @@ async function walkFromInput(){
  if(!step){scheduleWorldMovement(worldStepInterval);return;}
  const {stepMs,predicted}=step;
  if(predicted){world={...world,position:predicted};animateWorldStep(from,predicted,stepMs);}
- moving=true;busy=true;
+ moving=true;busy=true;walkStale=false;
  try{
   const {position}=await api.walkWorld(character,dx,dy);
   if(character!==id()||from.mapId!==world?.map?.id)return;
+  pace.settled(step,from,position);
   // Animacja płynnie przechodzi od tego, co widać, do pozycji potwierdzonej przez serwer.
   const now=performance.now(),shown={...displayedWorldPosition(world.position,now)};
   world={...world,position};
@@ -4548,14 +4564,15 @@ async function walkFromInput(){
  }catch(error){
   if(predicted&&character===id()&&world?.position===predicted)world={...world,position:from};
   if(!['world_movement_too_soon','world_publication_busy'].includes(error.message)){
+   clearMovement();
    $('status').textContent='Ruch: '+error.message;
    // Odpowiedź sprzed dotarcia po podróży nie może nadpisać nowszej mapy.
    const version=viewVersion;
-   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id()&&version===viewVersion)world={...world,position,map};}catch{}
+   try{const [{position},{map}]=await Promise.all([api.position(character),api.worldMap(character)]);if(character===id()&&version===viewVersion){world={...world,position,map};walkStale=true;}}catch{}
   }
  }finally{
   moving=false;busy=false;
-  if(currentPage==='world'&&world?.map)renderWorld();
+  if(currentPage==='world'&&world?.map)renderWorldAfterStep();
   flushInteraction();
   scheduleWorldMovement(Math.max(0,worldStepInterval-(performance.now()-start)));
  }
