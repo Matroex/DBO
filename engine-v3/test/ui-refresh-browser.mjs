@@ -151,3 +151,41 @@ export async function checkDragonBallTimer(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [L32] Ruch w kapsule nie odświeża całej gry: przeniesienie między kapsułą a plecakiem pobiera plecak
+// i katalog misji po razie, a przestawienie w kapsule nie pobiera nic. Widok po ruchu jest aktualny.
+export async function checkCapsuleMove(browser,base,pool){
+ const {page,errors}=await enterGame(browser,base,pool,'capsule_move_check','Capsule Move',async({characterId})=>{
+  await pool.query('INSERT INTO character_storage(character_id,capsule_level) VALUES($1,0)',[characterId]);
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,'kapsula-cc','common',1,0),($1,'white-ring','common',1,1)",[characterId]);
+ });
+ await page.getByRole('button',{name:'Postać',exact:true}).click();
+ await page.getByRole('button',{name:'Ekwipunek',exact:true}).click();
+ const bag=page.locator('#items'),box=page.locator('.capsule-window'),capsuleCells=box.locator('.inv-grid .has-item');
+ const id=async definition=>(await pool.query("SELECT i.id FROM inventory_items i JOIN characters c ON c.id=i.character_id WHERE c.name='Capsule Move' AND i.definition_id=$1",[definition])).rows[0].id;
+ const ring=await id('white-ring');
+ await bag.locator('[data-item="'+await id('kapsula-cc')+'"]').dblclick();
+ await box.waitFor();
+ await sleep(1000);
+ const count=async(name,act,done)=>{
+  const reads=[],record=request=>{const path=new URL(request.url()).pathname;if(request.method()==='GET'&&path.startsWith('/api/'))reads.push(path.replace(/[0-9a-f-]{36}/,':id'));};
+  page.on('request',record);
+  await act();await done();await sleep(1500);
+  page.off('request',record);
+  const ends=suffix=>reads.filter(path=>path.endsWith(suffix)).length;
+  const result={reads:reads.length,inventory:ends('/inventory'),catalog:ends('/quests/catalog'),profile:ends('/characters/:id')};
+  console.log('CAPSULE_MOVE '+name+' '+JSON.stringify(result));
+  return result;
+ };
+ const inBag=bag.locator('[data-item="'+ring+'"]');
+ const deposit=await count('bag->capsule',()=>inBag.dblclick(),async()=>{await capsuleCells.first().waitFor();await inBag.waitFor({state:'detached'});});
+ const moved=box.locator('.inv-grid [data-cell="7"]');
+ const inside=await count('capsule->capsule',()=>capsuleCells.first().dragTo(moved),()=>moved.waitFor({state:'detached'}));
+ const withdraw=await count('capsule->bag',()=>capsuleCells.first().dblclick(),async()=>{await inBag.waitFor();assert.equal(await capsuleCells.count(),0);});
+ for(const move of [deposit,withdraw])assert.deepEqual([move.inventory,move.catalog,move.profile],[1,1,0],'A move between bag and capsule reads the bag and the quests only');
+ assert.deepEqual([inside.inventory,inside.profile],[0,0],'Rearranging the capsule reads nothing of the game');
+ const {rows}=await pool.query('SELECT count(*)::int AS stored FROM stored_items WHERE id=$1',[ring]);
+ assert.equal(rows[0].stored,0);
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
