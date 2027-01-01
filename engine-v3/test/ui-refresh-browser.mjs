@@ -110,3 +110,44 @@ export async function checkWarehouseUnlock(browser,base,pool){
  assert.deepEqual(errors,[]);
  await page.context().close();
 }
+
+// [L39] Gdy licznik dojdzie do zera, karta czeka na odpowiedź zamiast pytać co sekundę,
+// a po błędzie próbuje znowu po przerwie.
+export async function checkDragonBallTimer(browser,base,pool){
+ const state={dormantSeconds:1,cooldownSeconds:0,history:[],balls:[],canWish:false,wishes:[],mini:{quantity:0,sets:0,wishes:[]}};
+ let mode='ok',reads=0;
+ const {page,errors}=await enterGame(browser,base,pool,'dragon_timer_check','Dragon Timer',({page})=>page.route('**/dragon-balls',async route=>{
+  reads++;
+  if(mode==='slow')await sleep(2500);
+  await (mode==='error'?route.fulfill({status:500,json:{error:'test'}}):route.fulfill({json:{...state,dormantSeconds:mode==='slow'?0:1}}));
+ }));
+ const dormant=page.locator('[data-dragon-clock="dormant"]'),asked=async ms=>{const before=reads;await sleep(ms);return reads-before;};
+ await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Smocze kule',exact:true}).click();
+ await dormant.waitFor();
+
+ mode='slow';
+ // Odpowiedź po 2,5 s musi dojść: uśpienie się skończyło, więc licznik znika.
+ const slowStart=reads;
+ await dormant.waitFor({state:'detached',timeout:8000});
+ const slow=reads-slowStart;
+
+ mode='ok';
+ await page.getByRole('button',{name:'Postać',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
+ await page.getByRole('button',{name:'Wzmocnienia',exact:true}).click();
+ await page.locator('#dbiNavFlyout').getByRole('button',{name:'Smocze kule',exact:true}).click();
+ await dormant.waitFor();
+ mode='error';
+ await page.getByText('Nie udało się wczytać Smoczych Kul.').waitFor();
+ const failing=await asked(4000),retried=await asked(5000);
+ // Po udanej próbie znika komunikat o błędzie.
+ mode='ok';
+ await page.getByText('Nie udało się wczytać Smoczych Kul.').waitFor({state:'detached',timeout:8000});
+ console.log('DRAGON_TIMER '+JSON.stringify({slow,readsIn4sAfterError:failing,readsIn5sLater:retried}));
+ assert.equal(slow,1,'One request while the answer is on its way');
+ assert.equal(failing,0,'No retry every second after an error');
+ assert.equal(retried,1,'One retry after the pause');
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
