@@ -21,6 +21,7 @@ import {travelItemIds} from '../content/travel-rules.mjs';
 export const notSmithable=id=>id===capsuleItemId||travelItemIds.includes(id);
 import {validateUpgradeTuning} from '../content/upgrade-definition.mjs';
 import {catalogContent,publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
+import {publishedCeiling} from '../content/upgrade-limit.mjs';
 
 function readCatalog(definitions){
  const catalog=new Map();
@@ -137,6 +138,8 @@ function itemQuality(source,row,scaling){
  const quality=source.qualityIds.includes(row.quality_id)?qualityRecipeTier(row.quality_id):-1;
  return (quality<scaling.qualityMultipliers.length||(quality===5&&source.category==='pvp'))?quality:-1;
 }
+// Zwykłe ulepszenie nie przechodzi ponad limit; przekucie i jakość nie podnoszą poziomu.
+const atLimit=(ceiling,kind,row,source,quote)=>kind==='upgrade'&&!quote.requiresReforge&&row.upgrade_level>=ceiling(row.definition_id,source);
 const quoteKey=(revision,row,quote)=>createHash('sha256')
  .update(JSON.stringify([revision.id,row.definition_id,row.quality_id,row.upgrade_level,quote])).digest('hex');
 
@@ -152,14 +155,14 @@ export async function listBagUpgrades(pool,{accountId,characterId,kind='upgrade'
   const balances=await walletBalances(db,characterId);
   const quantityById=new Map();
   for(const row of rows)quantityById.set(row.definition_id,(quantityById.get(row.definition_id)??0n)+BigInt(row.quantity));
-  const items=[];
+  const items=[],ceiling=await publishedCeiling(db);
   for(const row of rows){
    const source=definitions.get(row.definition_id);
    const quality=itemQuality(source,row,scaling);
    if(BigInt(row.quantity)!==1n||quality<0||notSmithable(row.definition_id))continue;
    const quote=kind==='quality'?quoteQuality(source,source.qualityIds.indexOf(row.quality_id),context.bonuses.qualityBonus,context.qualityRecipes,context.rules?.blockedSlots):
     quoteUpgrade(row.definition_id,row.upgrade_level,context);
-   if(!quote||quote.requiresReforge&&!quote.targetId)continue;
+   if(!quote||quote.requiresReforge&&!quote.targetId||atLimit(ceiling,kind,row,source,quote))continue;
    items.push({id:row.id,pvp:source.category==='pvp'&&kind==='upgrade'&&!quote.requiresReforge,name:source.name??row.definition_id,image:source.image??null,level:row.upgrade_level,qualityId:row.quality_id,quote,quoteKey:quoteKey(revision,row,quote),
     targetName:quote.targetId?(definitions.get(quote.targetId)?.name??quote.targetId):null,
     targetImage:quote.targetId?(definitions.get(quote.targetId)?.image??null):null,
@@ -201,7 +204,7 @@ export async function upgradeBagItem(pool,{accountId,characterId,itemId,operatio
   const roll=randomInt(1_000_000_000)/1_000_000_000;
   const outcome=kind==='quality'?resolveQuality(source,instance,context.bonuses.qualityBonus??0,roll,context.qualityRecipes,context.rules?.blockedSlots):
    resolveUpgrade(instance,context,scaling,roll);
-  if(!outcome)throw Error('Upgrade unavailable');
+  if(!outcome||atLimit(await publishedCeiling(db),kind,row,source,outcome.quote))throw Error('Upgrade unavailable');
   const {quote,success,item}=outcome;
   if(expectedQuote!==undefined&&expectedQuote!==quoteKey(revision,row,quote))throw Error('Upgrade item changed');
   const target=definitions.get(item.definitionId);

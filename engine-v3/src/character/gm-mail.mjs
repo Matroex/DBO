@@ -1,6 +1,7 @@
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {canSetInventoryUpgrade} from '../inventory/repository.mjs';
 import {deliverMail} from './mail.mjs';
+import {allowedUpgrade} from '../content/upgrade-limit.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function sendGmMail(pool,actorId,input){
  if(!input||typeof input.recipientId!=='string'||!uuid.test(input.recipientId)||typeof input.subject!=='string'||!input.subject.trim()||input.subject.length>200||typeof input.body!=='string'||input.body.length>10000)throw Error('invalid_request');
@@ -22,6 +23,7 @@ export async function sendGmMail(pool,actorId,input){
   if(a){
    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[a.definitionId]);
    if(!def||!Array.isArray(def.data.qualityIds)||!def.data.qualityIds.includes(a.qualityId)||typeof def.data.stackable!=='boolean'||(upgradeLevel>0&&!canSetInventoryUpgrade(def.data)))throw Error('mail_invalid_attachment');
+   if(await allowedUpgrade(c,a.definitionId,upgradeLevel)<upgradeLevel)throw Error('mail_invalid_attachment');
   }
   const message=await deliverMail(c,{recipientId:input.recipientId,senderLabel:'GM',subject:input.subject.trim(),body:input.body,attachment});
   await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.mail.send',$2,$3::jsonb)",[actorId,input.recipientId,JSON.stringify({messageId:message.id,subject:input.subject.trim(),attachment})]);
@@ -48,6 +50,7 @@ export async function broadcastGmMail(pool,actorId,input){
   if(a){
    const {rows:[def]}=await c.query("SELECT d.data FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id WHERE r.status='published' AND d.kind='item' AND d.definition_id=$1",[a.definitionId]);
    if(!def||!Array.isArray(def.data.qualityIds)||!def.data.qualityIds.includes(a.qualityId)||typeof def.data.stackable!=='boolean'||(upgradeLevel>0&&!canSetInventoryUpgrade(def.data)))throw Error('mail_invalid_attachment');
+   if(await allowedUpgrade(c,a.definitionId,upgradeLevel)<upgradeLevel)throw Error('mail_invalid_attachment');
   }
   const {rowCount}=await c.query("INSERT INTO character_mail(recipient_id,sender_label,subject,body,attachment,kind) SELECT id,'GM',$1,$2,$3::jsonb,'system' FROM characters WHERE deleted_at IS NULL",[input.subject.trim(),input.body,attachment===null?null:JSON.stringify(attachment)]);
   await c.query("INSERT INTO admin_audit(actor_id,action,details) VALUES($1,'character.mail.broadcast',$2::jsonb)",[actorId,JSON.stringify({subject:input.subject.trim(),attachment,recipients:rowCount})]);
