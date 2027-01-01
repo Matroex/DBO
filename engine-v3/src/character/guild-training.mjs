@@ -11,15 +11,16 @@ const active=`FROM training_jobs j JOIN guild_members m ON m.character_id=j.char
 export async function guildTrainingView(pool,accountId,id){
  const me=await actor(pool,accountId,id);
  if(!me.guild_id)return {guild:null};
- const {rows}=await pool.query(`SELECT j.id,h.id AS character_id,h.name,j.parameters,GREATEST(0,CEIL(EXTRACT(EPOCH FROM j.ends_at-clock_timestamp())))::int AS seconds,
+ const {rows}=await pool.query(`SELECT j.id,h.id AS character_id,h.name,j.parameters,j.ends_at,clock_timestamp() AS now,
   COALESCE((SELECT sum(s.pct) FROM training_supports s WHERE s.job_id=j.id),0)::float AS pct,
   COALESCE((SELECT json_agg(json_build_object('id',s.supporter_id,'name',s.supporter_name) ORDER BY s.created_at) FROM training_supports s WHERE s.job_id=j.id),'[]') AS supporters
   ${active} ORDER BY j.ends_at,h.name`,[me.guild_id]);
  const effects=await guildHqEffects(pool,me.guild_id);
  const trainings=rows.map(r=>({jobId:r.id,characterId:r.character_id,name:r.name,attribute:r.parameters.attribute,reward:r.parameters.reward,
-  bonus:Math.floor(r.parameters.reward*r.pct/100),seconds:r.seconds,supporters:r.supporters.map(s=>s.name),
+  bonus:Math.floor(r.parameters.reward*r.pct/100),endsAt:r.ends_at,supporters:r.supporters.map(s=>s.name),
   canSupport:r.character_id!==me.id&&!r.supporters.some(s=>s.id===me.id)}));
- return {guild:{tag:me.tag??null},supportPct:effects.supportPct,supportAllCost:Number(supportAllCost),trainings};
+ // [L41] Koniec treningu zamiast pozostałych sekund: odpowiedź nie zmienia się co sekundę. Czas serwera kalibruje licznik w kliencie.
+ return {serverTime:rows[0]?.now,guild:{tag:me.tag??null},supportPct:effects.supportPct,supportAllCost:Number(supportAllCost),trainings};
 }
 
 export async function changeGuildTraining(pool,accountId,id,input){

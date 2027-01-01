@@ -3,13 +3,25 @@ import {unpackKiStore} from './inventory-view.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const combatMode=mode=>{if(!['story','pvp'].includes(mode))throw Error('invalid_combat_mode');return mode;};
 export const sessionIdleMs=60*60*1000;
-export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now}={}){
+// [L40] Podgląd nagrody treningu pamiętamy per postać, atrybut i godziny (serwer liczy go pod blokadą postaci).
+// Czyści go każdy zapis gracza i odczyt, który coś rozlicza (duch, trening, walka). Serwer podaje, jak długo wynik jest ważny (validForMs:
+// wygasające efekty, przemiana, północ, medytacja), a TTL ogranicza zmiany z zewnątrz: ulepszenia gildii, inną kartę, publikację treści.
+export const previewTtlMs=30000;
+const settlingRead=/\/(spirit|training|world-battle)$/;
+export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=null,now=Date.now,monotonic=()=>performance.now()}={}){
  const key='dboidle_session';
  let token=null,activeAt=0,touchedAt=0;
  try{const saved=JSON.parse(storage?.getItem(key));if(typeof saved?.token==='string'&&now()-saved.activeAt<sessionIdleMs){token=saved.token;activeAt=saved.activeAt;}}catch{}
  const save=()=>{try{if(token)storage?.setItem(key,JSON.stringify({token,activeAt}));else storage?.removeItem(key);}catch{}};
  const expired=()=>!!token&&now()-activeAt>=sessionIdleMs;
- async function request(path,{method='GET',body,authenticated=true}={}){
+ const previews=new Map();
+ async function request(path,options={}){
+  const stale=((options.method??'GET')!=='GET'&&!path.endsWith('/training/preview')&&path!=='/auth/touch')||settlingRead.test(path);
+  // Przed i po: podgląd zapytany w trakcie zapisu mógł policzyć jeszcze stary stan.
+  if(stale)previews.clear();
+  try{return await send(path,options);}finally{if(stale)previews.clear();}
+ }
+ async function send(path,{method='GET',body,authenticated=true}={}){
   if(authenticated&&!token)throw Object.assign(Error('unauthorized'),{status:401});
   const response=await fetchImpl(baseUrl.replace(/\/$/,'')+'/api/v1'+path,{method,cache:'no-store',headers:{...(authenticated?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const data=await response.json();
@@ -184,7 +196,16 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   daily:id=>request(character(id,'/daily')),
   claimDaily:(id,day,taskId)=>post(character(id,'/daily/claim'),{day,taskId}),
   training:id=>request(character(id,'/training')),
-  previewTraining:(id,attribute,hours)=>post(character(id,'/training/preview'),{attribute,hours}),
+  previewTraining(id,attribute,hours){
+   const path=character(id,'/training/preview'),key=path+' '+attribute+' '+hours;
+   const saved=previews.get(key);
+   // Wiek z obu zegarów: cofnięcie zegara gracza nie zatrzymuje monotonicznego, a ten potrafi stać w uśpieniu.
+   if(saved&&Math.max(monotonic()-saved.started,now()-saved.at)<saved.life)return saved.reply;
+   const entry={started:monotonic(),at:now(),life:previewTtlMs,reply:post(path,{attribute,hours})};
+   previews.set(key,entry);
+   entry.reply.then(data=>{entry.life=Math.min(entry.life,data.preview?.validForMs??entry.life);},()=>{if(previews.get(key)===entry)previews.delete(key);});
+   return entry.reply;
+  },
   startTraining:(id,attribute,hours)=>post(character(id,'/training/start'),{attribute,hours}),
   finishTraining:(id,jobId,cancel=false)=>post(character(id,'/training/'+(cancel?'cancel':'claim')),{jobId}),
   spirit:id=>request(character(id,'/spirit')),
