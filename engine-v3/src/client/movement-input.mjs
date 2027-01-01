@@ -136,19 +136,27 @@ export function presencePace(){
  };
 }
 
-// Krok z klawiszy. Czas liczymy od ostatniego wysłanego żądania, tak jak serwer (po 600 ms krok jest krótki).
+// Krok z klawiszy. Czas liczymy od ostatniego kroku potwierdzonego przez serwer (position_at rusza tylko po ruchu).
 // Przy ścianie serwer i tak by nie ruszył, więc wysyłamy tylko kontrolne żądanie co wallProbeMs,
 // żeby dostać pozycję zmienioną po stronie serwera. null = tym razem nic nie wysyłaj.
 export const wallProbeMs=2000;
 export function walkPace(){
- let sentAt=0;
+ let movedAt=0,sentAt=-Infinity;
  return {
   next(now,from,policy,interval,stepTo){
-   const since=now-sentAt,stepMs=Math.min(policy?.maxElapsedMs??interval,since>600?policy?.tapMs??since:since);
+   const since=now-movedAt,stepMs=Math.min(policy?.maxElapsedMs??interval,since>600?policy?.tapMs??since:since);
    const predicted=stepTo?.(stepMs)??null;
-   if(predicted&&predicted.x===from.x&&predicted.y===from.y&&since<wallProbeMs)return null;
+   const stationary=predicted&&predicted.x===from.x&&predicted.y===from.y;
+   if(stationary&&now-sentAt<wallProbeMs)return null;
    sentAt=now;
-   return {stepMs,predicted};
+   return {stepMs,predicted,at:now};
+  },
+  // Wynik z serwera: nieudany krok nie przesuwa zegara, a ruch wbrew przewidywanej ścianie
+  // zdejmuje czekanie na kontrolne żądanie, żeby klient dogonił nową geometrię.
+  settled(step,from,position){
+   if(!position||(position.x===from.x&&position.y===from.y))return;
+   movedAt=step.at;
+   if(step.predicted&&step.predicted.x===from.x&&step.predicted.y===from.y)sentAt=step.at-wallProbeMs;
   }
  };
 }
