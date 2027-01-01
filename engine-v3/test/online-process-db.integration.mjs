@@ -15,6 +15,7 @@ import {onlineWorldReady} from '../src/online-runtime.mjs';
 import {isolatedPage} from './browser-page.mjs';
 import {checkRebirthTree} from './rebirth-tree-browser.mjs';
 import {checkWishDrag} from './wish-drag-browser.mjs';
+import {checkWalkRedraw} from './ui-refresh-browser.mjs';
 import {checkKaioRetry,checkRequirementSwitch} from './kaio-browser.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
@@ -856,6 +857,7 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.deepEqual(errors,[],'GM panel raised a browser error');
   await checkTournamentPolling(browser,base,pool);
   await checkWishDrag(browser,base,pool);
+  await checkWalkRedraw(browser,base,pool);
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{
