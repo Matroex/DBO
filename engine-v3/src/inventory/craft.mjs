@@ -114,7 +114,7 @@ export function finishCraft(pool,input){
   if(row.status!=='pending')throw Error('Upgrade operation conflict');
   const itemId=action==='claim'?(await grantItem(db,{characterId,revisionId:row.revision_id,
    definitionId:row.result.definitionId,qualityId:'common',capacity:defaultBagCapacity,bound:!!row.result.bound}))[0].id:null;
-  await db.query('UPDATE craft_attempts SET status=$3,delivered_item_id=$4 WHERE character_id=$1 AND operation_id=$2',
+  await db.query('UPDATE craft_attempts SET status=$3,delivered_item_id=$4,resolved_at=now() WHERE character_id=$1 AND operation_id=$2',
    [characterId,operationId,status,itemId]);
   return {status,itemId};
  });
