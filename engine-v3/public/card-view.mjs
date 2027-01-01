@@ -13,7 +13,7 @@ export function onCardArt(card,use){
  const found=()=>{
   // Grafika wgrana w kreatorze wygrywa z plikiem z folderu.
   if(card.image){const src=artSource(card.image);if(src)use({src});return;}
-  const entry=art[card.id];if(!entry)return;
+  const entry=Object.hasOwn(art,card.id)?art[card.id]:null;if(!entry)return;
   const url=name=>'/engine-art/cards/'+name+'.webp?v='+entry.v;
   use(entry.figure?{src:url(card.id+'-tlo'),figure:url(card.id+'-postac'),box:entry.figure}:{src:url(card.id)});
  };

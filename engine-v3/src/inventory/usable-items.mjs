@@ -27,6 +27,7 @@ import {cardItemIds,loadCardRules,openPack} from '../content/card-rules.mjs';
 import {addCards} from '../character/cards.mjs';
 import {assertKiRoom} from './ki-energy.mjs';
 import {parseBook,readBook,rewindReads,rewinderId} from '../character/technique-books.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 // Fasolki (zen-bean-*) się UŻYWA (efekt od razu), skrzynie, sakwy i torebki (kontenery) się OTWIERA.
 export const zenBeans=['zen-bean-red','zen-bean-blue','zen-bean-green','zen-bean-purple'];
 const kiKinds=['ataku','mocy','ducha','mistrzostwa','boga','zniszczenia','demonow','zaswiatow'];
@@ -141,7 +142,7 @@ async function openOne(c,{characterId,itemId,roll}){
   const drawn=markRules&&rollMarkFromBag(markRules,randomInt);
   const contents=drawn?[{itemId:markItemId(drawn.type,drawn.level),quantity:1}]:item.definition_id==='ki-particle'
    ?[{itemId:'energia-ki-'+kiKinds[randomInt(kiKinds.length)],quantity:1}]
-   :packs[item.definition_id]??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);
+   :ownValue(packs,item.definition_id)??(Object.hasOwn(rules.containers,item.definition_id)?rules.containers[item.definition_id]:null);
   if(isTitle&&!(await c.query('INSERT INTO character_titles(character_id,title_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[characterId,item.definition_id])).rowCount)throw Error('title_owned');
   if(isTitle){
    // Tytuł ma te same wymagania co sprzęt.
@@ -153,7 +154,7 @@ async function openOne(c,{characterId,itemId,roll}){
   // Czerwona i niebieska fasolka poza walką odnawiają HP i KI postaci, zielona i fioletowa włączają bonus czasowy.
   // Bez wyniesienia rzuca błąd, więc przedmiot się nie zużywa.
   const book=parseBook(item.definition_id);
-  const effect=item.definition_id===forgetItemId?(await forgetAscension(c,characterId),{forgot:true}):book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):boosts[item.definition_id]?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
+  const effect=item.definition_id===forgetItemId?(await forgetAscension(c,characterId),{forgot:true}):book?{book:await readBook(c,{characterId,revisionId,...book,roll})}:item.definition_id===rewinderId?{book:await rewindReads(c,characterId)}:meal?{end:(await queueEffect(c,characterId,fishEffectKey(meal),meal.minutes/60)).toISOString()}:isPremiumItem(item.definition_id)?await usePremiumItem(c,characterId,item.definition_id):ownValue(boosts,item.definition_id)?await activate(c,characterId,item.definition_id):contents||isTitle?null:['red','blue'].includes(beanColor)?await applyIdleBean(c,{characterId,color:beanColor,revisionId}):await applyManualZen(c,{characterId,color:beanColor,revisionId});
   const remaining=BigInt(item.quantity)-1n;
   if(remaining===0n)await c.query('DELETE FROM inventory_items WHERE id=$1',[itemId]);
   else await c.query('UPDATE inventory_items SET quantity=$2 WHERE id=$1',[itemId,remaining.toString()]);
@@ -167,7 +168,7 @@ async function openOne(c,{characterId,itemId,roll}){
   }
   for(const {itemId:definitionId,quantity} of contents){
    const preferred=item.definition_id==='skrzynia-lesnego-wojownika'&&remaining===0n&&contents.length===1&&quantity===1?item.bag_slot:null;
-   await add(c,characterId,revisionId,definitionId,quantity,preferred,!!item.attributes?.dragonBound||!!packs[item.definition_id]);
+   await add(c,characterId,revisionId,definitionId,quantity,preferred,!!item.attributes?.dragonBound||!!ownValue(packs,item.definition_id));
   }
   return {rewards:contents.map(({itemId:definitionId,quantity})=>({definitionId,quantity}))};
 }

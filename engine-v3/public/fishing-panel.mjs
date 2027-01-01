@@ -15,12 +15,14 @@ const button=(text,onclick,className='')=>{const b=el('button',className,text);b
 const box=(title,className,...actions)=>{const n=el('section','fishing-box '+className),head=el('header');head.append(el('h3','',title),...actions);n.append(head);return n;};
 const bar=(label,value,share,hint)=>{const n=el('div','fishing-meter'),head=el('div'),track=el('progress');head.append(el('span','',label),el('strong','',value));track.max=1;track.value=Math.max(0,Math.min(1,share));track.setAttribute('aria-label',label);n.append(head,track,el('small','',hint));return n;};
 
+const itemOf=(data,id)=>Object.hasOwn(data.items,id)?data.items[id]:undefined;
+
 export function initFishingPanel({api,characterId,page,onChange,isVisible,status}){
  let data=null,owner=null,loadedAt=0,pending=false,message='',dialog=null,timer=0,near=false,fryId=null,fried=null,worldHost=null,worldKey='';
 
  const rodName=level=>level>=10?'Doskonała wędka':'Wędka'+(level?' +'+level:'');
  function art(itemId,count,extra={}){
-  const d=data.items[itemId]??{name:itemId},row={definition_id:itemId,quality_id:'common',quantity:String(count??1),upgrade_level:extra.level??0,definition:{...d,stackable:true,requiredLevel:1}};
+  const d=itemOf(data,itemId)??{name:itemId},row={definition_id:itemId,quality_id:'common',quantity:String(count??1),upgrade_level:extra.level??0,definition:{...d,stackable:true,requiredLevel:1}};
   const n=el('span','fishing-item inv-cell has-item quality-1'),image=el('span');image.innerHTML=itemArtMarkup(row);n.append(image);
   if(count!==null&&count!==undefined)n.append(el('b','',number(count)));
   bindTooltip(n,row);return n;
@@ -72,7 +74,7 @@ export function initFishingPanel({api,characterId,page,onChange,isVisible,status
 
   const gear=box('Posiadany sprzęt łowiecki','fishing-gear'),rods=el('div','fishing-items'),baits=el('div','fishing-items');
   for(const rod of data.rods)rods.append(slot('wedka',null,rodName(rod.level),()=>act('settings',{rodId:rod.id,bait:data.bait},{inventory:false}),{pressed:rod.id===data.rodId,level:rod.level}));
-  for(const b of data.baits)baits.append(slot(b.itemId,b.count,data.items[b.itemId]?.name??b.itemId,()=>data.rodId&&act('settings',{rodId:data.rodId,bait:b.itemId},{inventory:false}),{pressed:b.itemId===data.bait}));
+  for(const b of data.baits)baits.append(slot(b.itemId,b.count,itemOf(data,b.itemId)?.name??b.itemId,()=>data.rodId&&act('settings',{rodId:data.rodId,bait:b.itemId},{inventory:false}),{pressed:b.itemId===data.bait}));
   gear.append(el('p','fishing-hint','Zaczynasz od zaznaczonej przynęty, potem gorsze. Lepszych łowienie nie rusza.'),rods,baits);left.append(gear);
 
   const rod=data.rods.find(r=>r.id===data.rodId),capsule=box('Kapsuła wędki','fishing-capsule');
@@ -90,9 +92,9 @@ export function initFishingPanel({api,characterId,page,onChange,isVisible,status
 
   const shop=box('Sklep rybacki','fishing-shop');shop.append(el('p','fishing-hint','Złoto: '+BigInt(data.gold).toLocaleString('pl-PL')));
   const offer=(itemId,price,max)=>{
-   const row=el('div','fishing-offer'),amount=el('input');amount.type='number';amount.min='1';amount.max=String(max);amount.value='1';amount.setAttribute('aria-label','Ilość: '+(data.items[itemId]?.name??itemId));amount.hidden=max===1;
+   const row=el('div','fishing-offer'),amount=el('input');amount.type='number';amount.min='1';amount.max=String(max);amount.value='1';amount.setAttribute('aria-label','Ilość: '+(itemOf(data,itemId)?.name??itemId));amount.hidden=max===1;
    const buy=button('Kup',()=>{const quantity=Number(amount.value);if(!Number.isInteger(quantity)||quantity<1||quantity>max){status('Wpisz liczbę od 1 do '+max+'.');return;}if(price*quantity>=100000&&!confirmClick('Kupić za '+number(price*quantity)+' złota?'))return;void operation('buy',{itemId,quantity,price});},'fishing-action');
-   buy.disabled=pending;row.append(art(itemId,null),el('span','',(data.items[itemId]?.name??itemId)+' — '+number(price)+' zł'),amount,buy);return row;
+   buy.disabled=pending;row.append(art(itemId,null),el('span','',(itemOf(data,itemId)?.name??itemId)+' — '+number(price)+' zł'),amount,buy);return row;
   };
   shop.append(offer('wedka',data.rodPrice,1),...data.baits.map(b=>offer(b.itemId,b.price,1000)));right.append(shop);
 
@@ -107,7 +109,7 @@ export function initFishingPanel({api,characterId,page,onChange,isVisible,status
  }
  function lootGrid(loot){
   const list=el('div','fishing-items');
-  for(const [itemId,count] of Object.entries(loot)){const cell=el('figure','fishing-slot');cell.append(art(itemId,count),el('figcaption','',data.items[itemId]?.name??itemId));list.append(cell);}
+  for(const [itemId,count] of Object.entries(loot)){const cell=el('figure','fishing-slot');cell.append(art(itemId,count),el('figcaption','',itemOf(data,itemId)?.name??itemId));list.append(cell);}
   if(!list.childElementCount)list.append(el('p','fishing-empty','Jeszcze nic.'));
   return list;
  }

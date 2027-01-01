@@ -9,6 +9,7 @@ import {loadPlayerSnapshot} from './player-snapshot.mjs';
 import {playerLootBonuses,mobSmithDropPct} from './world-rewards.mjs';
 import {effectiveDropChance} from '../../dist/domain/loot.js';
 import {chanceWords} from '../content/chance-words.mjs';
+import {ownValue} from '../../dist/domain/own.js';
 // Skala NPC z kreatora (scalePct 25–400 %) jak npcSize w main: 34×49 px (26 px szerokości przy wycinku z arkusza).
 const npcScale=(p,kind)=>{
  const pct=Number(p.scalePct);
@@ -88,7 +89,7 @@ export function worldMapHandler(auth,pool,loadMap,movement=null){
    const mobVariants=encounters.filter(e=>e.mode==='mob').sort((a,b)=>binding?binding.indexOf(a.id)-binding.indexOf(b.id):a.variant-b.variant);
    const player=encounters.length?await mobPreviewPlayer(c,m[1]):null;
    const preview=await encounterPreview(c,map.id,[...mobVariants,...encounters.filter(e=>e.mode!=='mob')],player);
-   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level,data})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{}),...(mode==='boss'?{description:typeof data?.description==='string'&&data.description?data.description:legacyBossDescriptions[id]??''}:{})}));
+   const displayed=[...mobVariants,...encounters.filter(e=>e.mode!=='mob')].map(({id,name,mode,level,data})=>({id,name,mode,...(Number.isSafeInteger(level)&&level>0?{level}:{}),...(preview.get(id)??{}),...(mode==='boss'?{description:typeof data?.description==='string'&&data.description?data.description:ownValue(legacyBossDescriptions,id)??''}:{})}));
    const bosses=displayed.filter(e=>e.mode==='boss');
    if(bosses.length){
     const {rows:[rev]}=await c.query("SELECT id FROM content_revisions WHERE status='published'");

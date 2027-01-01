@@ -1,3 +1,4 @@
+import {ownValue} from '../../dist/domain/own.js';
 // Kula Energii KI: postęp należy do konkretnej sztuki (inventory_items.attributes.orb), zbiera go tylko założona.
 import {orbSlotKey} from '../client/item-categories.mjs';
 import {kiView,kiKinds,kiDefinitionId,wheelBonuses} from './ki-energy.mjs';
@@ -89,7 +90,7 @@ export function upgradeOrb(orb,fame){
 // Dane dla okna kuli. Paski bez liczb: tylko procent.
 export function orbView(item,fame){
  const orb=readOrb(item.attributes),maxed=orb.level>=orbMaxLevel,waiting=orbWaiting(orb),requirements=orbRequirements(orb,fame);
- return {level:orb.level,maxLevel:orbMaxLevel,name:orbName(orb.level),attribute:orbAttributes[item.definition_id]??null,bonusPct:orbBonusPct,
+ return {level:orb.level,maxLevel:orbMaxLevel,name:orbName(orb.level),attribute:ownValue(orbAttributes,item.definition_id)??null,bonusPct:orbBonusPct,
   expPct:maxed?100:Math.min(100,Math.floor(orb.exp/need(orb)*100)),power:orbPower(orb),waiting,
   bars:Object.keys(orbBars).map(key=>{const pct=Math.min(100,Math.floor(orb.bars[key].v/barNeed(key,orb.bars[key])*100));return {key,pct,ready:pct>=100&&!waiting};}),
   requirements,canUpgrade:waiting&&requirements.every(r=>r.have>=r.required),

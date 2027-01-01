@@ -1,4 +1,5 @@
 // Czyste liczenie łowienia: jedna próba na minutę, przynęta od wybranej w dół, porażki dają +1% szansy i rzadkości.
+import {ownValue} from '../../dist/domain/own.js';
 export function weighted(rows,random){
  let roll=random()*rows.reduce((sum,row)=>sum+row.weight,0);
  for(const row of rows){roll-=row.weight;if(roll<0)return row;}
@@ -14,7 +15,7 @@ export function rollAttempts(session,state,minutes,random=Math.random){
   bait.count--;next.processed++;
   if(random()*100>=catchChance(session,bait,next.luck)){next.luck++;continue;}
   const id=random()*100<rareChance(session,bait,next.luck)?session.shellId:weighted(session.fish,random).rawId;
-  next.loot[id]=(next.loot[id]??0)+1;next.luck=0;caught++;
+  next.loot[id]=(ownValue(next.loot,id)??0)+1;next.luck=0;caught++;
  }
  return {state:next,caught};
 }

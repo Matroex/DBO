@@ -2526,7 +2526,7 @@ function renderLayout(){
   const img=combatArt('tech:'+t.id);if(img)art.append(img);
   head.append(mk('h3','',t.name),mk('span','tech-level','Poziom '+t.level+'/5'));
   const rounds=t.cooldownRounds??13;
-  const description=t.description??techniqueDescriptions[t.id];if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
+  const description=t.description??(Object.hasOwn(techniqueDescriptions,t.id)?techniqueDescriptions[t.id]:undefined);if(description){const d=mk('div','tech-line tech-desc');d.append(mk('span','','Opis'),mk('p','',description));info.append(d);}
   info.append(line('Koszt użycia techniki',t.costKiPct?String(t.costKiPct).replace('.',',')+'% maks. KI':displayNumber(t.cost)+' pkt KI (Many)'),...(t.shots?[line(t.id==='dzialo_ki'?'Liczba laserów KI':'Liczba ciosów serii',String(t.shots))]:[]),line('Obrażenia techniki (bazowe)',displayNumber(t.baseDamage)+' pkt'),line('Odnowienie',displayNumber(t.cooldownMs/1000)+' s / '+rounds+' tur'),line(t.shots&&t.id==='dzialo_ki'?'Obrażenia pierwszego lasera':'Obrażenia techniki',t.baseDamage===0&&t.effects?'bez ciosu':t.effectiveDamage==null?'—':displayNumber(t.effectiveDamage)+' pkt'));
   for(const text of describeEffects(t.effects)){const [label,...value]=text.split(': ');info.append(line(label,value.join(': ')||'tak'));}
   if(Object.keys(t.effects??{}).some(key=>effectDefs[key]?.timed))info.append(line('Czas (tury)',String(t.durationRounds)));
@@ -4093,7 +4093,7 @@ function openReceiptMessage(receipt,row,items=view?.inventory?.items??[]){
  if(receipt.effect?.color==='red')return 'Czerwona fasolka: HP '+displayNumber(Math.round(receipt.effect.hp))+' / '+displayNumber(Math.round(receipt.effect.maxHp))+'.';
  if(receipt.effect?.color==='blue')return 'Niebieska fasolka: KI '+displayNumber(Math.round(receipt.effect.ki))+' / '+displayNumber(Math.round(receipt.effect.maxKi))+'.';
  if(receipt.requested)return openedNote(receipt)+' '+openReceiptMessage({rewards:receipt.rewards},{},items);
- if(openMessages[row.definition_id])return openMessages[row.definition_id];
+ if(Object.hasOwn(openMessages,row.definition_id))return openMessages[row.definition_id];
  if(receipt.effect?.end)return (row.definition?.name??'Bonus')+': aktywne do '+new Date(receipt.effect.end).toLocaleString('pl-PL',{dateStyle:'short',timeStyle:'short'})+'.';
  if(receipt.effect?.end)return 'Włączono '+row.definition.name+' do '+new Date(receipt.effect.end).toLocaleString('pl-PL')+'.';
  if(receipt.effect)return 'Użyto: '+(row.definition?.name??row.definition_id)+'.';

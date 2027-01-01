@@ -108,11 +108,6 @@
       "count": 1
     }
   },
-  "src/battle/world-map-http.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
   "src/battle/world-worker-thread.mjs": {
     "@typescript-eslint/no-misused-promises": {
       "count": 1
@@ -125,11 +120,6 @@
   },
   "src/character/dragon-balls.mjs": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "src/character/fishing-rolls.mjs": {
-    "local/own-key": {
       "count": 1
     }
   },
@@ -154,9 +144,6 @@
     }
   },
   "src/character/medals.mjs": {
-    "local/own-key": {
-      "count": 1
-    },
     "no-useless-assignment": {
       "count": 1
     }
@@ -177,9 +164,6 @@
     }
   },
   "src/character/technique-upgrade.mjs": {
-    "local/own-key": {
-      "count": 3
-    },
     "no-empty": {
       "count": 1
     }
@@ -199,53 +183,13 @@
       "count": 3
     }
   },
-  "src/content/card-rules.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
   "src/content/custom-assets.mjs": {
     "no-control-regex": {
       "count": 1
     }
   },
-  "src/content/knowledge-bonus-index.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
-  "src/content/knowledge-bonuses.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
-  "src/content/knowledge-http.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
   "src/content/studio-publication.mjs": {
     "preserve-caught-error": {
-      "count": 1
-    }
-  },
-  "src/domain/turn.ts": {
-    "local/own-key": {
-      "count": 2
-    }
-  },
-  "src/domain/world-attacks.ts": {
-    "local/own-key": {
-      "count": 2
-    }
-  },
-  "src/inventory/ki-orb.mjs": {
-    "local/own-key": {
-      "count": 1
-    }
-  },
-  "src/inventory/usable-items.mjs": {
-    "local/own-key": {
       "count": 1
     }
   },

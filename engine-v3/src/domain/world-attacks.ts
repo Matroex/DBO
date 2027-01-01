@@ -5,6 +5,7 @@ import {attackRules,strikeFactors,techniqueAttack,intelligenceReduction,type Tec
 import {stackedBonus} from './equipment-bonuses.js';
 import {startBleed,legacyWorldStatusRules,type WorldStatusRules,type BleedingEnemy} from './world-effects.js';
 import {beginTurn,heal,selfEffects,hitEffects,hurt,tick,absorbStats,tickAbsorbed,hpPrice,basicSeriesHits,type Absorbed,type EffectState,type Effects,type TurnEvent} from './turn.js';
+import {ownValue} from './own.js';
 const round=(n:number)=>Math.round(n*100000)/100000;
 const roll=(pct:number,random:()=>number)=>{if(!Number.isFinite(pct))throw Error('Invalid chance');if(pct<=0)return false;const n=random();if(!Number.isFinite(n)||n<0||n>=1)throw Error('Invalid random sample');return n*100<Math.min(100,pct);};
 // Pola efektów technik [40c] są te same co w walkach turowych (EffectState). Tury liczy ten, kto ma efekt.
@@ -96,10 +97,10 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  }
  if(h.charge&&h.charge.turns<=0)h.charge=undefined;
  else if(usable){
-  const gather=usable.effects?.gather,last=h.gatheredAt?.[id];
+  const gather=usable.effects?.gather,last=ownValue(h.gatheredAt,id);
   // Zbieranie zabiera turę ataku, gdy tylko się odnowi.
   if(gather&&!h.charge&&(last===undefined||turn-last>Math.max(1,gather.cooldownRounds))){
-   h.gatheredAt={...h.gatheredAt,[id]:turn};h.gathered={...h.gathered,[id]:(h.gathered?.[id]??0)+gather.bonusPct};
+   h.gatheredAt={...h.gatheredAt,[id]:turn};h.gathered={...h.gathered,[id]:(ownValue(h.gathered,id)??0)+gather.bonusPct};
    return {wave:false,techniqueId:null,results:drained_(melted),action:'gather' as const,counter};
   }
   if(at>=h.nextWaveAt&&h.ki>=usable.cost&&!(usable.effects?.charge&&h.charge)){
@@ -116,9 +117,9 @@ export function heroWorldAttack(r:CombatRules,t:TechniqueRules,h:WorldAttackHero
  const support=!!fx&&definition?.baseDamage===0;
  let shotPower=(_bonus:number,_ki=0)=>h.attack;
  if(wave&&definition){
-  const scale=(1+(h.gathered?.[id]??0)/100)*(1+(definition.divine?mine?.divineTechPct?.pct??0:0)/100)*(1+(h.kiOverload??0)/100),ki=h.techniqueKi+(h.absorbed?.ki??0);
+  const scale=(1+(ownValue(h.gathered,id)??0)/100)*(1+(definition.divine?mine?.divineTechPct?.pct??0:0)/100)*(1+(h.kiOverload??0)/100),ki=h.techniqueKi+(h.absorbed?.ki??0);
   shotPower=(bonus,kiBonus=0)=>techniqueAttack(attackRules(t,h.techniqueId,definition.kiAttackFactor),definition.baseDamage+(definition.baseDamage>0?bonus:0),h.techniquePvm,ki+kiBonus,h.techniqueValuePct,h.techniqueDamagePct)*scale;
-  if(h.gathered?.[id])h.gathered={...h.gathered,[id]:0};
+  if(ownValue(h.gathered,id))h.gathered={...h.gathered,[id]:0};
  }
  // World Bossa nie da się ogłuszyć, zamienić w cukierka ani zabrać mu statystyk.
  const allowed=(e:Effects|undefined)=>{if(!e||!opts.noControl)return e;const rest={...e};delete rest.stun;delete rest.candy;delete rest.absorb;return rest;};
