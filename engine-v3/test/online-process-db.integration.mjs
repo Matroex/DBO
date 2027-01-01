@@ -15,6 +15,7 @@ import {onlineWorldReady} from '../src/online-runtime.mjs';
 import {isolatedPage} from './browser-page.mjs';
 import {checkRebirthTree} from './rebirth-tree-browser.mjs';
 import {checkWishDrag} from './wish-drag-browser.mjs';
+import {checkWalkRedraw,checkWarehouseUnlock,checkDragonBallTimer} from './ui-refresh-browser.mjs';
 import {checkKaioRetry,checkRequirementSwitch} from './kaio-browser.mjs';
 // Nieodwracalne czynności potwierdza drugie kliknięcie w ten sam element, bez okienek przeglądarki.
 async function confirmTwice(locator){
@@ -357,6 +358,22 @@ async function checkBrowser(base,snapshot,pool,playerId){
    const response=await resumed;
    assert.deepEqual(response.request().postDataJSON(),{dx:-1,dy:0});
   }finally{await page.keyboard.up('ArrowLeft');}
+  // Inny błąd ruchu (np. blokada w podróży) przerywa trzymanie kierunku i nie ściąga mapy co krok.
+  let busyMoves=0,busyMaps=0;
+  await page.route(movePath,route=>{busyMoves++;return route.fulfill({status:409,json:{error:'world_movement_busy'}});});
+  await page.route('**/world-map',route=>{busyMaps++;return route.continue();});
+  await page.keyboard.down('ArrowLeft');
+  try{
+   await page.waitForFunction(()=>document.querySelector('#status')?.textContent==='Ruch: world_movement_busy');
+   await sleep(1200);
+   assert.equal(busyMoves,1,'błąd ruchu nie zatrzymał trzymanego kierunku');
+   assert.equal(busyMaps,1,'błąd ruchu ściąga mapę więcej niż raz');
+  }finally{await page.keyboard.up('ArrowLeft');}
+  await page.unroute(movePath);
+  await page.unroute('**/world-map');
+  const retried=page.waitForResponse(response=>response.url().endsWith('/world-position/move')&&response.ok());
+  await page.keyboard.down('ArrowLeft');
+  try{await retried;}finally{await page.keyboard.up('ArrowLeft');}
 
   await page.getByRole('button',{name:'Postać',exact:true}).click();
   await page.locator('#dbiNavFlyout').getByRole('button',{name:'Pulpit',exact:true}).click();
@@ -856,6 +873,9 @@ async function checkBrowser(base,snapshot,pool,playerId){
   assert.deepEqual(errors,[],'GM panel raised a browser error');
   await checkTournamentPolling(browser,base,pool);
   await checkWishDrag(browser,base,pool);
+  await checkWalkRedraw(browser,base,pool);
+  await checkWarehouseUnlock(browser,base,pool);
+  await checkDragonBallTimer(browser,base,pool);
  }finally{await browser.close();}
 }
 test('actual online process boots with original published world and supports two accounts',{timeout:300000},async()=>{

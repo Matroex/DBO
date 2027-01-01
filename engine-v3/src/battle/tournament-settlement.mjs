@@ -44,7 +44,10 @@ export async function settleTournament(pool,day,category,{clock=tournamentClock,
   }
   // Daily quest PvP: każda wygrana walka turniejowa (NPC nie mają zadań).
   const npc=new Set(result.start.filter(p=>p.npc).map(p=>p.id));
-  for(const match of result.rounds.flat())if(!npc.has(match.winnerId))await recordHunterProgress(c,{characterId:match.winnerId,type:'pvp'});
+  // Jeden zapis na gracza, w kolejności pierwszej wygranej (ta sama kolejność blokad wierszy co przy zapisie po każdej walce).
+  const wins=new Map();
+  for(const match of result.rounds.flat())if(!npc.has(match.winnerId))wins.set(match.winnerId,(wins.get(match.winnerId)??0)+1);
+  for(const [characterId,amount] of wins)await recordHunterProgress(c,{characterId,type:'pvp',amount});
   // Kula Energii KI: walki turniejowe z graczami; remis rozstrzygnięty losem nie jest wygranym pojedynkiem.
   for(const [round,match] of result.rounds.flat().entries())for(const [me,other,side] of [[match.a,match.b,'player'],[match.b,match.a,'enemy']])
    if(!me.npc&&!other.npc)await recordOrbDuel(c,me.id,{opponentId:other.id,won:!match.draw&&match.winnerId===me.id,damage:{fight:t.id+':'+round,total:duelDamage(match.log,side)}});
