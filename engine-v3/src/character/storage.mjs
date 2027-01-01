@@ -82,7 +82,8 @@ export async function moveStored(c,{characterId,box,owner,capacity,locked=[],fro
  if(to==='bag'){
   await c.query('INSERT INTO inventory_items(character_id,bag_slot,'+fields+') SELECT $2,$3,'+fields+' FROM stored_items WHERE id=ANY($1::uuid[])',[ids,characterId,goal]);
   await c.query('DELETE FROM stored_items WHERE id=ANY($1::uuid[])',[ids]);
-  await restackBag(c,characterId);
+  // Po magazynie porządkuje zaraz StorageService.view; widok kapsuły plecaka nie rusza.
+  if(box==='capsule')await restackBag(c,characterId);
  }else{
   await c.query('INSERT INTO stored_items('+owners[box]+',cell,'+fields+') SELECT $2,$3,'+fields+' FROM inventory_items WHERE id=ANY($1::uuid[])',[ids,owner,goal]);
   await c.query('DELETE FROM inventory_items WHERE id=ANY($1::uuid[])',[ids]);
