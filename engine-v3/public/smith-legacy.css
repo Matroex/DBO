@@ -2187,6 +2187,11 @@
  100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}
 }
 /* Kolory EXACT z .quality-text-0..4; przy sukcesie wybrano już nową jakość. */
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2.dbi-forge-result-tier-0{--forge-win-color:#9fadb7;--forge-win-rgb:159,173,183}
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2.dbi-forge-result-tier-1{--forge-win-color:#e6dfd0;--forge-win-rgb:230,223,208}
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2.dbi-forge-result-tier-2{--forge-win-color:#58baff;--forge-win-rgb:88,186,255}
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2.dbi-forge-result-tier-3{--forge-win-color:#ff5555;--forge-win-rgb:255,85,85}
+.game.atlas-app .atlas-view #pageBody .dbi-forge-v2.dbi-forge-result-tier-4{--forge-win-color:#ffcd66;--forge-win-rgb:255,205,102}
 .game.atlas-app .atlas-view #pageBody .dbi-forge-v2[data-smith-view="quality"] .dbi-forge-quality-aura{
  position:absolute;left:50%;top:49%;z-index:1;
  width:clamp(138px,20vw,240px);height:clamp(155px,24vw,267px);

@@ -211,8 +211,11 @@ export async function checkQualityGlow(browser,base,pool){
   await forge.locator('#forgeAction:enabled').click();
   const aura=forge.locator('.dbi-forge-result-tier-'+Object.keys(colours).indexOf(id)+' .dbi-forge-quality-aura');
   await aura.waitFor({state:'attached'});
-  assert.ok((await aura.evaluate(node=>getComputedStyle(node).boxShadow)).includes('rgba('+rgb+', 0.63)'),'Aura of a successful '+id+' upgrade');
-  assert.ok((await forge.locator('.dbi-forge-stage').evaluate(node=>getComputedStyle(node,'::after').backgroundImage)).includes('rgba('+rgb),'Flash of a successful '+id+' upgrade');
+  // Jeden odczyt ze stałego węzła: po próbie kapsuła rysuje się jeszcze raz.
+  const [glow,flash]=await forge.locator('#forgeView').evaluate(host=>[getComputedStyle(host.querySelector('.dbi-forge-quality-aura')).boxShadow,
+   getComputedStyle(host.querySelector('.dbi-forge-stage'),'::after').backgroundImage]);
+  assert.ok(glow.includes('rgba('+rgb+', 0.63)'),'Aura of a successful '+id+' upgrade: '+glow);
+  assert.ok(flash.includes('rgba('+rgb),'Flash of a successful '+id+' upgrade: '+flash);
  }
  assert.deepEqual(errors,[]);
  await page.context().close();
