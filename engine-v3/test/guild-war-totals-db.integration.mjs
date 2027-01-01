@@ -1,4 +1,4 @@
-// GET gildii: bilans wojen idzie indeksami guild_a/guild_b, nie czyta całej historii wojen.
+// GET gildii: bilans wojen idzie indeksami guild_a/guild_b, a notatki, planeta i członkowie w ogóle nie czytają guild_wars.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -10,7 +10,7 @@ import {guildHandler} from '../src/character/guild-http.mjs';
 // Węzły planu, które czytają guild_wars (tabelę albo jej indeks).
 const warScans=node=>[...(node['Relation Name']==='guild_wars'||node['Index Name']?.startsWith('guild_wars')?[node]:[]),...(node.Plans??[]).flatMap(warScans)];
 
-test('GET guild counts its wars through the guild indexes',async()=>{
+test('GET guild counts its wars through the guild indexes and only for the main response',async()=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
  try{
   const q=(text,values)=>pool.query(text,values);
@@ -55,5 +55,10 @@ test('GET guild counts its wars through the guild indexes',async()=>{
   assert.ok(main.scans.length>0);
   assert.deepEqual(main.scans.filter(s=>s['Node Type']==='Seq Scan'),[],'no full read of the war history');
 
+  for(const resource of ['notes','planet','members']){
+   const other=await get(resource);
+   assert.deepEqual(other.scans,[],resource+' does not read guild_wars');
+   if(process.env.GUILD_MEASURE)console.log('MEASURE '+resource+' warScans='+other.scans.length+' bufferHits='+other.plans.reduce((n,p)=>n+p.Plan['Shared Hit Blocks'],0));
+  }
  }finally{await pool.end();}
 });
