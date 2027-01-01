@@ -1,4 +1,5 @@
 import {dailyTimeZone} from '../content/daily-rules.mjs';
+import {orbDaySql} from '../inventory/ki-orb.mjs';
 
 // Decyzja właściciela z 2027-01-01: kasujemy bez możliwości cofnięcia (poza backupem). Jedna partia na tabelę i przebieg.
 
@@ -21,4 +22,11 @@ export async function pruneSmithAttempts(pool,{limit=500}={}){
  const crafts=await old('craft_attempts',"status<>'pending' AND COALESCE(resolved_at,created_at)");
  const awards=await old('smith_experience_awards','created_at');
  return {upgrades:upgrades.rowCount,crafts:crafts.rowCount,awards:awards.rowCount};
+}
+
+// [L38] Limit przeciwnika kuli potrzebuje tylko bieżącej doby; zostaje też wczorajsza.
+export async function pruneOrbOpponents(pool,{limit=500,now=null}={}){
+ const {rowCount}=await pool.query(`DELETE FROM character_ki_orb_opponents WHERE ctid=ANY(ARRAY(
+  SELECT ctid FROM character_ki_orb_opponents WHERE day<${orbDaySql('COALESCE($1::timestamptz,clock_timestamp())')}-1 LIMIT $2))`,[now,limit]);
+ return rowCount;
 }
