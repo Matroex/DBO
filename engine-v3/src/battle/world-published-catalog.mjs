@@ -21,6 +21,16 @@ export async function readActiveWorldPublicationHead(c){
  const {rows:[row]}=await c.query(activeSql(false));
  return row??null;
 }
+// Wynik liczony ze snapshotu żywego świata; snapshot czytamy ponownie dopiero po zmianie publikacji lub jej zatwierdzenia.
+export function createPublicationMemo(derive){
+ let cached=null;
+ return async c=>{
+  if(cached&&cached.key===keyOf(await readActiveWorldPublicationHead(c)))return cached.value;
+  const row=await readActiveWorldPublication(c);
+  cached={key:keyOf(row),value:derive(row)};
+  return cached.value;
+ };
+}
 export function createPublishedWorldCatalog(pool,initial){
  let cachedId=null,cachedCatalog=null;
  async function catalog(c){

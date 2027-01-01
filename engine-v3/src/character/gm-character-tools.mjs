@@ -1,7 +1,7 @@
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
-import {readActiveWorldPublication} from '../battle/world-published-catalog.mjs';
+import {createPublicationMemo} from '../battle/world-published-catalog.mjs';
 import {validateWorldStep} from '../battle/world-movement.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {requiredExperience,validateExperienceRules} from '../../dist/domain/progression.js';
@@ -9,8 +9,7 @@ import {requiredExperience,validateExperienceRules} from '../../dist/domain/prog
 const root='/api/v1/gm/character-tools/';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
-async function teleportDestinations(client){
- const publication=await readActiveWorldPublication(client);
+function destinationsOf(publication){
  if(!publication)return [];
  const approved=new Set(publication.approved_map_ids);
  return publication.snapshot.maps.flatMap(map=>{
@@ -55,7 +54,7 @@ async function setBalance(client,characterId,{currencyId,balance},operationId){
  return {currencyId,previousBalance:current.balance,balance};
 }
 
-async function teleport(client,characterId,mapId){
+async function teleport(client,characterId,mapId,teleportDestinations){
  await lockWorldGameplay(client);
  const {rows:[activity]}=await client.query("SELECT EXISTS(SELECT 1 FROM active_world_battles WHERE character_id=$1 AND status='running') OR EXISTS(SELECT 1 FROM training_jobs WHERE character_id=$1 AND status='active') AS busy",[characterId]);
  if(activity.busy)throw Error('world_movement_busy');
@@ -69,7 +68,7 @@ async function teleport(client,characterId,mapId){
  return {previousMapId:previous.map_id,mapId:id,name:destination.name,x,y};
 }
 
-async function execute(pool,actorId,action,input){
+async function execute(pool,teleportDestinations,actorId,action,input){
  const client=await pool.connect();
  try{
   await client.query('BEGIN');
@@ -90,7 +89,7 @@ async function execute(pool,actorId,action,input){
   if(action==='levels')result=await grantLevels(client,character,value);
   else if(action==='progress')result=await setProgress(client,character,value);
   else if(action==='wallet')result=await setBalance(client,characterId,value,operationId);
-  else result=await teleport(client,characterId,value);
+  else result=await teleport(client,characterId,value,teleportDestinations);
   await client.query('INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,$2,$3,$4::jsonb)',[actorId,auditAction,characterId,JSON.stringify(result)]);
   await saveGmReceipt(client,actorId,receipt,result);
   await client.query('COMMIT');
@@ -128,6 +127,7 @@ async function readCommand(req,action){
 
 export function gmCharacterToolsHandler(auth,pool){
  const reply=(status,body)=>({status,body});
+ const teleportDestinations=createPublicationMemo(destinationsOf);
  return async(req,path)=>{
   if(!path.startsWith(root))return null;
   const action=path.slice(root.length);
@@ -140,7 +140,7 @@ export function gmCharacterToolsHandler(auth,pool){
   if(!account.roles?.some(role=>role==='gm'||role==='admin'))return reply(403,{error:'forbidden'});
   let input;
   if(method==='POST')try{input=await readCommand(req,action);}catch{return reply(400,{error:'invalid_request'});}
-  try{return reply(200,await execute(pool,account.id,action,input));}
+  try{return reply(200,await execute(pool,teleportDestinations,account.id,action,input));}
   catch(error){
    if(error.message==='forbidden')return reply(403,{error:error.message});
    if(error.message==='not_found')return reply(404,{error:error.message});
