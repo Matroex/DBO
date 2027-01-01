@@ -1,5 +1,5 @@
 import {WorldEditorRepository} from './world-editor-repository.mjs';
-import {readActiveWorldPublication} from './world-published-catalog.mjs';
+import {readActiveWorldPublication,readActiveWorldPublicationHead} from './world-published-catalog.mjs';
 import {reviewWorldGeometry} from './world-geometry-review.mjs';
 import {randomUUID} from 'node:crypto';
 import {auditWorldDependencies} from './world-publication-audit.mjs';
@@ -11,6 +11,11 @@ export class WorldEditorPublication {
   return row??null;
  }
  async active(){return readActiveWorldPublication(this.pool);}
+ // Same identyfikatory kandydata i żywego świata, bez snapshotów.
+ async status(){
+  const {rows:[current]}=await this.pool.query('SELECT p.id,p.revision_id FROM world_editor_publication_head h JOIN world_editor_publications p ON p.id=h.publication_id WHERE h.singleton=true');
+  return {current:current??null,active:await readActiveWorldPublicationHead(this.pool)};
+ }
  async reviewDraft(revisionId){
   const c=await this.pool.connect();
   try{

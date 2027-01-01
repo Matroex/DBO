@@ -38,7 +38,7 @@ test('draft review requires an administrator and exact revision identity',async(
 
 test('published status distinguishes candidate from live world and activation conflicts are retryable',async()=>{
  const id='12345678-1234-1234-1234-123456789abc';
- const h=worldEditorHandler({authenticate:async()=>({id:'admin',roles:['admin']})},{},{publication:{current:async()=>({id,revision_id:'draft'}),active:async()=>({id:'prior',revision_id:'active'}),approveGeometry:async()=>{throw Error('editor_runtime_busy');}}});
+ const h=worldEditorHandler({authenticate:async()=>({id:'admin',roles:['admin']})},{},{publication:{status:async()=>({current:{id,revision_id:'draft'},active:{id:'prior',revision_id:'active'}}),approveGeometry:async()=>{throw Error('editor_runtime_busy');}}});
  assert.deepEqual((await h(req(),root+'/published')).body,{publicationId:id,revisionId:'draft',activePublicationId:'prior',activeRevisionId:'active'});
  assert.equal((await h(req('POST',{publicationId:id}),root+'/geometry-approve')).status,409);
 });
