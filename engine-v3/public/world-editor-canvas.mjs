@@ -261,6 +261,8 @@ export function renderMapPreview(canvas,map,{maxWidth=640,redraw=null,crop=null,
  canvas.width=Math.max(1,Math.round((crop?crop.size:map.sizeX*TILE)*scale));canvas.height=Math.max(1,Math.round((crop?crop.size:map.sizeY*TILE)*scale));
  const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,crop?-crop.x*scale:0,crop?-crop.y*scale:0);
  missing=false;paintMap(ctx,map);
+ // Teren narysowany przed doczytaniem atlasów to płaskie kolory: podgląd czeka na odrysowanie i nie trafia do cache portretów.
+ if((map.terrain||Object.keys(map.editorOverlay?.cells??{}).length)&&renderer().atlasesPending())missing=true;
  if(!missing)done?.();
  else if(redraw){const once=()=>{waiting.delete(once);if(canvas.isConnected)redraw();};waiting.add(once);}
  return scale;
