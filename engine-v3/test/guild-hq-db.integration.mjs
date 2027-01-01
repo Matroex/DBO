@@ -227,6 +227,11 @@ test('guild members support each other\'s training once; the bonus is added when
   assert.equal(v.supportPct,11,'10% plus 2 × 5% of it');
   assert.deepEqual([v.trainings.length,v.trainings[0].canSupport,v.trainings[0].bonus],[1,true,0]);
   assert.equal((await view(trainee)).trainings[0].canSupport,false,'nobody supports themselves');
+  // [L41] Kolejne pobrania różnią się tylko czasem serwera; koniec treningu to jego ends_at.
+  const again=await view(friend);
+  assert.deepEqual(again.trainings,v.trainings);
+  assert.ok(again.serverTime>v.serverTime);
+  assert.equal(v.trainings[0].endsAt.toISOString(),new Date(job.ends_at).toISOString());
   const support=who=>changeGuildTraining(pool,who.account,who.id,{action:'support',jobId:job.id});
   await support(friend);
   await assert.rejects(support(friend),/training_nothing_to_support/);

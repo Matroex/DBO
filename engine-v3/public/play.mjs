@@ -35,7 +35,7 @@ import {initStoragePanel,initCapsuleWindow,capsuleItemId,draggedFromStore} from 
 import {initMarkPanel} from '/mark-panel.mjs';
 import {initElderKaiPanel} from '/elder-kai-panel.mjs';
 import {isMarkTool,canUseOnItem,markSiphonId} from '/marks.mjs';
-import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,leaveDialog,leaderName,planetNames,guildArtSpecs,guildProfile} from '/guild-view.mjs';
+import {h,guildTabView,loadGuildData,mergeGuildData,guildRoster,warEndRefresh,serverNow,trainingClock,trainingLeft,leaveDialog,leaderName,planetNames,guildArtSpecs,guildProfile} from '/guild-view.mjs';
 import {storyBattleView,tournamentBattle} from '/story-battle-view.mjs';
 import {describeEffects,effectDefs} from '/technique-effects.mjs';
 import {canPlaceCombatMove} from '/combat-placement.mjs';
@@ -354,7 +354,7 @@ for(const [key,label] of Object.entries(guildTabLabels)){
 async function refreshGuildTraining(){
  const character=id();if(!character||busy||currentPage!=='guild'||guildTab!=='training'||!guildData?.guild)return;
  try{
-  const training=await api.guildTraining(character);
+  const training=trainingClock(await api.guildTraining(character));
   if(character!==id()||currentPage!=='guild'||guildTab!=='training'||busy||!guildData?.guild||JSON.stringify(training)===JSON.stringify(guildData.training))return;
   guildData.training=training;renderGuild();
  }catch{}
@@ -372,6 +372,8 @@ async function refreshTeleport(){
 }
 pollWhileVisible(refreshTeleport,10000);
 const warEnded=warEndRefresh(()=>refreshGuild(true));
+// [L41] Skończony trening znika od razu, nie dopiero przy następnym odpytaniu.
+const trainingEnded=warEndRefresh(refreshGuildTraining,10000,serverNow);
 setInterval(()=>{
  const ends=[];
  for(const el of document.querySelectorAll('.dbi-war-left')){
@@ -379,7 +381,9 @@ setInterval(()=>{
   el.textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
   ends.push(el.dataset.endsAt);
  }
- if(currentPage==='guild'&&!busy)void warEnded(ends);
+ const trained=[];
+ for(const el of document.querySelectorAll('.dbi-train-left')){el.textContent=trainingLeft(el.dataset.endsAt);trained.push(el.dataset.endsAt);}
+ if(currentPage==='guild'&&!busy){void warEnded(ends);void trainingEnded(trained);}
 },1000);
 function clearGuildView(){
  guildRequest++;guildData=null;closeGuildLeave();showGuildMessage('');$('guildStatus').textContent='';renderGuild();

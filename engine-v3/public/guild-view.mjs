@@ -338,6 +338,17 @@ function hq({hq:state},self,act){
 // Trening: kto z gildii właśnie ćwiczy; każdy może raz wesprzeć każdy trwający trening.
 const attributeNames={strength:'Siła',speed:'Szybkość',endurance:'Wytrzymałość',intelligence:'Inteligencja',ki:'KI'};
 const timeLeft=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+// Licznik treningów liczy czas serwera: ostatnia odpowiedź plus zegar monotoniczny, więc przestawiony zegar gracza go nie rusza.
+let serverAhead=0;
+export const serverNow=()=>serverAhead+performance.now();
+// serverTime zmienia się przy każdym pobraniu, więc nie może trafić do danych porównywanych przed przerysowaniem.
+export function trainingClock(state){
+ if(!state)return state;
+ const {serverTime,...rest}=state;
+ if(serverTime)serverAhead=Date.parse(serverTime)-performance.now();
+ return rest;
+}
+export const trainingLeft=endsAt=>timeLeft(Math.max(0,Math.ceil((Date.parse(endsAt)-serverNow())/1000)));
 function training({training:state},self,act){
  if(!state?.guild)return text('Trening','Nie udało się pobrać listy treningów.');
  const waiting=state.trainings.filter(t=>t.canSupport).length;
@@ -347,7 +358,7 @@ function training({training:state},self,act){
   state.trainings.length?h('div',{class:'dbi-training-scroll'},h('table',{},h('thead',{},h('tr',{},['Imię postaci','Pozostało','Aktualna akcja','Wsparcie','Wspierający'].map(label=>h('th',{scope:'col'},label)))),
    h('tbody',{},state.trainings.map(t=>h('tr',{},
     h('td',{},h('button',{type:'button',class:'guild-link',onclick:()=>act.profile(t.characterId)},t.name)),
-    h('td',{},timeLeft(t.seconds)),
+    h('td',{class:'dbi-train-left','data-ends-at':t.endsAt},trainingLeft(t.endsAt)),
     h('td',{},'Trening ',h('b',{},attributeNames[t.attribute]??t.attribute),' + '+num(t.reward),t.bonus>0&&h('span',{class:'dbi-training-bonus'},' (+'+num(t.bonus)+')')),
     h('td',{},t.canSupport&&h('button',{type:'button',onclick:()=>act.trainingSupport(t.jobId)},'Wesprzyj')),
     h('td',{class:'dbi-training-helpers'},t.supporters.join(', '))))))):h('p',{},'Nikt z gildii teraz nie trenuje.'));
@@ -364,7 +375,7 @@ const partLoaders={
  wars:async(api,c)=>({wars:await api.guildWars(c).catch(()=>null)}),
  teleport:async(api,c)=>({teleport:await api.guildTeleport(c).catch(()=>null)}),
  hq:async(api,c)=>({hq:await api.guildHq(c).catch(()=>null)}),
- training:async(api,c)=>({training:await api.guildTraining(c).catch(()=>null)})
+ training:async(api,c)=>({training:trainingClock(await api.guildTraining(c).catch(()=>null))})
 };
 // Pobiera tylko to, co pokazuje otwarta karta. Bez gildii potrzebne są jeszcze otrzymane zaproszenia.
 export async function loadGuildData(api,character,tab){
