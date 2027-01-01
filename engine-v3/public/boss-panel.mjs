@@ -1,5 +1,6 @@
 // Panel „World Bossy” w kreatorze: bossowie, łup z wagami, mapy i czasy (combat_rules/world_bosses).
 import {validateWorldBosses,validateGroupBosses,groupBossDefaults,groupBossStats,worldBossDefaults,essenceTiers,maxBossLoot,bossPortrait} from './world-boss-rules.mjs';
+import {multiButton} from './creator-multi.mjs';
 const make=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
 const tierNames={uncommon:'Zwyczajna',rare:'Rzadka',epic:'Epicka',legendary:'Legendarna',mythic:'Mityczna'};
 function formTools(ctx,touch,rerender){
@@ -17,10 +18,10 @@ function formTools(ctx,touch,rerender){
   wrap.append(select);host.append(wrap);return select;
  }
  const button=(text,action)=>{const b=make('button',text);b.type='button';b.disabled=ctx.locked();b.onclick=()=>{action();touch();rerender();};return b;};
- return {field,pick,button};
+ return {field,pick,button,rerender};
 }
 // Wybór map i tabela łupu z wagami: wspólne dla zwykłych i światowych bossów.
-function mapsAndLoot(ctx,boss,{field,pick,button,touch}){
+function mapsAndLoot(ctx,boss,{field,pick,button,touch,rerender}){
  const number={type:'number',step:'any',min:'0'};
  const maps=make('details');maps.append(make('summary','Mapy: '+(boss.maps.length?boss.maps.length+' wybranych':'wszystkie dostępne')));
  const grid=make('div');grid.className='fields';
@@ -43,13 +44,18 @@ function mapsAndLoot(ctx,boss,{field,pick,button,touch}){
  });
  const add=button('+ Dodaj do łupu',()=>boss.loot.push({itemId:items[0]?.[0]??'',weight:1,quantity:1}));
  add.disabled||=boss.loot.length>=maxBossLoot;
- return {maps,table,add};
+ const many=multiButton(()=>({options:items,taken:boss.loot.map(r=>r.itemId),limit:maxBossLoot-boss.loot.length,
+  fields:[{key:'weight',label:'Waga (szansa)',value:1,min:0.000001},{key:'quantity',label:'Sztuk',value:1,min:1,step:1}],
+  add:(ids,{weight,quantity})=>{boss.loot.push(...ids.map(itemId=>({itemId,weight,quantity})));touch();rerender();}}));
+ many.disabled=add.disabled;
+ const adds=make('div');adds.className='bar';adds.append(add,many);
+ return {maps,table,add:adds};
 }
 export function createBossPanel(ctx){
  const {el}=ctx;let working=null,dirty=false,selected=0;
  const touch=()=>{dirty=true;ctx.onDirty();buttons();};
  function buttons(){el('bossSave').disabled=ctx.locked()||!dirty;el('bossDiscard').disabled=ctx.isBusy()||!dirty;}
- const {field,pick,button}=formTools(ctx,touch,()=>render());
+ const {field,pick,button,rerender}=formTools(ctx,touch,()=>render());
  const number={type:'number',step:'any',min:'0'};
  function render(){
   const root=el('bossEditor');root.replaceChildren();buttons();
@@ -80,7 +86,7 @@ export function createBossPanel(ctx){
   const upload=make('label','Wgraj PNG'),file=make('input');file.type='file';file.accept='image/png';file.disabled=ctx.locked();
   file.onchange=()=>void ctx.run(async()=>{boss.image=await ctx.upload(file.files[0]);touch();render();});
   upload.append(file);own.append(upload,button('Grafika z nazwy',()=>{boss.image=bossPortrait(boss.name);image.value=boss.image;}));
-  const {maps,table,add}=mapsAndLoot(ctx,boss,{field,pick,button,touch});
+  const {maps,table,add}=mapsAndLoot(ctx,boss,{field,pick,button,touch,rerender});
   root.append(own,maps,make('h3','Łup ('+boss.loot.length+'/'+maxBossLoot+')'),table,add);
  }
  function load(){const data=ctx.def()?.data;working=data?structuredClone({...worldBossDefaults,...data}):null;selected=0;dirty=false;render();}
@@ -100,7 +106,7 @@ export function createGroupBossPanel(ctx){
  const {el}=ctx;let working=null,dirty=false,selected=0,lockedWas=null;
  const touch=()=>{dirty=true;ctx.onDirty();buttons();};
  function buttons(){el('groupBossSave').disabled=ctx.locked()||!dirty;el('groupBossDiscard').disabled=ctx.isBusy()||!dirty;}
- const {field,pick,button}=formTools(ctx,touch,()=>render());
+ const {field,pick,button,rerender}=formTools(ctx,touch,()=>render());
  const number={type:'number',step:'any',min:'0'};
  function render(){
   const root=el('groupBossEditor');root.replaceChildren();buttons();
@@ -129,7 +135,7 @@ export function createGroupBossPanel(ctx){
   upload.append(file);own.append(upload,button('Grafika z nazwy',()=>{boss.image=bossPortrait(boss.name);image.value=boss.image;}));
   const stats=make('div');stats.className='fields';
   for(const key of groupBossStats)field(stats,statNames[key],boss.stats[key],v=>boss.stats[key]=v,number);
-  const {maps,table,add}=mapsAndLoot(ctx,boss,{field,pick,button,touch});
+  const {maps,table,add}=mapsAndLoot(ctx,boss,{field,pick,button,touch,rerender});
   root.append(own,make('h3','Statystyki'),stats,maps,make('h3','Łup ('+boss.loot.length+'/'+maxBossLoot+')'),table,add);
  }
  function load(){const data=ctx.def()?.data;working=data?structuredClone(data):null;selected=0;dirty=false;render();}

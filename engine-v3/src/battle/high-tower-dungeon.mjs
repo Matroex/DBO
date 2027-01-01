@@ -4,7 +4,7 @@ import {enemyInterval} from '../../dist/domain/world-clock.js';
 import {worldEnemyState} from './world-enemy.mjs';
 import {enemyStatFactors} from './world-hit-input.mjs';
 import {loadSpiritBonuses} from '../character/spirit.mjs';
-import {loadPlayerSnapshot} from './player-snapshot.mjs';
+import {loadGearSources} from './player-snapshot.mjs';
 import {sumEquipment} from '../../dist/domain/equipment-bonuses.js';
 import {loadHighTowerRules,legacyHighTowerRules} from '../content/high-tower-rules.mjs';
 
@@ -30,15 +30,18 @@ export async function hasDungeonCatalog(c,revisionId=null){
 }
 
 // Dzienny limit: liczba z kreatora (domyślnie 1) + rangi „Limit wejść do dungeonu” z Rozwoju Duchowego + dodatkowe wejścia z chipów/planów (dungeonEntries).
-export async function dungeonEntryLimit(c,characterId,revisionId=null){
+// `known`: spirit i sprzęt z migawki PvM już odczytanej w tej samej transakcji i rewizji (podgląd mapy).
+// Zajęcie wejścia go nie podaje, więc zawsze czyta stan od nowa.
+export async function dungeonEntryLimit(c,characterId,revisionId=null,known=/** @type {{spirit:{dungeon:number},equipment:any[]}|undefined} */(undefined)){
  const revision=revisionId??(await c.query("SELECT id FROM content_revisions WHERE status='published'")).rows[0]?.id;
- const spirit=(await loadSpiritBonuses(c,characterId)).dungeon;
- const gear=revision?Math.trunc(Number(sumEquipment((await loadPlayerSnapshot(c,characterId,revision)).equipment,['dungeonEntries']))||0):0;
+ const spirit=(known?.spirit??await loadSpiritBonuses(c,characterId)).dungeon;
+ const equipment=known?.equipment??(revision?(await loadGearSources(c,characterId,revision)).equipment:[]);
+ const gear=Math.trunc(Number(sumEquipment(equipment,['dungeonEntries']))||0);
  return (await loadHighTowerRules(c,revision)).entries+spirit+Math.max(0,gear);
 }
 
-export async function dungeonEntriesRemaining(c,characterId,revisionId=null){
- const limit=await dungeonEntryLimit(c,characterId,revisionId);
+export async function dungeonEntriesRemaining(c,characterId,revisionId=null,known=/** @type {Parameters<typeof dungeonEntryLimit>[3]} */(undefined)){
+ const limit=await dungeonEntryLimit(c,characterId,revisionId,known);
  const {rows:[row]}=await c.query('SELECT used FROM character_high_tower_entries WHERE character_id=$1 AND entry_day=(clock_timestamp() AT TIME ZONE $2)::date',[characterId,dailyTimeZone]);
  return {entriesRemaining:Math.max(0,limit-(row?.used??0)),entryLimit:limit};
 }
