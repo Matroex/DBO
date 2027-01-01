@@ -79,7 +79,8 @@ export async function buildWorldStart(c,{characterId,encounterId},now=Date.now()
  // [T-014] Pierwszy Ruch: przeciwnik nie uderza przed pierwszym atakiem postaci.
  if(snapshot.kiTree?.intFirst)for(const x of state.enemies)x.nextAttack=Math.max(x.nextAttack,state.nextHeroAttack+1);
  state.settings=settings;
- return {revisionId,state};
+ // Sprzęt z migawki tej transakcji: limit dzienny bossa nie czyta postaci drugi raz.
+ return {revisionId,state,equipment:snapshot.equipment};
 }
 // Sklepy zwiększają leczenie czerwonej fasolki, Wydajność wydłuża zieloną.
 const hqBeanRules=(rules,hq)=>({...rules,redRestorePct:Math.min(100,rules.redRestorePct+(hq?.redHealBonus??0)),greenDurationMs:Math.round(rules.greenDurationMs*(1+(hq?.timePct??0)/100))});

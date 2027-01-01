@@ -4,7 +4,7 @@ Work for this repo is tracked in the Todoist project **DBO** (project id `6jCq67
 
 ## Conventions
 
-- One task = one change = one branch = one pull request to `Enginev3`.
+- One task = one change = one branch = one pull request to `Enginev3`. Exception: 2–3 small related tasks from the same part of the game may share one branch and pull request, one commit per task ([orchestration.md](orchestration.md#zadanie-implementacyjne)). Each task keeps its own board card and comments.
 - Task titles start with the user's number in brackets, e.g. `[15a] Utworzyć sklep…`. Keep that prefix; reference it in the branch name, commit message and PR title.
 - Long specs live in the task description; read it in full with `fetch-object` (find-tasks only returns a preview).
 - Triage state is a Todoist label on the task (see `triage-labels.md`).

@@ -7,3 +7,8 @@ export function redrawEvery({rafRunning,fastFrame,portal,moving,terrainMoving}){
  if(portal)return 90;
  return moving()||terrainMoving()?120:Infinity;
 }
+
+// Czy pętla rAF ma narysować tę klatkę. Własny ruch i ostatnia klatka pętli zawsze; sami inni (gracze, bossowie) ok. 30 razy na sekundę, a próg 30 ms znosi rozrzut zegara klatek.
+export function frameDue({ownMoved,last,sinceDrawn}){
+ return ownMoved||last||sinceDrawn>=30;
+}

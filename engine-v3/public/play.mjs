@@ -43,7 +43,7 @@ import {techniqueImage} from '/technique-art.mjs';
 import {initAscensionPicker} from '/ascension-picker.mjs';
 import {nearbyPortals,mapMarkers,questMapMarkers,isQuestShortcut,worldInteraction,questsInRange,tradersInRange,talkAnchor,worldCamera,spriteDirection,trackPeers,presencePace,peerPosition,walkPace} from '/movement-input.mjs';
 import {stepWorldDirection} from '/world-movement.mjs';
-import {redrawEvery} from '/world-redraw.mjs';
+import {redrawEvery,frameDue} from '/world-redraw.mjs';
 import {bagPage,canEquip,placeBagCell,bagOccupancy,fitsBag,isTallItem,isMaterialItem,inBagSection,bagSectionText,storageRefresh,bagReloader,deferredRefresh} from '/inventory-view.mjs';
 import {isOpenable,lootTile,itemArtMarkup,bindTooltip,itemActions,hideItemPopups,setDragging,qualityIndex,planLabel,raceLabel,tooltipMarkup,artSource,QUALITY,positionPopup,esc as escapeHtml} from '/legacy-ui.mjs';
 import {setItemDragImage} from '/drag-image.mjs';
@@ -68,6 +68,8 @@ const options=(id,values)=>$(id).replaceChildren(...values.map(([value,label])=>
 function preserveOptions(id,values){const previous=$(id).value;options(id,values);if(values.some(([value])=>value===previous))$(id).value=previous;}
 options('attribute',Object.entries(labels).slice(0,5));options('hours',[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>[n,n]));options('minutes',[1,5,30,60,120,240,360].map(n=>[n,n===60?'1 godzina':n===120?'2 godziny':n===240?'4 godziny':n===360?'6 godzin':n+' minut']));$('minutes').value='60';options('slot',slots.map(s=>[s,s]));
 let quietRun=false,viewVersion=0,mailShown=false,mapStale=false;
+// Odpowiedź /upgrades dla dymka. Ważna, dopóki `view` jest ten sam i gracz nie zmienił strony (showPage).
+let wishRead=null;
 let busy=false,view=null,world=null,upgradeSelection=null,layout=null,lastActivityRefresh=0,lastBattleAttempt=0,lastBattleDetails=0,lastBattleInventory=0,battleOrbStale=false,openingBattlePollAt=null,battlePollPaused=false,lootRecovery=null,lootReceipt=null;
 let battlePollTask=null;
 let restoring=false;
@@ -261,6 +263,7 @@ function showPage(page,label,redraw=false){
  hideItemPopups();
  if(page!=='world'){if(worldQuestId)setWorldQuest();closeNpcPanels();}
  if(page==='quests'&&currentPage!==page)setJournalDetail();
+ if(currentPage!==page)wishRead=null;
  currentPage=page;currentLabel=label;closeProfileWindows();
  if(page!=='mail')clearMailView();
  if(page!=='guild')clearGuildView();
@@ -2110,9 +2113,17 @@ async function applyMark(source,target){
 // Działa tylko w Ekwipunku; panele NPC pożyczające plecak (bagGuest) go nie obsługują.
 const wishWindow=createWishWindow();
 let wishTargets=null;
+function readWishTargets(character){
+ if(wishRead?.view!==view){
+  const read={view,data:api.smith(character,'upgrades')};
+  read.data.catch(()=>{if(wishRead===read)wishRead=null;});
+  wishRead=read;
+ }
+ return wishRead.data;
+}
 async function loadWishTargets(character){
  wishTargets={list:null};
- try{const data=await api.smith(character,'upgrades');if(wishTargets)wishTargets={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
+ try{const data=await readWishTargets(character);if(wishTargets)wishTargets={list:new Map(data.items.map(entry=>[entry.id,entry])),gold:data.gold,wishes:data.wishes};}catch{}
 }
 const pendingWishOps=new Map();
 async function applyWish(entry){
@@ -3462,7 +3473,7 @@ async function refreshPresence(){
 // Rytm odczytów: co 1 s przy innych graczach, co 2,5 s bez nich, co 4 s, gdy nikt się nie rusza (presencePace).
 // Sprawdzamy co 100 ms, żeby własny krok przywrócił szybki rytm od razu, a nie po dłuższej przerwie.
 setInterval(()=>{const now=performance.now();if(presenceRhythm.due(world?.position,now,visiblePeers().length>0)){presenceRhythm.sent(now);void refreshPresence();}},100);
-let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0;
+let worldLastPosition=null,worldStepAnimation=null,worldAnimationFrame=0,worldStepDrawnAt=0;
 function displayedWorldPosition(position,time){
  const anim=worldStepAnimation;
  if(!anim||anim.to!==position||time>=anim.start+anim.duration)return position;
@@ -3478,10 +3489,11 @@ function animateWorldStep(from,to,duration){
 function drawWorldStep(time){
  worldAnimationFrame=0;
  if(currentPage!=='world'||document.hidden)return;
- renderWorldOverview();
+ const anim=worldStepAnimation,shown=world?.position&&displayedWorldPosition(world.position,time);
+ const running=anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time)||visibleBosses().length;
+ if(frameDue({ownMoved:shown?.x!==worldLastPosition?.x||shown?.y!==worldLastPosition?.y,last:!running,sinceDrawn:time-worldStepDrawnAt})){worldStepDrawnAt=time;renderWorldOverview();}
  checkBossContact();
- const anim=worldStepAnimation;
- if(anim&&anim.to===world?.position&&time<anim.start+anim.duration||peersMoving(time)||visibleBosses().length)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
+ if(running)worldAnimationFrame=requestAnimationFrame(drawWorldStep);
 }
 function renderWorldOverview(){
  const canvas=$('worldOverview'),ctx=canvas.getContext('2d'),map=world?.map;

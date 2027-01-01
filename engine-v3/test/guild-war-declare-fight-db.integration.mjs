@@ -22,7 +22,7 @@ test('declaring a war never deadlocks with duels and guild actions of the member
    await pool.query("UPDATE character_world_location SET map_id='laguna',position_x=164,position_y=228 WHERE character_id=$1",[hero.id]);return {account,hero};};
   const sorted=async count=>{const people=[];for(let i=0;i<count;i++)people.push(await make());return people.sort((x,y)=>x.hero.id.localeCompare(y.hero.id));};
   let guilds=0;
-  const guild=async(leader,...members)=>{const tag='G'+(guilds++)+s;const {rows:[g]}=await pool.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',['Gildia '+tag,tag,leader.hero.id]);
+  const guild=async(leader,...members)=>{const tag='G'+(guilds++).toString(36).toUpperCase()+s;const {rows:[g]}=await pool.query('INSERT INTO guilds(name,tag,leader_id) VALUES($1,$2,$3) RETURNING id',['Gildia '+tag,tag,leader.hero.id]);
    for(const m of [leader,...members])await pool.query('INSERT INTO guild_members(guild_id,character_id) VALUES($1,$2)',[g.id,m.hero.id]);return {id:g.id,tag};};
   const lockWait=async()=> (await pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rowCount>0;
   const timeout=(promise,ms,message)=>Promise.race([promise,new Promise((_,fail)=>setTimeout(()=>fail(Error(message)),ms).unref())]);
@@ -88,6 +88,20 @@ test('declaring a war never deadlocks with duels and guild actions of the member
    await pool.query("UPDATE guild_wars SET ends_at=clock_timestamp()-interval '1 second' WHERE guild_a=$1",[own.id]);
    await race({leader,target,at:'SELECT id,name,tag FROM guilds',other:()=>duel(attacker,defender)});
    assert.equal((await pool.query("SELECT 1 FROM guild_wars WHERE guild_a=$1 AND status='finished'",[own.id])).rowCount,1);
+  }
+  // 5. Zajęty członek (trzyma go walka): wypowiedzenie czeka na niego w kolejce, a nie ponawia się w pętli, i nie trzyma przy tym gildii.
+  {
+   const [busy,leader,targetLeader]=await sorted(3);
+   await guild(leader,busy);const target=await guild(targetLeader);
+   const holder=await pool.connect();gates.push(()=>holder.release(true));
+   await holder.query('BEGIN');
+   await holder.query('SELECT 1 FROM characters WHERE id=$1 FOR UPDATE',[busy.hero.id]);
+   const declaring=timeout(declareWar(pool,leader.account.id,leader.hero.id,{tag:target.tag}),8000,'wypowiedzenie wisi');
+   declaring.catch(()=>{});
+   await timeout((async()=>{while(!(await lockWait()))await new Promise(next=>setTimeout(next,20));})(),4000,'wypowiedzenie nie czeka na zajętego członka');
+   await holder.query('SELECT 1 FROM guilds WHERE id=$1 FOR UPDATE NOWAIT',[target.id]);
+   await holder.query('COMMIT');
+   assert.equal((await declaring).active.length,1);
   }
  }finally{for(const open of gates)open();await pool.end();}
 });

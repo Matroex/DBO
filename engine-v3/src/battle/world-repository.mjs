@@ -25,7 +25,8 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  await assertFreeToFight(c,characterId,{climb:encounterId===powerTowerEncounterId});
  const pending=await c.query('SELECT id FROM active_world_battles WHERE character_id=$1 AND loot_pending LIMIT 1',[characterId]);
  if(pending.rowCount)throw Error('world_loot_pending');
- if(prepare){const prepared=await prepare(c,{characterId,encounterId});revisionId=prepared.revisionId;state=prepared.state;}
+ let equipment;
+ if(prepare){const prepared=await prepare(c,{characterId,encounterId});({revisionId,state,equipment}=prepared);}
  validateState(state);if(state.status!=='running')throw Error('Battle must start running');
  // Wieża Mocy jest odizolowana: start z pełnym HP i KI i bez zapisu ich do postaci (inaczej start i przerwanie leczyłoby za darmo).
  if(state.mode!=='tower')await restoreVitals(c,characterId,state.hero);
@@ -34,7 +35,7 @@ export async function startWorldBattle(pool,{characterId,revisionId,encounterId,
  const defs=await c.query("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND ((kind='enemy' AND definition_id=$2) OR (kind='combat_rules' AND definition_id='boss_daily'))",[revisionId,encounterId]);
  const data=Object.fromEntries(defs.rows.map(x=>[x.definition_id,x.data]));const rules=data.boss_daily;
  if(data[encounterId]?.mode!=='boss'||!Number.isSafeInteger(rules?.maxWins)||rules.maxWins<1||typeof rules.timeZone!=='string')throw Error('Invalid boss rules');
- const boss=await bossAvailability(c,{characterId,bossId:encounterId,revisionId});
+ const boss=await bossAvailability(c,{characterId,bossId:encounterId,revisionId,equipment,rules});
  if(boss.remaining<=0)throw Error('Daily boss victory limit');
  if(boss.respawnAt)throw Error('boss_respawning');
  }

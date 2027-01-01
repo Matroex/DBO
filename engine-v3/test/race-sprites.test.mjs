@@ -231,6 +231,7 @@ test('Entry of a sheet-aura form waits for both auras; a failed sheet leaves the
  const auras=images.filter(i=>i.src?.includes('/aura-'));
  assert.equal(auras.length,2);
  for(const aura of auras){aura.complete=true;aura.naturalWidth=0;}
+ for(const body of images.filter(i=>i.src?.endsWith('/body-kaioken.png')))body.complete=true;// [L7] na sylwetkę ładowania wejście też czeka
  assert.equal(forms.draw(ctx,{src:'walk.png'},0,0,5000),true);
  assert.deepEqual(calls,['walk.png']);
 });
