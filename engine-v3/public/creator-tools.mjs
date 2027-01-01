@@ -6,6 +6,7 @@ import {confirmClick} from '/confirm-click.mjs';
 const errorText={
  content_definition_referenced:'Definicja jest używana. Najpierw usuń odwołania (zobacz „Gdzie używane”).',
  content_definition_owned:'Gracze mają już tę definicję. Zamiast usuwać, wycofaj ją.',
+ content_definition_published:'Ten przedmiot był już opublikowany i nie można go usunąć. Wycofaj go („Wycofaj / przywróć”) i usuń ze sklepów oraz dropu.',
  content_audit_failed:'Wydanie ma błędy w odwołaniach. Nic nie zostało opublikowane.',
  content_runtime_conflict:'Wydanie unieważniłoby dane graczy. Nic nie zostało opublikowane.',
  content_runtime_busy:'Trwa zapis danych graczy. Spróbuj ponownie za chwilę.',
@@ -137,7 +138,7 @@ export function createCreatorTools(app){
   const result=await request(root+'/release-review',{revisionId:s.revision.id,includeMaps:include.checked});
   reviewed={...result,revisionId:s.revision.id,expectedPublishedId:s.publishedId};
   report.replaceChildren(make('h3',result.ok?'Brak błędów — można publikować':'Publikacja zablokowana'));
-  const issues=[...result.issues.map(i=>i.id+(i.step===null||i.step===undefined?'':' · etap '+(i.step+1))+' — '+i.code+(i.target?' ['+i.target+']':'')),...(result.runtimeIssues??[]).map(i=>'dane graczy: '+(i.source??i.kind)+' / '+i.definition_id+' — '+(i.reason??'brak definicji')+' ('+i.affected+')')];
+  const issues=[...result.issues.map(i=>i.id+(i.step===null||i.step===undefined?'':' · etap '+(i.step+1))+' — '+i.code+(i.target?' ['+i.target+']':'')),...(result.runtimeIssues??[]).map(i=>i.message??'dane graczy: '+(i.source??i.kind)+' / '+i.definition_id+' — '+(i.reason??'brak definicji')+' ('+i.affected+')')];
   if(issues.length)list(report,issues);
   if(result.warnings?.length){report.append(make('h3','Ostrzeżenia (nie blokują publikacji)'));list(report,result.warnings.map(w=>w.id+' · etap '+(w.step+1)+' — brak nagrody dla rasy ['+w.target+']'));}
   if(note)report.append(make('p',note,'muted'));

@@ -69,6 +69,8 @@ export class ContentStudioRepository{
    if(draft?.status!=='draft')throw Error('content_not_draft');
    const {rows}=await c.query('SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1',[revisionId]);
    if(findReferences(rows,maps,{kind,id}).length)throw Error('content_definition_referenced');
+   // Raz opublikowany przedmiot tylko wycofujemy; publikacja i tak odrzuci wersję bez niego.
+   if(kind==='item'&&(await c.query("SELECT 1 FROM content_definitions d JOIN content_revisions r ON r.id=d.revision_id AND r.status='published' WHERE d.kind='item' AND d.definition_id=$1",[id])).rowCount)throw Error('content_definition_published');
    const owned={item:"SELECT 1 FROM inventory_items WHERE definition_id=$1 UNION ALL SELECT 1 FROM stored_items WHERE definition_id=$1 UNION ALL SELECT 1 FROM market_offers WHERE definition_id=$1 AND status='open' UNION ALL SELECT 1 FROM character_mail WHERE claimed_at IS NULL AND attachment->>'definitionId'=$1",quest:'SELECT 1 FROM character_quest_progress WHERE quest_id=$1',technique:'SELECT 1 FROM character_techniques WHERE technique_id=$1 UNION ALL SELECT 1 FROM character_technique_books WHERE technique_id=$1'}[kind];
    if(owned&&(await c.query(owned+' LIMIT 1',[id])).rowCount)throw Error('content_definition_owned');
    const {rowCount}=await c.query('DELETE FROM content_definitions WHERE revision_id=$1 AND kind=$2 AND definition_id=$3 AND data=$4::jsonb',[revisionId,kind,id,JSON.stringify(expectedData)]);

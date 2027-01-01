@@ -8,7 +8,7 @@ import {readPendingPickupPromises,reviewPendingPickupContent} from './pending-pi
 import {auditPendingQuestObjectives} from './studio-quest-objectives.mjs';
 import {auditCustomAssetReferences} from './custom-assets.mjs';
 import {reviewStoryProgression} from '../battle/world-story-review.mjs';
-import {auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards} from './studio-runtime-compatibility.mjs';
+import {auditPublishedItems,auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
@@ -16,7 +16,7 @@ const canonical=value=>value instanceof Date?value.toJSON():Array.isArray(value)
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
 // Map catalog order is incidental; preserve ordering within each map definition.
 const fingerprint=(revisionId,rows,maps)=>hash([revisionId,rows,[...maps].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)]);
-const runtimeAudits=[auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards];
+const runtimeAudits=[auditPublishedItems,auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards];
 async function auditRuntime(c,id,definitions,maps){
  const issues=[];
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
@@ -49,19 +49,19 @@ async function activateWorld(pool,c,{revisionId,expectedPublicationId,actorAccou
  const failed=review.maps.filter(m=>!approved.has(m.mapId)&&before&&(!known.has(m.mapId)||needed.has(m.mapId)&&!alreadyNeeded.has(m.mapId))).map(m=>m.mapId);
  if(failed.length)throw Object.assign(Error('release_geometry_failed'),{details:failed});
 }
-// Przywrócona wersja nie zna przedmiotów dodanych później, a gracze mogą je już mieć: przenosimy je
-// jako wycofane do nowej kopii przywracanej wersji. Historyczna rewizja pozostaje niezmieniona.
-async function keepOwnedItems(c,base,target,rows){
+// Przywrócona wersja nie zna przedmiotów dodanych później, a raz opublikowane zostają:
+// wchodzą do niej jako wycofane.
+async function publishedSince(c,baseId,rows){
  const known=new Set(rows.filter(d=>d.kind==='item').map(d=>d.id));
- const {rows:owned}=await c.query("SELECT definition_id AS id FROM inventory_items UNION SELECT definition_id FROM stored_items UNION SELECT definition_id FROM market_offers WHERE status='open' UNION SELECT attachment->>'definitionId' FROM character_mail WHERE attachment IS NOT NULL AND claimed_at IS NULL");
- const missing=owned.map(r=>r.id).filter(id=>id&&!known.has(id));
- if(!missing.length)return null;
- const {rows:carried}=await c.query("SELECT definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[])",[base.id,missing]);
- if(!carried.length)return null;
+ const {rows:items}=await c.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' ORDER BY definition_id",[baseId]);
+ return items.filter(d=>!known.has(d.id)).map(d=>({...d,data:{...d.data,retired:true}}));
+}
+// Historyczna rewizja pozostaje niezmieniona: przedmioty dostaje jej nowa kopia.
+async function copyWithItems(c,base,target,items){
  const {rows:[copy]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,$2 FROM content_revisions WHERE id=$1 RETURNING id',[target.id,base.id]);
  await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[copy.id,target.id]);
- for(const d of carried)await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item',$2,$3::jsonb)",[copy.id,d.id,JSON.stringify({...d.data,retired:true})]);
- return {id:copy.id,kept:carried.map(d=>d.id),rows:[...rows,...carried.map(d=>({kind:'item',id:d.id,data:{...d.data,retired:true}}))]};
+ for(const d of items)await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item',$2,$3::jsonb)",[copy.id,d.id,JSON.stringify(d.data)]);
+ return copy;
 }
 // Silnik nie usuwa map (gracze mogą na nich stać): mapy dodane po przywracanej wersji zostają,
 // bez NPC i warunków wskazujących na misje, których ta wersja nie zna.
@@ -99,15 +99,21 @@ export class StudioPublication{
   return {definitions,maps,quests};
  }
  async review(revisionId,loadMaps){
-  const {rows:[revision]}=await this.pool.query('SELECT id FROM content_revisions WHERE id=$1',[revisionId]);
+  const {rows:[revision]}=await this.pool.query('SELECT id,status FROM content_revisions WHERE id=$1',[revisionId]);
   if(!revision)throw Error('content_revision_missing');
-  const rows=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
+  const stored=await readDefinitions(this.pool,revisionId),maps=await loadMaps();
+  // Wersję z historii sprawdzamy tak, jak wejdzie do gry: z przedmiotami opublikowanymi później.
+  const {rows:[base]}=revision.status==='archived'?await this.pool.query("SELECT id FROM content_revisions WHERE status='published'"):{rows:[]};
+  const carried=base?await publishedSince(this.pool,base.id,stored):[],rows=[...stored,...carried];
   const report=auditStudioContent(rows,maps);
   const artIssues=await auditCustomAssetReferences(this.pool,rows.map(r=>r.data));report.issues.push(...artIssues);report.ok=report.ok&&!artIssues.length;
   const runtime=await auditRuntime(this.pool,revisionId,rows,maps);
+  // Audyty czytają zapisaną rewizję; braki, które uzupełni kopia, nie blokują przywrócenia.
+  const added=new Set(carried.map(d=>d.id)),filled=['removed_published_item','missing_definition','missing_pending_reward','missing_pinned_item'];
+  const runtimeIssues=runtime.issues.filter(i=>i.kind||!(added.has(i.definition_id)&&filled.includes(i.reason)));
   const story=reviewStoryProgression(maps,rows);
   const retired=retiredItemIssues(rows);report.issues.push(...retired);report.ok=report.ok&&!retired.length;
-  return {...report,story,ok:report.ok&&runtime.ok,runtimeIssues:runtime.issues,fingerprint:fingerprint(revisionId,rows,maps)};
+  return {...report,story,ok:report.ok&&!runtimeIssues.length,runtimeIssues,fingerprint:fingerprint(revisionId,stored,maps)};
  }
  async activate({revisionId,expectedPublishedId,expectedFingerprint,actorAccountId,loadMaps,restore=false,world=/** @type {any} */(null),restoreMaps=false}){
   if(!actorAccountId)throw Error('content_actor_required');
@@ -134,8 +140,8 @@ export class StudioPublication{
    let rows=await readDefinitions(c,revisionId);const maps=await loadMaps(c);
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    let activatedId=revisionId,kept=[];
-   // Przedmiot zdobyty po tym odczycie, a nieznany wydaniu, odrzuci auditRuntime pod blokadą.
-   if(restore){const copy=await keepOwnedItems(c,base,target,rows);if(copy){activatedId=copy.id;kept=copy.kept;rows=copy.rows;target={id:copy.id};}}
+   const carried=restore?await publishedSince(c,base.id,rows):[];
+   if(carried.length){target=await copyWithItems(c,base,target,carried);activatedId=target.id;kept=carried.map(d=>d.id);rows=[...rows,...carried];}
    const report=auditStudioContent(rows,maps);
    if(!report.ok||retiredItemIssues(rows).length||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
    const previousWorld=await readActiveWorldPublication(c);
