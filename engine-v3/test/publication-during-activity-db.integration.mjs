@@ -14,6 +14,9 @@ import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {isEndlessEquipment} from '../dist/domain/item-scaling.js';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {StudioPublication} from '../src/content/studio-publication.mjs';
+import {TrainingService} from '../src/character/training-service.mjs';
+import {enrollTournament} from '../src/battle/tournament-enrollment.mjs';
+import {changeWallet} from '../src/economy/wallet.mjs';
 import {studioPublisher,patchDefinition} from './helpers/publish-during-activity.mjs';
 
 // Walka i sesja trzymają wersję treści ze startu. Po publikacji z wyższym limitem ulepszeń
@@ -194,4 +197,41 @@ test('release review of an older version agrees with restore about a pending rew
   assert.equal(review.ok,false);
   assert.ok(review.runtimeIssues.some(i=>i.definition_id===item&&i.reason==='missing_pending_reward'),JSON.stringify(review.runtimeIssues));
  }finally{await pool.query('DELETE FROM craft_attempts WHERE character_id=$1',[h.id]);}
+});
+
+test('training starts after a finished spirit session',async()=>{
+ const h=await hero();
+ await new SpiritService(pool).start(h.account,h.id,5);
+ await raiseLimitAndUpgrade(h);
+ await elapse(h,600);
+ await new TrainingService(pool).start(h.account,h.id,'strength',1);
+ assert.deepEqual((await job(h)).map(j=>j.status),['completed']);
+});
+
+test('tournament enrollment settles a spirit session of an older revision',async()=>{
+ // Zegar ustawiony na otwarte zapisy; dzień, którego nie używa inny test.
+ const clock=async()=>({day:'2000-01-01',phase:'open'});
+ const enroll=async h=>{
+  const c=await pool.connect();
+  try{await c.query('BEGIN');await changeWallet(c,{characterId:h.id,currencyId:'gold',delta:100000n,operationId:randomUUID(),reason:'test'});await c.query('COMMIT');}finally{c.release();}
+  return enrollTournament(pool,h.account,h.id,'21-50',{clock});
+ };
+ const first=await enroll(await hero()),h=await hero();
+ await new SpiritService(pool).start(h.account,h.id,5);
+ await raiseLimitAndUpgrade(h);
+ await elapse(h,600);
+ assert.equal((await enroll(h)).tournamentId,first.tournamentId);
+ assert.deepEqual((await job(h)).map(j=>j.status),['completed']);
+});
+
+test('a sign bonus on an endless item does not break the snapshot above the upgrade limit',async()=>{
+ const h=await hero(),{maxUpgrade}=await definition('combat_rules','item_scaling');
+ const {definition_id:item,data}=(await rows("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'category'='pvp' AND data->>'slot'='zbroja' AND data->'qualityIds' ? 'common' ORDER BY definition_id LIMIT 1",[await publishedRevision()]))[0];
+ const signs=await definition('combat_rules','sign_bonuses');
+ await publish(patchDefinition('combat_rules','sign_bonuses',{[item]:[{key:'defense',base:10,mode:'flat',threshold:0}]}));
+ await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,upgrade_level,equipment_slot) VALUES($1,$2,'common',1,$3,$4)",[h.id,item,maxUpgrade+3,'pvp:'+data.slot]);
+ try{
+  const snapshot=await loadPlayerSnapshot(pool,h.id,await publishedRevision(),{mode:'pvp'});
+  assert.ok(snapshot.equipment.some(i=>i.defense>0));
+ }finally{await publish(patchDefinition('combat_rules','sign_bonuses',signs));}
 });

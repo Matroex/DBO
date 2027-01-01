@@ -92,7 +92,7 @@ export async function resolveEquipment(c,state,revisionId,scaling,signRules,load
   const endless=d.category==='pvp'||isEndlessEquipment(i.definition_id);
   const rules=!endless&&newer&&i.upgrade_level>scaling.maxUpgrade?newer:scaling;
   const base=scaleItem(rules,d.base??{},q,i.upgrade_level,true,true,effectiveInheritance(rules,lineageDefs,i),endless,d.growth,i.definition_id);
-  const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(rules,signRules[i.definition_id],i.upgrade_level):{};
+  const sign=Object.hasOwn(signRules??{},i.definition_id)?resolveSignBonuses(endless?{...rules,maxUpgrade:Math.max(rules.maxUpgrade,i.upgrade_level)}:rules,signRules[i.definition_id],i.upgrade_level):{};
   const resolved=resolveStoredPlans({...base,...sign},d.slot,i.attributes,i.definition_id);
   // Rodzaj broni dla bonusu „Redukcja obrażeń od broni: bicz, miecz, kij” (laska liczy się jak kij, ostrze i szabla jak miecz; broń uniwersalna jak każda).
   if(d.slot==='bron'&&(/-(whip|blade|staff|universal)$/.test(i.definition_id)||/bicz|miecz|kij|lask|ostrze|szabla/i.test(d.name??'')))resolved.weaponWhipSwordStaff=1;
