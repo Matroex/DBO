@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {findReferences,retiredItemIssues,diffDefinitions} from '../src/content/studio-references.mjs';
 import {legacyUpgradeTuning,validateUpgradeTuning} from '../src/content/upgrade-definition.mjs';
+import {defaultFishingRules} from '../src/content/fishing-rules.mjs';
 import {restoredWorld} from '../src/content/studio-publication.mjs';
 import {quoteUpgrade} from '../dist/domain/upgrade.js';
 
@@ -34,4 +35,17 @@ test('published upgrade tuning changes quotes; defaults stay as main',()=>{
 test('restore keeps later maps without references to unknown quests',()=>{
  const merged=restoredWorld({version:1,maps:[{id:'a'}]},{maps:[{id:'a',x:1},{id:'b',npc:[{questId:'new'}],portals:[{requiredQuestId:'new',requiredQuestStep:1,to:'a'}]}]},[]);
  assert.deepEqual(merged.maps,[{id:'a'},{id:'b',npc:[{}],portals:[{to:'a'}]}]);
+});
+
+test('retired items are reported in trader stock and fishing rules',()=>{
+ const retired=id=>({kind:'item',id,data:{retired:true}});
+ const targets=defs=>retiredItemIssues(defs).map(i=>i.id+':'+i.target);
+ const shops={kind:'combat_rules',id:'shops',data:{traders:[{id:'handlarz',stock:[{itemId:'ruda',price:1}]}]}};
+ assert.deepEqual(targets([retired('ruda'),shops]),['shops:ruda']);
+ const fishing={kind:'combat_rules',id:'fishing',data:defaultFishingRules()};
+ fishing.data.shell=[{weight:1,itemId:'perla'}];
+ const ids=['przyneta-robaki','smazona-'+fishing.data.fish[0].rawId.slice(5),'perla'];
+ assert.deepEqual(targets([...ids.map(retired),fishing]),ids.map(id=>'fishing:'+id));
+ // Bez własnej definicji łowienie działa na zasadach domyślnych.
+ assert.deepEqual(targets([retired('wedka')]),['fishing:wedka']);
 });

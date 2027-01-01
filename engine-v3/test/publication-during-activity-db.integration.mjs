@@ -74,6 +74,22 @@ test('items and signs above the old limit use the new limit in an older revision
  assert.deepEqual(before.equipment,after.equipment);
 });
 
+test('a publication raising the limit and changing the growth curve does not mix them in an older revision',async()=>{
+ const h=await hero();
+ const old=await publishedRevision(),{maxUpgrade,flatGrowth}=await definition('combat_rules','item_scaling');
+ const weapon=()=>pool.query("SELECT upgrade_level FROM inventory_items WHERE character_id=$1 AND equipment_slot='main:bron'",[h.id]);
+ await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,maxUpgrade]);
+ const within=await loadPlayerSnapshot(pool,h.id,old);
+ await publish(patchDefinition('combat_rules','item_scaling',{maxUpgrade:maxUpgrade+5,flatGrowth:flatGrowth+0.5}));
+ // W starym limicie walka dalej liczy się zasadami swojej wersji.
+ assert.equal((await weapon()).rows[0].upgrade_level,maxUpgrade);
+ assert.deepEqual((await loadPlayerSnapshot(pool,h.id,old)).equipment,within.equipment);
+ // Ponad starym limitem: limit i krzywa razem z publikacji.
+ await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,maxUpgrade+3]);
+ const before=await loadPlayerSnapshot(pool,h.id,old),after=await loadPlayerSnapshot(pool,h.id,await publishedRevision());
+ assert.deepEqual(before.equipment,after.equipment);
+});
+
 test('map battle is settled, stopped and a new one starts',async()=>{
  const h=await hero(),battle=await world.start(h.account,h.id,'forest:mob:0');
  await ageBattle(battle.id);
