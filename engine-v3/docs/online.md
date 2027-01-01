@@ -64,6 +64,7 @@ Sprzątacz co minutę usuwa do 500 wierszy z każdej z tych tabel. Kasowanie jes
 - Po **90 dniach**: próby ulepszania (`upgrade_attempts`), rozstrzygnięte próby kowalstwa (`craft_attempts`) i przyznane doświadczenie kowalskie (`smith_experience_awards`). Rzecz czekająca na odbiór zostaje bez limitu. Księga portfela zostaje.
 - Próby sprzed migracji 244 nie mają daty, więc ich 90 dni liczy się od aktualizacji. Dni i zadania łowcy starsze niż 30 dni znikają od pierwszej minuty po starcie.
 - Migracje 243 i 244 zakładają indeksy i blokują te tabele przed zapisem: uruchom je przy zatrzymanej grze (`stop engine`, potem `up -d --build --wait`).
+- Migracje 246 i 247 (indeksy poczty i dziennika administracji) wstrzymują zapisy do `character_mail` i `admin_audit` do końca całej migracji; przy milionie listów sama budowa trwała ok. 0,3 s. Najprościej uruchomić je też przy zatrzymanej grze.
 
 ## Kopie
 Przeniesienie gry na inny host krok po kroku: [creator-panel.md](creator-panel.md#kopia-i-przeniesienie-na-inny-hosting). Na Windows nie przekierowuj dumpa znakiem `>` w PowerShell.
