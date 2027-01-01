@@ -125,7 +125,12 @@ export function inventoryHandler(auth,pool){
     if(input.action==='move')await moveBagItem(db,args);
     else if(input.action==='destroy'){const gone=await destroyBagItem(db,args);receipt=await grantMarkRemnants(db,characterId,gone.definition_id,!!gone.attributes?.dragonBound,gone.destroyed)??undefined;}
     else if(input.action==='mark')receipt=await useOnItem(db,args);
-    else if(input.action==='boxCandidates')receipt=await boxCandidates(db,{...args,accountId:account.id});
+    // Sam odczyt listy: klient bierze tylko ją, więc bez porządkowania i opisu ekwipunku.
+    else if(input.action==='boxCandidates'){
+     const list=await boxCandidates(db,{...args,accountId:account.id});
+     await db.query('COMMIT');
+     return reply(200,{receipt:list});
+    }
     else if(input.action==='boxPack')receipt=await packCharacter(db,{...args,accountId:account.id});
     else if(input.action==='boxOpen')receipt=await openCharacterBox(db,{...args,accountId:account.id});
     else if(input.action==='orbTransfer'||input.action==='orbUpgrade')await changeOrb(db,{...args,fame:Number((await readDashboardMetrics(db,characterId)).fame)});

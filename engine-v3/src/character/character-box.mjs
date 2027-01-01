@@ -36,11 +36,13 @@ export async function packBlockers(c,characterId){
  return found;
 }
 
+// Te same warunki jako kolumny, żeby lista sprawdziła wszystkie postacie jednym zapytaniem.
+const blockerColumns=blockers.map(([sql],i)=>'EXISTS('+sql.replaceAll('$1','p.id')+') AS b'+i).join(',');
+
 // Postacie, które można spakować: wszystkie z konta poza używającą skrzyni.
 export async function boxCandidates(c,{accountId,characterId}){
- const {rows}=await c.query('SELECT id,name,level FROM characters WHERE account_id=$1 AND id<>$2 ORDER BY slot',[accountId,characterId]);
- for(const row of rows)row.blockers=await packBlockers(c,row.id);
- return {candidates:rows};
+ const {rows}=await c.query('SELECT p.id,p.name,p.level,'+blockerColumns+' FROM characters p WHERE p.account_id=$1 AND p.id<>$2 ORDER BY p.slot',[accountId,characterId]);
+ return {candidates:rows.map(({id,name,level,...hit})=>({id,name,level,blockers:blockers.filter((_,i)=>hit['b'+i]).map(([,text])=>text)}))};
 }
 
 async function boxInBag(c,characterId,itemId){
