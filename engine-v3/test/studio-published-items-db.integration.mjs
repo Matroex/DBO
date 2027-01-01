@@ -117,6 +117,31 @@ test('publication keeps every published item; withdrawing and restoring still wo
   assert.equal(restored.status,200,JSON.stringify(restored.body)+errors.join('\n'));
   assert.ok(restored.body.keptItems.includes(ITEM));
   assert.equal(find(await published(),'item',ITEM).retired,true);
+  // Wersja sprzed łowienia (bez jego zasad i przedmiotów) też daje się sprawdzić i przywrócić.
+  const {rows:[early]}=await pool.query("SELECT r.id FROM content_revisions r WHERE r.status='archived' AND NOT EXISTS(SELECT 1 FROM content_definitions d WHERE d.revision_id=r.id AND d.kind='combat_rules' AND d.definition_id='fishing') ORDER BY r.revision DESC LIMIT 1");
+  assert.ok(early,'no revision from before fishing');
+  // Ta wersja jest też sprzed [55]: walidator nie przyjmuje jej statystyk mobów. To osobna sprawa,
+  // więc test przywraca jej kopię z dopisanymi polami i sprawdza samo łowienie.
+  const {rows:[copy]}=await pool.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,id FROM content_revisions WHERE id=$1 RETURNING id',[early.id]);
+  await pool.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[copy.id,early.id]);
+  await pool.query("UPDATE content_definitions SET data=data||$1::jsonb WHERE revision_id=$2 AND kind='combat_rules' AND definition_id='world_mob_stats'",[JSON.stringify({trainingsPerLevel:1,mobHits:3,mobStatPct:50,bossStatPct:100,mobMinDamagePct:1,bossMinDamagePct:3}),copy.id]);
+  await pool.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[copy.id]);
+  const now=await published(),fishing=find(now,'combat_rules','fishing');
+  const earlyReport=await review(copy.id);
+  assert.equal(earlyReport.ok,true,JSON.stringify([earlyReport.issues,earlyReport.runtimeIssues]).slice(0,2000));
+  const back=await release('/restore',copy.id);
+  assert.equal(back.status,200,JSON.stringify(back.body)+errors.join('\n'));
+  const after=await published();
+  assert.deepEqual(find(after,'combat_rules','fishing'),fishing);
+  assert.notEqual(find(after,'item','wedka').retired,true);
+  assert.equal(find(after,'item',ITEM).retired,true);
+  assert.ok(back.body.keptItems.includes('wedka'));
+  assert.ok(!back.body.keptItems.includes('fishing'));
+  // Nowa publikacja dalej nie może wycofać przedmiotu, który łowienie wciąż daje.
+  const d4=await draft();
+  await edit(d4,'item','wedka',{...find(d4,'item','wedka'),retired:true});
+  const withdrawn=await review(d4.revision.id);
+  assert.ok(withdrawn.issues.some(i=>i.code==='retired_item_source'&&i.target==='wedka'),JSON.stringify(withdrawn.issues).slice(0,1000));
   assert.deepEqual(errors,[]);
  }finally{server.close();await pool.end();}
 });
