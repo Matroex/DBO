@@ -48,3 +48,11 @@ test('[L11] własny ruch rysuje każdą klatkę ekranu',()=>{
 test('[L11] ostatnia klatka pętli nie przepada przez limit',()=>{
  assert.equal(frameDue({ownMoved:false,last:true,sinceDrawn:5}),true);
 });
+
+test('[L11] rozrzut zegara klatek nie zbija 60 Hz poniżej ok. 30 klatek/s',()=>{
+ // Każda klatka przychodzi do 0,5 ms za wcześnie albo za późno; stałe ziarno daje ten sam przebieg.
+ let seed=1,drawnAt=0,frames=0;
+ const jitter=()=>(seed=seed*48271%2147483647)/2147483647-.5;
+ for(let i=1;i<=3600;i++){const time=1000+i*1000/60+jitter();if(frameDue({ownMoved:false,last:false,sinceDrawn:time-drawnAt})){drawnAt=time;frames++;}}
+ assert.ok(frames/60>=29,'klatek/s: '+frames/60);
+});
