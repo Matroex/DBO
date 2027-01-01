@@ -8,6 +8,7 @@ import {requiredExperience,validateExperienceRules} from '/progression.js';
 import {createShell} from '/creator-shell.mjs';
 import {raceLabels} from './race-labels.mjs';
 import {picture} from '/creator-gallery.mjs';
+import {pickMany,multiButton,listLimits} from '/creator-multi.mjs';
 import {createMedalPanel} from '/creator-medals.mjs';
 import {creatorSections} from '/creator-sections.mjs';
 import {createParticlePanel} from '/creator-particles.mjs';
@@ -163,6 +164,9 @@ function renderLocation(){
  }
  for(const [i,x] of (s.additionalItems??[]).entries()){field(r,'Dodatkowy przedmiot',x.itemId,v=>{x.itemId=v;changed();},{list:'itemOptions'});field(r,'Ilość dodatkowa',x.quantity,v=>{x.quantity=v;changed();},{numeric:true});action(r,'Usuń wymaganie',()=>s.additionalItems.splice(i,1));}
  action(r,'Dodaj wymagany przedmiot',()=>{(s.additionalItems??=[]).push({itemId:'',quantity:1});});
+ r.append(multiButton(()=>({options:itemOptionPairs(),taken:(s.additionalItems??[]).map(x=>x.itemId),
+  fields:[{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
+  add:(ids,{quantity})=>{(s.additionalItems??=[]).push(...ids.map(itemId=>({itemId,quantity})));changed();renderSpecial();}})));
 }
 function lockedStructure(){return definitions.some(d=>d.kind==='quest'&&d.data.steps?.some(s=>s.requirement==='quest-victory'&&s.requiredQuestId===selected))||definitions.some(d=>d.kind==='quest'&&d.data.legacyPrerequisite?.kind===selected&&d.data.legacyPrerequisite.stage!==undefined);}
 
@@ -198,7 +202,7 @@ function controls(){
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count','raw','applyRaw'])el(id).disabled=busy||!editable()||!working;
  el('applyRaw').disabled=busy||!editable()||!rawDirty;
  for(const id of ['newId','newName','newMap','createQuest'])el(id).disabled=busy||!editable()||dirty||rawDirty;
- for(const id of ['addStep','removeStep','addReward','questRequires'])el(id).disabled=!mutable();
+ for(const id of ['addStep','removeStep','addReward','addRewards','questRequires'])el(id).disabled=!mutable();
  el('addStep').disabled=!mutable()||working.steps.length>=500||lockedStructure();
  el('removeStep').disabled=!mutable()||working.steps.length<=1||lockedStructure();
  for(const id of ['name','mapId','dialog','button','stepMap','requirement','target','count'])el(id).disabled=!mutable();
@@ -356,6 +360,13 @@ el('createQuest').onclick=()=>void run(async()=>{
 });
 el('addStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length<500){working.steps.push(blankStep(working.mapId));index=working.steps.length-1;dirty=true;render();}};
 el('removeStep').onclick=()=>{if(mutable()&&!lockedStructure()&&working.steps.length>1&&confirmClick('Usunąć ten etap?')){working.steps.splice(index,1);index=Math.min(index,working.steps.length-1);dirty=true;render();}};
+el('addRewards').onclick=()=>{
+ if(!mutable())return;const s=working.steps[index];
+ const current=Array.isArray(s.rewards)?s.rewards:s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];
+ pickMany({options:itemOptionPairs(),taken:current.filter(r=>r.type==='item').map(r=>r.item),limit:Math.max(0,100-current.length),
+  fields:[{key:'amount',label:'Ilość',value:1,min:1,step:1}],
+  add:(ids,{amount})=>{delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;s.rewards=[...current,...ids.map(item=>({type:'item',item,amount}))];changed();renderSpecial();}});
+};
 el('addReward').onclick=()=>{if(!mutable())return;const s=working.steps[index];if(!Array.isArray(s.rewards)){s.rewards=s.rewardType&&s.rewardType!=='none'?[{type:s.rewardType,item:s.rewardItem,amount:s.rewardAmount}]:[];delete s.rewardType;delete s.rewardItem;delete s.rewardAmount;}if(s.rewards.length>=100)return;s.rewards.push({type:'none',amount:0});changed();renderSpecial();};
 const issueLabels={invalid_definition:'Nieprawidłowa definicja',identity_mismatch:'Niezgodne ID',missing_map:'Brak mapy',missing_teleport_map:'Brak mapy docelowej',missing_item:'Brak przedmiotu',missing_reward_item:'Brak przedmiotu nagrody',missing_boss:'Brak bossa',missing_technique:'Brak techniki',missing_quest:'Brak wymaganej misji',missing_story_step:'Brak wymaganej walki',legacy_stage_mismatch:'Niezgodna liczba etapów',dependency_cycle:'Zapętlona zależność'};
 el('audit').onclick=async()=>{if(hasUnsavedChanges()&&!(await saveAll()).ok)return;void auditNow();};
@@ -732,6 +743,7 @@ function itemArtUrl(path){
  if(typeof path!=='string'||!/^assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(png|webp|jpe?g|gif)$/i.test(path))return null;
  return '/world-editor-art/'+path.slice(7).split('/').map(encodeURIComponent).join('/')+(path.startsWith('assets/items/pvp-myth-')?'?v=2':'');
 }
+const itemOptionPairs=(rows=itemRows())=>rows.map(d=>[d.id,d.data.name+' ['+d.id+']']);
 function itemThumb(id){const img=picture(itemArtUrl([...itemRows(),...particleRows()].find(d=>d.id===id)?.data.image),'📦');img.classList.add('thumb');return img;}
 function renderSelectedArt(){
  const img=el('itemArtPreview'),url=itemArtUrl(itemWorking?.image);
@@ -830,9 +842,11 @@ function craftControls(){
  const locked=busy||!editable()||!craftWorking;
  for(const id of ['craftSearch','craftSelect'])el(id).disabled=busy;
  el('craftNew').disabled=busy||!editable()||!craftDefinition();
- for(const id of ['craftId','craftName','craftLevel','craftRace','craftGold','craftChance','craftCurrency','craftSmithLevel','craftMaterialPicker','craftOutputPicker','craftAddMaterial','craftAddOutput'])el(id).disabled=locked||(id==='craftId'&&!!craftSelected);
+ for(const id of ['craftId','craftName','craftLevel','craftRace','craftGold','craftChance','craftCurrency','craftSmithLevel','craftMaterialPicker','craftOutputPicker','craftAddMaterial','craftAddMaterials','craftAddOutputs','craftAddOutput'])el(id).disabled=locked||(id==='craftId'&&!!craftSelected);
  el('craftAddMaterial').disabled=locked||!el('craftMaterialPicker').value||(craftWorking?.materials.length??0)>=30;
  el('craftAddOutput').disabled=locked||!el('craftOutputPicker').value||(craftWorking?.outputs.length??0)>=100;
+ el('craftAddMaterials').disabled=locked||(craftWorking?.materials.length??0)>=30;
+ el('craftAddOutputs').disabled=locked||(craftWorking?.outputs.length??0)>=100;
  for(const input of el('craftMaterials').querySelectorAll('input,button'))input.disabled=locked;
  for(const input of el('craftOutputs').querySelectorAll('button'))input.disabled=locked;
  el('craftSave').disabled=locked||!craftDirty;el('craftDiscard').disabled=busy||!craftDirty;
@@ -857,6 +871,11 @@ el('craftCurrency').onchange=()=>{if(!craftWorking)return;const v=el('craftCurre
 el('craftSmithLevel').oninput=()=>{if(!craftWorking)return;const v=Number(el('craftSmithLevel').value);if(v<=1)delete craftWorking.minSmithLevel;else craftWorking.minSmithLevel=v;craftChanged();};
 el('craftAddMaterial').onclick=()=>{const id=el('craftMaterialPicker').value;if(!craftWorking||!id)return;craftWorking.materials.push({id,count:1});renderCraftRows();craftChanged();};
 el('craftAddOutput').onclick=()=>{const id=el('craftOutputPicker').value;if(!craftWorking||!id)return;craftWorking.outputs.push(id);renderCraftRows();craftChanged();};
+el('craftAddMaterials').onclick=()=>{const r=craftWorking;if(!r)return;pickMany({options:itemOptionPairs(),taken:r.materials.map(m=>m.id),limit:30-r.materials.length,
+ fields:[{key:'count',label:'Ilość',value:1,min:1,max:4000,step:1}],
+ add:(ids,{count})=>{r.materials.push(...ids.map(id=>({id,count})));renderCraftRows();craftChanged();}});};
+el('craftAddOutputs').onclick=()=>{const r=craftWorking;if(!r)return;pickMany({options:itemOptionPairs(),taken:r.outputs,limit:100-r.outputs.length,
+ add:ids=>{r.outputs.push(...ids);renderCraftRows();craftChanged();}});};
 el('craftDiscard').onclick=()=>{craftWorking=craftSelected?structuredClone(craftCatalog()[craftSelected]):null;craftDirty=false;renderCraft();controls();};
 el('craftSave').onclick=()=>void run(async()=>{
  const d=craftDefinition(),r=craftWorking,id=craftSelected??el('craftId').value.trim();
@@ -928,6 +947,7 @@ function upControls(){
  el('upMaterialPicker').disabled=locked;
  el('upAdd').disabled=locked||!el('upMaterialPicker').value||(upWorking?.materials.length??0)>=30;
  for(const node of el('upMaterials').querySelectorAll('input,button'))node.disabled=locked;
+ el('upAddMany').disabled=locked||(upWorking?.materials.length??0)>=30;
  el('upSave').disabled=locked||!upDirty;
  el('upReset').disabled=locked||upDirty||upSelection?.mode==='quality'||!upEntry(upSelection);
  el('upDiscard').disabled=busy||!upDirty;
@@ -946,6 +966,9 @@ for(const [id,key] of [['upChance','chance'],['upGold','gold']])el(id).oninput=(
 el('upCurrency').onchange=()=>{if(!upWorking)return;const v=el('upCurrency').value;if(v==='gold')delete upWorking.currency;else upWorking.currency=v;upChanged();};
 el('upTarget').onchange=()=>{if(!upWorking)return;const value=el('upTarget').value;if(value==='')delete upWorking.target;else upWorking.target=value==='__none'?null:value;upChanged();};
 el('upAdd').onclick=()=>{const id=el('upMaterialPicker').value;if(!upWorking||!id)return;upWorking.materials.push({id,count:1});renderUpMaterials();upChanged();};
+el('upAddMany').onclick=()=>{const r=upWorking;if(!r)return;pickMany({options:itemOptionPairs(),taken:[...r.materials.map(m=>m.id),upSelection?.item],limit:30-r.materials.length,
+ fields:[{key:'count',label:'Ilość',value:1,min:1,max:4000,step:1}],
+ add:(ids,{count})=>{r.materials.push(...ids.map(id=>({id,count})));renderUpMaterials();upChanged();}});};
 el('upDiscard').onclick=()=>{const s=upSelection;upWorking=upEntry(s)?structuredClone(upEntry(s)):null;upDirty=false;renderUp();upControls();};
 async function saveUp(remove=false){
  const s=upSelection,r=upWorking,d=s&&upDefinition(s.mode);if(!d||!s||!editable())return;
@@ -1117,6 +1140,7 @@ function enemyControls(){
  el('enemyCustomDrop').disabled=locked||el('enemyMode').value!=='mob';
  el('enemyDropItem').disabled=locked||!Array.isArray(enemyDropRows());
  el('enemyAddDrop').disabled=locked||!Array.isArray(enemyDropRows())||!el('enemyDropItem').value||(enemyDropRows()?.length??0)>=1000;
+ el('enemyAddDrops').disabled=locked||!Array.isArray(enemyDropRows())||enemyDropRows().length>=1000;
  el('enemySave').disabled=locked||!enemyDirty;el('enemyDiscard').disabled=busy||!enemyDirty;
 }
 el('enemyNew').onclick=()=>{if(enemyDirty&&!confirmClick('Odrzucić niezapisane zmiany?'))return;const mode=el('enemyMode').value,mapId=el('enemyMapFilter').value||maps[0]?.id;if(!mapId||!['mob','boss'].includes(mode))return;enemySelected=null;enemyWorking=mode==='mob'?{mode,mapId,name:'',level:1,variant:1}:{mode,mapId,name:'',level:1,stats:{hp:1},gold:0,exp:0,drops:[]};el('enemySelect').value='';renderEnemy();enemyChanged();};
@@ -1132,6 +1156,9 @@ el('enemyCustomDrop').onchange=()=>{
  renderEnemyDrops();enemyChanged();
 };
 el('enemyAddDrop').onclick=()=>{const rows=enemyDropRows(),id=el('enemyDropItem').value;if(!Array.isArray(rows)||!id)return;rows.push({itemId:id,quantity:1,chancePct:1});renderEnemyDrops();enemyChanged();};
+el('enemyAddDrops').onclick=()=>{const rows=enemyDropRows();if(!Array.isArray(rows))return;pickMany({options:itemOptionPairs([...itemRows(),...particleRows()]),taken:rows.map(r=>r.itemId),limit:listLimits.enemyDrops-rows.length,
+ fields:[{key:'chancePct',label:'Szansa (%)',value:1,min:0,max:100},{key:'quantity',label:'Ilość',value:1,min:1,step:1}],
+ add:(ids,{chancePct,quantity})=>{rows.push(...ids.map(itemId=>({itemId,quantity,chancePct})));renderEnemyDrops();enemyChanged();}});};
 el('enemyDiscard').onclick=()=>{enemyWorking=enemyOriginal()?structuredClone(enemyOriginal().data):null;enemyDirty=false;renderEnemy();controls();};
 el('enemySave').onclick=()=>void run(async()=>{
  const original=enemyOriginal(),d=enemyWorking;if(!d||!editable())return;
