@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import pg from 'pg';
+import {AuthService} from '../src/auth/service.mjs';
+import {CharacterService} from '../src/character/service.mjs';
+import {PowerTowerService} from '../src/character/power-tower.mjs';
+import {SpiritService,settleSpiritJobs} from '../src/character/spirit-session.mjs';
+import {WorldService} from '../src/battle/world-service.mjs';
+import {buildWorldStart,buildWorldContext} from '../src/battle/world-adapters.mjs';
+import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
+import {settleStaleWorldBattles} from '../src/battle/world-worker.mjs';
+import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
+import {isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {studioPublisher,patchDefinition} from './helpers/publish-during-activity.mjs';
+
+// Walka i sesja trzymają wersję treści ze startu. Po publikacji z wyższym limitem ulepszeń
+// przedmiot ulepszony ponad dawny limit liczy się z nowym limitem.
+const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});
+test.after(()=>pool.end());
+const rows=async(sql,args)=>(await pool.query(sql,args)).rows;
+
+const map={id:'mountainLake',name:'Górskie Jezioro',sizeX:50,sizeY:30,mobs:{x:320,y:320,label:'Moby'},dungeon:{x:100,y:100,label:'Wieża'}};
+const world=new WorldService(pool,{buildStart:buildWorldStart,buildContext:buildWorldContext,calculateKill:calculateWorldKill});
+const dungeonWorld=new WorldService(pool,{buildStart:(c,request,now)=>buildWorldStart(c,request,now,{enforceAccess:true,loadMap:async()=>map}),buildContext:buildWorldContext,calculateKill:calculateWorldKill});
+
+const publishedRevision=async()=>(await rows("SELECT id FROM content_revisions WHERE status='published'"))[0].id;
+const definition=async(kind,id)=>(await rows('SELECT data FROM content_definitions WHERE revision_id=$1 AND kind=$2 AND definition_id=$3',[await publishedRevision(),kind,id]))[0].data;
+
+let publisher;
+async function publish(change){
+ publisher??=studioPublisher(pool,(await new AuthService(pool).register('pub_'+randomUUID().slice(0,8),'test-password')).id);
+ return (await publisher)(change);
+}
+
+async function hero({level=50}={}){
+ const account=await new AuthService(pool).register('pa_'+randomUUID().slice(0,8),'test-password');
+ const {id}=await new CharacterService(pool).create(account.id,{name:'Pa '+randomUUID().slice(0,8),raceId:'saiyan'});
+ await pool.query('UPDATE characters SET level=$2 WHERE id=$1',[id,level]);
+ await pool.query('UPDATE character_stats SET value=100000 WHERE character_id=$1',[id]);
+ await pool.query("INSERT INTO character_quest_progress(character_id,quest_id,revision_id,step_index) SELECT $1,'forest-roshi',id,1 FROM content_revisions WHERE status='published' ON CONFLICT(character_id,quest_id) DO UPDATE SET step_index=1",[id]);
+ // Broń z limitem: przedmiotów bez końca ulepszeń limit nie dotyczy.
+ const {definition_id:weapon}=(await rows("SELECT definition_id FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'slot'='bron' AND data->>'stackable'='false' AND data->'qualityIds' ? 'common' AND coalesce(data->>'category','pvm')='pvm' AND data->>'requiredRace' IS NULL AND data->'requiredRaces' IS NULL ORDER BY definition_id",[await publishedRevision()])).find(x=>!isEndlessEquipment(x.definition_id));
+ await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot) VALUES($1,$2,'common',1,'main:bron')",[id,weapon]);
+ return {account:account.id,id};
+}
+
+// Publikuje wyższy limit i ulepsza noszoną broń ponad limit wersji, na której trwa aktywność.
+async function raiseLimitAndUpgrade(h){
+ const old=await publishedRevision(),{maxUpgrade}=await definition('combat_rules','item_scaling');
+ await publish(patchDefinition('combat_rules','item_scaling',{maxUpgrade:maxUpgrade+5}));
+ await pool.query("UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1 AND equipment_slot='main:bron'",[h.id,maxUpgrade+3]);
+ return {old,level:maxUpgrade+3};
+}
+
+// Cofamy start o minutę, żeby rozliczenie miało co policzyć.
+const ageBattle=battleId=>pool.query(`UPDATE active_world_battles SET state=state
+ ||jsonb_build_object('started',(state->>'started')::numeric-60000,'processedThrough',(state->>'processedThrough')::numeric-60000) WHERE id=$1`,[battleId]);
+const place=(h,mapId)=>pool.query("INSERT INTO character_world_location(character_id,map_id,position_x,position_y,position_at) VALUES($1,$2,100,100,now()) ON CONFLICT(character_id) DO UPDATE SET map_id=excluded.map_id,position_x=100,position_y=100,position_at=now()",[h.id,mapId]);
+
+async function settlesAndStops(service,h,battle){
+ await service.settle(h.account,h.id,battle.id);
+ assert.equal((await service.stop(h.account,h.id,battle.id)).status,'finished');
+}
+
+test('items and signs above the old limit use the new limit in an older revision',async()=>{
+ const h=await hero(),signs=await definition('combat_rules','sign_bonuses');
+ const {definition_id:signed,data}=(await rows("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=ANY($2::text[]) AND data->>'slot'<>'bron' AND coalesce(data->>'category','pvm')='pvm' ORDER BY definition_id",[await publishedRevision(),Object.keys(signs)])).find(x=>!isEndlessEquipment(x.definition_id));
+ await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,equipment_slot) VALUES($1,$2,$3,1,$4)",[h.id,signed,data.qualityIds[0],'main:'+data.slot]);
+ const {old,level}=await raiseLimitAndUpgrade(h);
+ await pool.query('UPDATE inventory_items SET upgrade_level=$2 WHERE character_id=$1',[h.id,level]);
+ const before=await loadPlayerSnapshot(pool,h.id,old),after=await loadPlayerSnapshot(pool,h.id,await publishedRevision());
+ assert.equal(before.attack.max,after.attack.max);
+ assert.deepEqual(before.equipment,after.equipment);
+});
+
+test('map battle is settled, stopped and a new one starts',async()=>{
+ const h=await hero(),battle=await world.start(h.account,h.id,'forest:mob:0');
+ await ageBattle(battle.id);
+ await raiseLimitAndUpgrade(h);
+ await settlesAndStops(world,h,battle);
+ const next=await world.start(h.account,h.id,'forest:mob:0');
+ assert.equal((await world.stop(h.account,h.id,next.id)).status,'finished');
+});
+
+test('map battle is moved forward by the worker',async()=>{
+ const h=await hero(),battle=await world.start(h.account,h.id,'forest:mob:0');
+ await ageBattle(battle.id);
+ await raiseLimitAndUpgrade(h);
+ await pool.query('UPDATE characters SET last_seen_at=now() WHERE id=$1',[h.id]);
+ const errors=[];
+ await settleStaleWorldBattles(pool,world,{onError:e=>errors.push(e.message)});
+ assert.deepEqual(errors,[]);
+ await world.stop(h.account,h.id,battle.id);
+});
+
+test('dungeon battle is settled and stopped',async()=>{
+ const h=await hero();
+ await place(h,'mountainLake');
+ const battle=await dungeonWorld.start(h.account,h.id,'mountainlake:dungeon');
+ await ageBattle(battle.id);
+ await raiseLimitAndUpgrade(h);
+ await settlesAndStops(dungeonWorld,h,battle);
+});
+
+test('power tower climb is settled and stopped',async()=>{
+ const h=await hero(),tower=new PowerTowerService(pool);
+ const {battle}=await tower.start(h.account,h.id);
+ await ageBattle(battle.id);
+ await raiseLimitAndUpgrade(h);
+ await settlesAndStops(world,h,battle);
+ assert.equal((await tower.view(h.account,h.id)).battle?.status??'finished','finished');
+});
+
+test('world boss battle ends and frees the boss',async()=>{
+ const h=await hero();
+ await pool.query("INSERT INTO world_boss_state(boss_id,map_id,path,since) VALUES('buu','forest','[[100,100],[140,100]]',$1) ON CONFLICT(boss_id) DO UPDATE SET map_id=excluded.map_id,path=excluded.path,since=excluded.since,battle_id=NULL,available_at=0",[Date.now()+3600000]);
+ await place(h,'forest');
+ const battle=await world.start(h.account,h.id,'worldboss:buu');
+ await ageBattle(battle.id);
+ await raiseLimitAndUpgrade(h);
+ await settlesAndStops(world,h,battle);
+ const [boss]=await rows("SELECT battle_id FROM world_boss_state WHERE boss_id='buu'");
+ assert.equal(boss.battle_id,null);
+});
+
+// Przesuwa sesję w przeszłość: tyle czasu minęło od startu.
+const elapse=(h,seconds)=>pool.query("UPDATE training_jobs j SET starts_at=t.start,ends_at=t.start+(j.ends_at-j.starts_at) FROM (SELECT clock_timestamp()-make_interval(secs=>$2) AS start) t WHERE j.character_id=$1 AND j.kind='spirit' AND j.status='active'",[h.id,seconds]);
+const job=async h=>(await rows("SELECT status,parameters->>'processed' AS processed FROM training_jobs WHERE character_id=$1 AND kind='spirit' ORDER BY starts_at",[h.id]));
+
+test('spirit session is read, cancelled and followed by a new one',async()=>{
+ const h=await hero(),spirit=new SpiritService(pool);
+ await spirit.start(h.account,h.id,5);
+ await raiseLimitAndUpgrade(h);
+ await elapse(h,90);
+ assert.equal((await spirit.status(h.account,h.id)).session.processed,1);
+ await elapse(h,150);
+ assert.equal((await spirit.cancel(h.account,h.id)).status,'cancelled');
+ await spirit.start(h.account,h.id,5);
+ await spirit.cancel(h.account,h.id);
+});
+
+test('a finished spirit session does not block the next start',async()=>{
+ const h=await hero(),spirit=new SpiritService(pool);
+ await spirit.start(h.account,h.id,5);
+ await raiseLimitAndUpgrade(h);
+ await elapse(h,600);
+ await spirit.start(h.account,h.id,5);
+ assert.deepEqual((await job(h)).map(j=>j.status).sort(),['active','completed']);
+});
+
+test('spirit sessions are settled for a whole group',async()=>{
+ const h=await hero();
+ await new SpiritService(pool).start(h.account,h.id,5);
+ await raiseLimitAndUpgrade(h);
+ await elapse(h,600);
+ const c=await pool.connect();
+ try{
+  await c.query('BEGIN');
+  await settleSpiritJobs(c,[h.id]);
+  await c.query('COMMIT');
+ }finally{c.release();}
+ assert.deepEqual(await job(h),[{status:'completed',processed:'5'}]);
+});
