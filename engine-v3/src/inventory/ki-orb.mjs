@@ -103,14 +103,19 @@ async function lockWorn(c,characterId){
 }
 const save=(c,id,orb)=>c.query("UPDATE inventory_items SET attributes=jsonb_set(attributes,'{orb}',$2::jsonb),quality_id=$3 WHERE id=$1",[id,JSON.stringify(orb),orbQuality(orb.level)]);
 
+// Zapis tylko, gdy postęp coś zmienił.
+async function advance(c,worn,gain){
+ const orb=readOrb(worn.attributes),next=addOrbProgress(orb,gain);
+ if(JSON.stringify(next)===JSON.stringify(orb))return false;
+ await save(c,worn.id,next);
+ return true;
+}
+
 // Wewnętrzne: wywołujący ma transakcję. Bez założonej kuli nic się nie dzieje.
 export async function collectOrbProgress(c,characterId,gain){
  if(!gain.damage&&!['mob','guild','pvp','train','players','frags'].some(key=>gain[key]>0))return false;
  const worn=await lockWorn(c,characterId);
- if(!worn)return false;
- const orb=readOrb(worn.attributes),next=addOrbProgress(orb,gain);
- await save(c,worn.id,next);
- return JSON.stringify(next)!==JSON.stringify(orb);
+ return worn?advance(c,worn,gain):false;
 }
 
 // Pojedynek z graczem: obrażenia liczą się zawsze, wygrana najwyżej 10 razy dziennie z tym samym przeciwnikiem.
@@ -124,7 +129,7 @@ export async function recordOrbDuel(c,characterId,{opponentId,won,frag=false,dam
    DO UPDATE SET uses=character_ki_orb_opponents.uses+1 WHERE character_ki_orb_opponents.uses<$3`,[characterId,opponentId,orbDailyOpponentLimit]);
   counted=rowCount>0;
  }
- await save(c,worn.id,addOrbProgress(readOrb(worn.attributes),{damage,...counted&&{pvp:1,players:1,frags:frag?1:0}}));
+ await advance(c,worn,{damage,...counted&&{pvp:1,players:1,frags:frag?1:0}});
 }
 
 // Na mapie każdy pokonany mob to osobna walka: zadane mu obrażenia to jego całe HP (cios nie przekracza pozostałego HP).
