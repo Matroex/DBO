@@ -19,6 +19,17 @@ export async function auditPersistedItems(c,revisionId){
  return {ok:rows.length===0,issues:rows};
 }
 
+// Raz opublikowany przedmiot zostaje w treści: nagrodę wylosowaną wcześniej (łup, boss grupowy,
+// łowienie, łowca) przyznaje dopiero późniejszy odbiór. Gracze przestają go dostawać po wycofaniu.
+export async function auditPublishedItems(c,revisionId){
+ const {rows}=await c.query(`SELECT 'published' AS source,p.definition_id,'removed_published_item' AS reason,'1' AS affected,COALESCE(p.data->>'name',p.definition_id) AS name
+ FROM content_definitions p JOIN content_revisions r ON r.id=p.revision_id AND r.status='published'
+ LEFT JOIN content_definitions d ON d.revision_id=$1 AND d.kind='item' AND d.definition_id=p.definition_id
+ WHERE p.kind='item' AND d.definition_id IS NULL ORDER BY p.definition_id`,[revisionId]);
+ const issues=rows.map(({name,...issue})=>({...issue,message:'Przedmiot „'+name+'” ['+issue.definition_id+'] był już opublikowany i nie można go usunąć. Zostaw go w treści i wycofaj ze sklepów oraz dropu.'}));
+ return {ok:issues.length===0,issues};
+}
+
 // Owned techniques and character races are resolved from the current catalog.
 export async function auditPersistedIdentities(c,revisionId){
  const {rows}=await c.query(`WITH used AS (
