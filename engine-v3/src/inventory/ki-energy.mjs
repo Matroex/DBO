@@ -209,16 +209,18 @@ export function tickWheel(wheel,elapsedMs){
 const wornWheel=`SELECT i.id,i.attributes FROM inventory_items i JOIN characters h ON h.id=i.character_id
  JOIN sessions s ON s.account_id=h.account_id AND s.token_hash=$2 AND s.expires_at>now()
  WHERE i.character_id=$1 AND i.equipment_slot=$3 AND i.attributes ? 'wheel'`;
+// Czas ubywa tylko energiom z limitem. Dla reszty pominięty wheelAt nie szkodzi: energię z limitem wkłada kiInsert, który go ustawia.
+const timed=orb=>!!orb&&Object.values(orb.attributes.wheel??{}).some(e=>e.timeMs!==undefined);
 export async function tickKiEnergy(pool,characterId,tokenHash,now=Date.now()){
  const worn=[characterId,tokenHash,orbSlotKey];
- // Żądanie czeka na ten sygnał przed routingiem, więc bez kuli kończy na jednym odczycie, bez transakcji.
- if(!(await pool.query(wornWheel,worn)).rows[0])return;
+ // Żądanie czeka na ten sygnał przed routingiem, więc bez czego odliczać kończy na jednym odczycie, bez transakcji.
+ if(!timed((await pool.query(wornWheel,worn)).rows[0]))return;
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
   // Koło czytamy drugi raz pod blokadą: mogło się zmienić od pierwszego odczytu.
   const {rows:[orb]}=await c.query(wornWheel+' FOR UPDATE OF i',worn);
-  if(orb){
+  if(timed(orb)){
    const elapsed=Math.max(0,Math.min(kiTickCapMs,now-Number(orb.attributes.wheelAt??now)));
    await c.query("UPDATE inventory_items SET attributes=attributes||jsonb_build_object('wheel',$2::jsonb,'wheelAt',$3::bigint) WHERE id=$1",[orb.id,JSON.stringify(tickWheel(orb.attributes.wheel,elapsed)),now]);
   }

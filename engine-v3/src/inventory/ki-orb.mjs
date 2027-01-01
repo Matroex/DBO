@@ -1,6 +1,7 @@
 import {ownValue} from '../../dist/domain/own.js';
 // Kula Energii KI: postęp należy do konkretnej sztuki (inventory_items.attributes.orb), zbiera go tylko założona.
 import {orbSlotKey} from '../client/item-categories.mjs';
+import {dailyTimeZone} from '../content/daily-rules.mjs';
 import {kiView,kiKinds,kiDefinitionId,wheelBonuses} from './ki-energy.mjs';
 
 export const orbAttributes=Object.freeze({'energia-ki-niebieska':'ki','energia-ki-czerwona':'strength','energia-ki-biala':'speed','energia-ki-zielona':'endurance','energia-ki-ciemnofioletowa':'intelligence'});
@@ -97,20 +98,28 @@ export function orbView(item,fame){
   wheel:Object.entries(item.attributes?.wheel??{}).map(([kind,e])=>({kind,definitionId:kiDefinitionId(kind),name:'KI '+kiKinds[kind].label,quality:e.quality,ki:kiView(kiDefinitionId(kind),e.quality,e.level,e)}))};
 }
 
+// Doba limitu przeciwnika; ta sama w zapisie pojedynku i w sprzątaniu.
+export const orbDaySql=at=>`(${at} AT TIME ZONE '${dailyTimeZone}')::date`;
+
 async function lockWorn(c,characterId){
  const {rows}=await c.query('SELECT id,definition_id,attributes FROM inventory_items WHERE character_id=$1 AND equipment_slot=$2 FOR UPDATE',[characterId,orbSlotKey]);
  return rows?.[0]&&Object.hasOwn(orbAttributes,rows[0].definition_id)?rows[0]:null;
 }
 const save=(c,id,orb)=>c.query("UPDATE inventory_items SET attributes=jsonb_set(attributes,'{orb}',$2::jsonb),quality_id=$3 WHERE id=$1",[id,JSON.stringify(orb),orbQuality(orb.level)]);
 
+// Zapis tylko, gdy postęp coś zmienił.
+async function advance(c,worn,gain){
+ const orb=readOrb(worn.attributes),next=addOrbProgress(orb,gain);
+ if(JSON.stringify(next)===JSON.stringify(orb))return false;
+ await save(c,worn.id,next);
+ return true;
+}
+
 // Wewnętrzne: wywołujący ma transakcję. Bez założonej kuli nic się nie dzieje.
 export async function collectOrbProgress(c,characterId,gain){
  if(!gain.damage&&!['mob','guild','pvp','train','players','frags'].some(key=>gain[key]>0))return false;
  const worn=await lockWorn(c,characterId);
- if(!worn)return false;
- const orb=readOrb(worn.attributes),next=addOrbProgress(orb,gain);
- await save(c,worn.id,next);
- return JSON.stringify(next)!==JSON.stringify(orb);
+ return worn?advance(c,worn,gain):false;
 }
 
 // Pojedynek z graczem: obrażenia liczą się zawsze, wygrana najwyżej 10 razy dziennie z tym samym przeciwnikiem.
@@ -120,11 +129,11 @@ export async function recordOrbDuel(c,characterId,{opponentId,won,frag=false,dam
  let counted=false;
  if(won){
   const {rowCount}=await c.query(`INSERT INTO character_ki_orb_opponents(character_id,opponent_id,day,uses)
-   VALUES($1,$2,(clock_timestamp() AT TIME ZONE 'Europe/Warsaw')::date,1) ON CONFLICT(character_id,opponent_id,day)
+   VALUES($1,$2,${orbDaySql('clock_timestamp()')},1) ON CONFLICT(character_id,opponent_id,day)
    DO UPDATE SET uses=character_ki_orb_opponents.uses+1 WHERE character_ki_orb_opponents.uses<$3`,[characterId,opponentId,orbDailyOpponentLimit]);
   counted=rowCount>0;
  }
- await save(c,worn.id,addOrbProgress(readOrb(worn.attributes),{damage,...counted&&{pvp:1,players:1,frags:frag?1:0}}));
+ await advance(c,worn,{damage,...counted&&{pvp:1,players:1,frags:frag?1:0}});
 }
 
 // Na mapie każdy pokonany mob to osobna walka: zadane mu obrażenia to jego całe HP (cios nie przekracza pozostałego HP).

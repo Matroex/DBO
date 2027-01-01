@@ -8,7 +8,7 @@ import {collectOrbProgress,recordOrbDuel,changeOrb} from '../src/inventory/ki-or
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {grant} from '../src/content/quest-service.mjs';
 
-test('Kula KI: wspólne miejsce, atrybut +20%, limit przeciwnika i przekazanie punktów',async()=>{
+test('Kula KI: wspólne miejsce, atrybut +20%, limit przeciwnika i przekazanie punktów',async t=>{
  const pool=new pg.Pool({connectionString:process.env.DATABASE_URL});const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -39,6 +39,22 @@ test('Kula KI: wspólne miejsce, atrybut +20%, limit przeciwnika i przekazanie p
   await collectOrbProgress(c,id,{mob:10});
   assert.equal((await read()).attributes.orb.bars.mob.v,0,'zdjęta kula nie zbiera postępu i zachowuje stary');
   assert.equal((await read()).attributes.orb.bars.pvp.v,5);
+  // Walka, która niczego nie poprawia, czyta kulę pod blokadą, ale jej nie zapisuje.
+  await equipItem(c,{characterId:id,itemId:orb.id,revisionId,set:'main',slot:'energia'});
+  const statements=async run=>{const log=[],counted={query:(sql,values)=>{log.push(String(sql));return c.query(sql,values);}};const result=await run(counted);return {result,log};};
+  const fight=randomUUID(),hit=total=>statements(q=>collectOrbProgress(q,id,{damage:{fight,total}}));
+  const better=await hit(5000);
+  assert.deepEqual([better.result,better.log.length],[true,2]);
+  const worse=await hit(40);
+  t.diagnostic('słabsza walka: zapytań '+worse.log.length);
+  assert.deepEqual([worse.result,worse.log.length],[false,1],worse.log.join('\n'));
+  const lost=await statements(q=>recordOrbDuel(q,id,{opponentId:foe,won:false,damage:{fight:randomUUID(),total:40}}));
+  assert.equal(lost.log.length,1,lost.log.join('\n'));
+  // Wygrana ponad dzienny limit: upsert przeciwnika zostaje, zapis kuli odpada.
+  const capped=await statements(q=>recordOrbDuel(q,id,{opponentId:foe,won:true,damage:{fight,total:40}}));
+  assert.equal(capped.log.length,2,capped.log.join('\n'));
+  assert.equal((await read()).attributes.orb.bars.damage.v,5000);
+  await unequipItem(c,{characterId:id,set:'main',slot:'energia',capacity:60,revisionId});
   // Nagroda „Losowa kula”: jedna z pięciu, Pospolita.
   await grant(c,{character_id:id,revision_id:revisionId},{type:'random-orb',amount:1});
   const orbs=(await listInventory(c,id)).filter(i=>i.definition_id.startsWith('energia-ki-'));

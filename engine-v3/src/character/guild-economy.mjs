@@ -1,6 +1,6 @@
 import {collectOrbProgress} from '../inventory/ki-orb.mjs';
 import {loadGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
-import {settleSpiritJob} from './spirit-session.mjs';
+import {settleSpiritJobs} from './spirit-session.mjs';
 import {recordGuildActivity} from './guild-activity.mjs';
 import {guildBonuses} from './guild-bonuses.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
@@ -78,7 +78,7 @@ export async function changeGuildEconomy(pool,accountId,id,input){
     if(input.building==='education'){
      const {rows}=await c.query('SELECT character_id FROM guild_members WHERE guild_id=$1 ORDER BY character_id',[g.id]);
      if(rows.some(r=>!affected.includes(r.character_id)))throw Error('guild_members_changed');
-     for(const row of rows)await settleSpiritJob(c,row.character_id);
+     await settleSpiritJobs(c,rows.map(r=>r.character_id));
     }
     await c.query('UPDATE guilds SET buildings=jsonb_set(buildings,ARRAY[$2::text],to_jsonb($3::integer),true),zeni_balance=zeni_balance-$4 WHERE id=$1',[g.id,input.building,input.expectedLevel+1,config.cost]);
    }
