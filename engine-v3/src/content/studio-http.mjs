@@ -56,9 +56,6 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
     await repository.revision(x.revisionId);
     const draft=x.includeMaps?await loadWorldDraft():null;
     const report=await publication.review(x.revisionId,draft?async()=>draft.maps:loadMaps);
-    // Przy przywracaniu posiadane, a nieznane tej wersji przedmioty zostaną przeniesione jako wycofane.
-    const archived=(await repository.revision(x.revisionId)).status==='archived';
-    if(archived){report.runtimeIssues=(report.runtimeIssues??[]).filter(i=>!(i.reason==='missing_definition'&&['inventory','market','mail'].includes(i.source)));report.ok=!report.issues.length&&!report.runtimeIssues.length;}
     return reply(200,{...report,changes:await publication.changes(x.revisionId,draft),world:draft?{revisionId:draft.revisionId,expectedPublicationId:draft.expectedPublicationId}:null});
    }
    if(suffix==='/remove'){
@@ -83,7 +80,7 @@ export function contentStudioHandler(auth,repository,{loadMaps=async()=>[],loadI
    return reply(200,{definition:await repository.edit(x)});
   }catch(e){
    if(e.message==='content_revision_missing')return reply(404,{error:e.message});
-   if(['content_revision_conflict','content_definition_conflict','content_not_draft','content_review_conflict','content_audit_failed','content_runtime_conflict','content_runtime_busy','item_structure_conflict','content_definition_referenced','content_definition_owned','release_geometry_failed','release_reference_failed','editor_revision_conflict','editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message,...(e.details?{details:e.details}:{})});
+   if(['content_revision_conflict','content_definition_conflict','content_not_draft','content_review_conflict','content_audit_failed','content_runtime_conflict','content_runtime_busy','item_structure_conflict','content_definition_referenced','content_definition_owned','content_definition_published','release_geometry_failed','release_reference_failed','editor_revision_conflict','editor_publication_conflict','editor_occupied_map_conflict','editor_required_world_conflict','editor_runtime_busy'].includes(e.message))return reply(409,{error:e.message,...(e.details?{details:e.details}:{})});
    if(['invalid_content_identity','invalid_content_definition','invalid_technique_definition','invalid_pickup_definition','unsupported_content_kind'].includes(e.message))return reply(400,{error:e.message,...(e.details?{details:e.details}:{})});
    throw e;
   }

@@ -107,7 +107,7 @@ test('publication keeps every published item; withdrawing and restoring still wo
   assert.equal(await owned(),2);
 
   // Przywrócenie wersji sprzed przedmiotu, gdy leży w magazynie: przedmiot zostaje jako wycofany.
-  await pool.query("INSERT INTO stored_items(id,character_id,definition_id,quality_id,quantity) SELECT id,character_id,definition_id,quality_id,quantity FROM inventory_items WHERE character_id=$1 AND definition_id=$2",[hero,ITEM]);
+  await pool.query("INSERT INTO stored_items(id,character_id,definition_id,quality_id,quantity,cell) SELECT id,character_id,definition_id,quality_id,quantity,0 FROM inventory_items WHERE character_id=$1 AND definition_id=$2",[hero,ITEM]);
   await pool.query('DELETE FROM inventory_items WHERE character_id=$1 AND definition_id=$2',[hero,ITEM]);
   const held=await review(original.revision.id);
   assert.equal(held.ok,true,JSON.stringify([held.issues,held.runtimeIssues]).slice(0,2000));
