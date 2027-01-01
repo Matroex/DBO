@@ -304,7 +304,8 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const pvpMap=service?pvpMapHandler(service,pool):null;
  const guildArt=service?guildArtHandler(service,pool):null;
  const gmCharacterTools=service?gmCharacterToolsHandler(service,pool):null;
- const ranking=service?rankingHandler(service,pool,{loadMaps:async()=>await /** @type {any} */(worldAdapters)?.loadMaps?.()??[]}):null;
+ // Profil pokazuje nazwę także mapy bez zatwierdzonej geometrii, więc inspectMap, nie loadMap.
+ const ranking=service?rankingHandler(service,pool,{loadMap:async(c,id)=>await /** @type {any} */(worldAdapters)?.inspectMap?.(c,id)??null}):null;
  const market=service?marketHandler(service,pool):null;
  const cards=service?cardsHandler(service,pool):null;
  const cardPlay=service?cardPlayHandler(service,pool):null;
@@ -336,7 +337,7 @@ export function makeServer({pool,worldLab=false,worldTestAdapters=null,worldRunt
  const dragonService=service?new DragonBallService(pool,{loadMaps:worldAdapters?.loadMaps,loadMap:worldAdapters?.loadMap}):null;
  const dragonBalls=dragonService?dragonBallHandler(service,dragonService):null;
  const quests=worldAdapters?questHandler(service,new QuestService(pool,{loadMap:worldAdapters.loadMap,dragonBalls:worldAdapters.loadMaps?dragonService:null})):null;
- const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,loadMap:worldAdapters.loadMap})):null;
+ const travel=worldAdapters?.loadMaps?travelHandler(service,new TravelService(pool,{loadMaps:worldAdapters.loadMaps,mapNames:worldAdapters.mapNames,loadMap:worldAdapters.loadMap})):null;
  const shop=worldAdapters?.loadMap?shopHandler(service,new ShopService(pool,{loadMap:worldAdapters.loadMap})):null;
  const forge=worldAdapters?.loadMap?forgeHandler(service,new ForgeService(pool,{loadMap:worldAdapters.loadMap})):null;
  const hunterService=worldAdapters?.loadMap?new HunterService(pool,{loadMap:worldAdapters.loadMap}):null;

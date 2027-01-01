@@ -17,7 +17,7 @@ async function loadRules(c){
  return validateTravelRules(row?.data??legacyTravelRules());
 }
 export class TravelService{
- constructor(pool,{loadMaps,loadMap,moveSpeedPct=loadWorldMoveSpeedPct}){Object.assign(this,{pool,loadMaps,loadMap,moveSpeedPct});}
+ constructor(pool,{loadMaps,loadMap,mapNames=async c=>new Map((await loadMaps(c)).map(m=>[m.id,m.name])),moveSpeedPct=loadWorldMoveSpeedPct}){Object.assign(this,{pool,mapNames,loadMap,moveSpeedPct});}
  async locked(accountId,characterId,fn){
   const c=await this.pool.connect();
   try{
@@ -31,18 +31,18 @@ export class TravelService{
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
  }
  async view(c,characterId){
-  const rules=await loadRules(c),maps=await this.loadMaps(c),names=new Map(maps.map(m=>[m.id,m.name??m.id]));
-  const order=travelOrder(rules,maps.map(m=>m.id));
+  const rules=await loadRules(c),names=await this.mapNames(c);
+  const order=travelOrder(rules,[...names.keys()]);
   const {rows:[here]}=await c.query('SELECT map_id FROM character_world_location WHERE character_id=$1',[characterId]);
   const {rows:[flight]}=await c.query('SELECT map_id,'+remainingMs+' FROM character_travel WHERE character_id=$1',[characterId]);
   const visited=new Set((await c.query('SELECT map_id FROM character_visited_maps WHERE character_id=$1',[characterId])).rows.map(r=>r.map_id));
   const quests=new Set((await c.query("SELECT COALESCE(d.data->'steps'->p.step_index->>'mapId',d.data->>'mapId') AS map_id FROM character_quest_progress p JOIN content_definitions d ON d.revision_id=p.revision_id AND d.kind='quest' AND d.definition_id=p.quest_id WHERE p.character_id=$1 AND NOT p.completed",[characterId])).rows.map(r=>r.map_id));
   const unlocked=(await c.query('SELECT 1 FROM inventory_items WHERE character_id=$1 AND definition_id=ANY($2::text[]) LIMIT 1',[characterId,travelItemIds])).rowCount>0;
   const pct=unlocked?await this.moveSpeedPct(c,characterId):0;
-  return {unlocked,current:here?.map_id??null,currentName:names.get(here?.map_id)??null,
+  return {unlocked,current:here?.map_id??null,currentName:names.has(here?.map_id)?names.get(here.map_id)??here.map_id:null,
    travel:flight?{mapId:flight.map_id,name:names.get(flight.map_id)??flight.map_id,remainingMs:flight.ms}:null,
    // Nieodwiedzonych lokacji gracz nie dostaje; czas lotu liczy się nadal po pełnej kolejności.
-   maps:order.filter(r=>!isBuiltInMap(r.mapId)&&(visited.has(r.mapId)||unlocked&&travelCloudMapIds.includes(r.mapId))).map(r=>({id:r.mapId,name:names.get(r.mapId),category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
+   maps:order.filter(r=>!isBuiltInMap(r.mapId)&&(visited.has(r.mapId)||unlocked&&travelCloudMapIds.includes(r.mapId))).map(r=>({id:r.mapId,name:names.get(r.mapId)??r.mapId,category:r.category,seconds:travelSeconds(rules,order,here?.map_id,r.mapId,pct),quest:quests.has(r.mapId)}))};
  }
  read(accountId,characterId){return this.locked(accountId,characterId,c=>this.view(c,characterId));}
  start(accountId,characterId,mapId){
