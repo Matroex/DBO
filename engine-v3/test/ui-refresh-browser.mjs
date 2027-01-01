@@ -152,6 +152,106 @@ export async function checkDragonBallTimer(browser,base,pool){
  await page.context().close();
 }
 
+// [T-076] Gdy ruszają się tylko inni (tu: World Boss), pętla rAF rysuje mapę co ok. 30 ms, a nie w każdej klatce.
+// Klatki podajemy ręcznie co 8 ms, więc wynik nie zależy od szybkości komputera.
+export async function checkOthersFrameLimit(browser,base,pool){
+ const {page,errors}=await enterGame(browser,base,pool,'frame_limit_check','Frame Limit',async({page,get,characterId})=>{
+  const {position}=await get('characters/'+characterId+'/world-position');
+  await page.addInitScript(()=>{
+   const real=window.requestAnimationFrame.bind(window);
+   window.mapDraws=0;window.heldFrames=null;
+   window.requestAnimationFrame=callback=>window.heldFrames?window.heldFrames.push(callback):real(callback);
+   const clear=CanvasRenderingContext2D.prototype.clearRect;
+   CanvasRenderingContext2D.prototype.clearRect=function(...args){
+    if(this.canvas.id==='worldOverview')window.mapDraws++;
+    return clear.apply(this,args);
+   };
+  });
+  await page.route('**/world-presence',async route=>{
+   const response=await route.fetch(),body=await response.json();
+   body.bosses=[{id:'test-boss',name:'Boss testowy',image:'',path:[[position.x+300,position.y]],since:0,cooldownMs:0}];
+   await route.fulfill({response,json:body});
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.waitForResponse(response=>response.url().endsWith('/world-presence'));
+ await sleep(500);
+ await page.evaluate(()=>{window.heldFrames=[];});
+ // Odpytywanie co 50 ms: domyślne szłoby przez podmienione requestAnimationFrame.
+ await page.waitForFunction(()=>window.heldFrames.length>0,null,{polling:50});
+ const result=await page.evaluate(()=>{
+  const start=performance.now(),before=window.mapDraws;
+  let frames=0;
+  for(;frames<24&&window.heldFrames.length;frames++)for(const callback of window.heldFrames.splice(0))callback(start+frames*8);
+  return {frames,draws:window.mapDraws-before};
+ });
+ console.log('OTHERS_FRAME_LIMIT '+JSON.stringify(result));
+ assert.equal(result.frames,24,'The animation loop must keep running while a boss is on the map');
+ assert.ok(result.draws>=5&&result.draws<=6,'192 ms of 8 ms frames must draw the map 5-6 times: '+result.draws);
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
+
+// [L9] Po potwierdzonym kroku klient liczy długość następnego od czasu tego kroku (pace.settled),
+// a powtórki przytrzymanego klawisza nie wznawiają ruchu po błędzie (event.repeat).
+export async function checkWalkPaceAndRepeat(browser,base,pool){
+ let start;
+ const {page,errors}=await enterGame(browser,base,pool,'walk_pace_check','Walk Pace',async({page,get,characterId})=>{
+  ({position:start}=await get('characters/'+characterId+'/world-position'));
+  // Elipsa 11×4 to cień postaci; własną rysujemy na końcu, więc zostaje jej narysowane x.
+  await page.addInitScript(()=>{
+   const ellipse=CanvasRenderingContext2D.prototype.ellipse;
+   CanvasRenderingContext2D.prototype.ellipse=function(x,y,rx,ry,...args){
+    if(this.canvas.id==='worldOverview'&&rx===11&&ry===4)window.heroX=x;
+    return ellipse.call(this,x,y,rx,ry,...args);
+   };
+  });
+ });
+ await page.getByRole('button',{name:'Świat',exact:true}).click();
+ await page.locator('#worldOverview').waitFor({state:'visible'});
+ await page.locator('#movementPad button[data-direction="left"]:enabled').waitFor({state:'attached'});
+ await sleep(1500);
+
+ // Serwer potwierdza pierwszy krok (tap 150 ms = 21,75 px) po 260 ms; drugi czeka, aż odczytamy przewidywanie.
+ const movePath='**/world-position/move',confirmed=start.x-21.75;
+ let moves=0,secondSent,release;
+ const second=new Promise(resolve=>{secondSent=resolve;}),held=new Promise(resolve=>{release=resolve;});
+ await page.route(movePath,async route=>{
+  if(++moves===1)await sleep(260);else{secondSent();await held;}
+  await route.fulfill({json:{position:{...start,x:confirmed}}});
+ });
+ await page.keyboard.down('ArrowLeft');
+ await second;
+ await sleep(600);
+ const predicted=confirmed-await page.evaluate(()=>window.heroX);
+ await page.keyboard.up('ArrowLeft');
+ release();
+ await sleep(800);
+ await page.unroute(movePath);
+ console.log('WALK_PACE '+JSON.stringify({predictedSecondStep:predicted}));
+ // Bez pace.settled każdy krok liczy się jak pierwszy (21,75 px); z nim od ok. 260 ms, czyli co najmniej 37 px.
+ assert.ok(predicted>30,'The second step must be predicted from the confirmed one: '+predicted);
+
+ let refused=0;
+ await page.route(movePath,route=>{refused++;return route.fulfill({status:409,json:{error:'world_movement_busy'}});});
+ await page.keyboard.down('ArrowLeft');
+ await page.locator('#status').filter({hasText:'Ruch: world_movement_busy'}).waitFor({state:'attached'});
+ await sleep(800);
+ // Drugie down bez up to w przeglądarce powtórka (event.repeat) wciąż trzymanego klawisza.
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ assert.equal(refused,1,'A repeated keydown must not resume walking after an error');
+ // Dopiero nowe naciśnięcie rusza.
+ await page.keyboard.up('ArrowLeft');
+ await page.keyboard.down('ArrowLeft');
+ await sleep(800);
+ await page.keyboard.up('ArrowLeft');
+ assert.equal(refused,2,'A new press must try to walk again');
+ assert.deepEqual(errors,[]);
+ await page.context().close();
+}
+
 // [L32] Ruch w kapsule nie odświeża całej gry: przeniesienie między kapsułą a plecakiem pobiera plecak
 // i katalog misji po razie, a przestawienie w kapsule nie pobiera nic. Widok po ruchu jest aktualny.
 export async function checkCapsuleMove(browser,base,pool){
