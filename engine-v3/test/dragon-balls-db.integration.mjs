@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
 import {CharacterService} from '../src/character/service.mjs';
+import {planetMapId} from '../src/character/guild-planets.mjs';
 import {DragonBallService,miniItemId,reachableTiles} from '../src/character/dragon-balls.mjs';
 import {QuestService} from '../src/content/quest-service.mjs';
 import {changeGuildEconomy,guildEconomy} from '../src/character/guild-economy.mjs';
@@ -35,7 +36,7 @@ test('seven shared balls: pickup, fights, wishes, miniature balls and dragon coi
    return {account:account.id,id:hero.id};
   };
   const strong=await make('db_s',100000),weak=await make('db_w',1);
-  const service=new DragonBallService(pool,{loadMaps:async()=>[{id:'test-a'},{id:'planeta-ziemia'}],loadMap:async(_c,id)=>id==='test-a'?map:null});
+  const service=new DragonBallService(pool,{loadMaps:async()=>[{id:'test-a'},{id:planetMapId('ziemia')}],loadMap:async(_c,id)=>id==='test-a'?map:null});
   const quests=new QuestService(pool,{dragonBalls:service});
   const view=who=>service.view(who.account,who.id);
   const balls=async()=>(await pool.query('SELECT * FROM dragon_balls ORDER BY star')).rows;

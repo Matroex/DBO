@@ -1,3 +1,4 @@
+import {conquestMapPrefix,isReservedConquestId} from '../battle/world-map-ids.mjs';
 import {loadGuildRules,guildBuildingLevel} from '../content/guild-rules.mjs';
 import {lockWorldGameplay} from '../battle/world-gameplay-lock.mjs';
 import {hqEffects} from './guild-hq-rules.mjs';
@@ -21,8 +22,12 @@ export const conquestPlanets=Object.freeze([
  {id:'vegeta',name:'Vegeta',value:9,x:0.83,y:0.875,kind:'lava',style:{base:'#9b3b2a',accent:'#d98b6a',dark:'#4a160f'}}
 ]);
 const bySlug=new Map(conquestPlanets.map(p=>[p.id,p]));
-export const planetMapId=slug=>'planeta-'+slug;
-export const planetSlugOfMap=mapId=>typeof mapId==='string'&&mapId.startsWith('planeta-')&&bySlug.has(mapId.slice(8))?mapId.slice(8):null;
+export const planetMapId=slug=>conquestMapPrefix+slug;
+export function planetSlugOfMap(mapId){
+ if(!isReservedConquestId(mapId))return null;
+ const slug=mapId.slice(conquestMapPrefix.length);
+ return bySlug.has(slug)?slug:null;
+}
 export const planetLimit=1;
 export const baseCapsuleLimit=2;
 // Mapy 8×8 (kafelek 32 px) z obramowaniem o grubości jednego kafelka, które blokuje dalsze przejście. Nie ma portali: wejście i powrót tylko przez panel Ekonomia.

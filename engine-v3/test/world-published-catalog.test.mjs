@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createPublishedWorldCatalog} from '../src/battle/world-published-catalog.mjs';
 import {reviewWorldGeometry} from '../src/battle/world-geometry-review.mjs';
 
+import {conquestPlanets,planetMapId,planetSlugOfMap} from '../src/character/guild-planets.mjs';
+import {validateEditableWorld} from '../src/battle/world-map-editor.mjs';
 const map=(id)=>({id,name:id,sizeX:10,sizeY:10,spawn:{x:50,y:50},portals:[],geometry:{width:320,height:320,blocked:[],complete:true}});
 const snapshot=()=>({version:2,maps:[map('a'),map('b')]});
 test('pending publication retains last active approved ancestor or initial world',async()=>{
@@ -68,4 +70,19 @@ test('linked portal only map does not need an invented spawn',()=>{
  assert.equal(reviewWorldGeometry(world).ok,true);
  world.maps[0].portals[0]={portalId:'a',x:100,y:100,to:'b',arrivalMode:'spawn'};
  assert.ok(reviewWorldGeometry(world).maps[1].issues.includes('blocked_or_missing_spawn'));
+});
+
+test('story planets coexist with guild conquests and guild map IDs cannot be published by the editor',async()=>{
+ const story=conquestPlanets.map(p=>map('planeta-'+p.id));
+ const row={id:'published',snapshot:{version:2,maps:story},approved_map_ids:story.map(m=>m.id)};
+ const catalog=createPublishedWorldCatalog({query:async()=>({rows:[row]})});
+ for(const {id} of conquestPlanets){
+  const storyId='planeta-'+id,guildId=planetMapId(id);
+  assert.equal((await catalog.loadMap(null,storyId)).sizeX,10,storyId);
+  assert.equal((await catalog.loadMap(null,guildId)).sizeX,8,guildId);
+  assert.equal(planetSlugOfMap(storyId),null);
+  assert.equal(planetSlugOfMap(guildId),id);
+  assert.throws(()=>validateEditableWorld({version:2,maps:[map(guildId)]}),/invalid_editable_map/);
+ }
+ assert.throws(()=>validateEditableWorld({version:2,maps:[map('guild-conquest-future')]}),/invalid_editable_map/);
 });

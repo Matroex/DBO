@@ -1,5 +1,6 @@
 // Kreator map i questów: układ i obsługa jak w kreatorze z main, zapis przez serwerowy szkic świata.
 import {confirmClick} from '/confirm-click.mjs';
+import {isReservedConquestId} from '/world-map-ids.mjs';
 import {validateMapMarkers} from '/world-map-markers.mjs';
 import {uploadPng} from '/asset-upload.mjs';
 import {analyzeMapGraph,linkReturnPortal} from '/world-map-graph.mjs';
@@ -231,6 +232,7 @@ el('newMap').onclick=()=>{
  try{
   const name=el('newName').value.trim();if(!name)throw Error('Podaj nazwę mapy.');
   const id=el('newId').value.trim()||freeId(slug(name));
+  if(isReservedConquestId(id))throw Error('To ID jest zarezerwowane dla podboju gildii. Wpisz inne ID mapy.');
   if(maps().some(m=>m.id===id))throw Error('To ID już istnieje.');
   const map=newTerrainMap({id,name,sizeX:Number(el('newWidth').value),sizeY:Number(el('newHeight').value),tile:Number(el('newTemplate').value)});
   map.spawn={x:128,y:128,label:'Start'};

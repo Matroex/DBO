@@ -24,6 +24,7 @@ Gałęzie wychodzą z `Enginev3` i tam idą pull requesty (`gh`).
 | Walka, trening i łup czytają z questa tylko bieżący etap | `engine-v3/test/quest-step-db.integration.mjs` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |
+| Fabularne mapy planeta-* i podboje mają rozłączne ID. Stare pozycje migrują tylko przy zgodnej obecności bez cienia | `engine-v3/test/world-published-catalog.test.mjs`, `engine-v3/test/guild-planets-db.integration.mjs` |
 | Formularz kreatora z własnym „Zapisz” jest na wspólnej liście `public/creator-sections.mjs` („Zapisz wszystko”, Ctrl+S, „Opublikuj”, ostrzeżenie przy zamknięciu) | `engine-v3/test/creator-sections.test.mjs` (w `npm test`) |
 | Test woła kod, a nie dopasowuje tekstu modułu z `src/` lub `public/` | `npm run lint` (`no-restricted-syntax`); stare w `eslint-suppressions.json` |
 | Test w przeglądarce otwiera kartę przez `isolatedPage()`: inaczej żądanie wisi po zniknięciu ostatniej trasy (`{times:1}`, `unroute`) | `npm run lint` (`no-restricted-syntax`), `engine-v3/test/browser-page.test.mjs` |
