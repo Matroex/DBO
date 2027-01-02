@@ -30,6 +30,7 @@ import {grantExperience} from '../character/progression.mjs';
 import {changeWallet} from '../economy/wallet.mjs';
 import {randomUUID} from 'node:crypto';
 import {ownValue} from '../../dist/domain/own.js';
+import {allowedUpgrade} from './upgrade-limit.mjs';
 // All mutations serialize on the character row; reads take one snapshot and no row lock. Unsupported legacy mechanics fail closed.
 const attrs=['strength','speed','endurance','intelligence','ki'];
 async function definition(c,revisionId,questId){
@@ -192,7 +193,7 @@ export async function grant(c,p,reward,{mail=false}={}){
   const give={characterId:p.character_id,revisionId:p.revision_id,definitionId:reward.item,qualityId,quantity:amount,bound:true};
   if(mail){await grantOrMail(c,{...give,enhancement,senderLabel:'Zadania'});return;}
   const items=await grantItem(c,{...give,capacity:defaultBagCapacity});
-  for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,enhancement]);
+  for(const item of items)if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=$1 AND character_id=$2',[item.id,p.character_id,await allowedUpgrade(c,give.definitionId,enhancement)]);
   return;
  }
  if(type==='exp'){await grantExperience(c,p.character_id,(await expRules()).revisionId,BigInt(amount));return;}

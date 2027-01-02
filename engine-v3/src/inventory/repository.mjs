@@ -6,6 +6,7 @@ import {boxItemId} from '../character/character-box-id.mjs';
 import {insertKi,settleKiItems} from './ki-energy.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
 import {allocateBagCells,bagOccupancy,fitsBag,isTallItem,lowerCells,bagSize,bagSection,inBagSection,isMaterialItem} from '../client/inventory-view.mjs';
+import {allowedUpgrade} from '../content/upgrade-limit.mjs';
 // Internal helpers. Caller must authorize character and own the transaction.
 // The anchor stays stable while weapons, armour and training outfits reserve the square below it.
 export const defaultBagCapacity=bagSize;
@@ -57,6 +58,7 @@ export const isBound=attributes=>!!(attributes?.dragonBound||Object.values(attri
 export async function grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity=1,capacity,upgradeLevel=0,bound=false}){
  if(!Number.isSafeInteger(upgradeLevel)||upgradeLevel<0||upgradeLevel>10||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||!Number.isSafeInteger(capacity)||capacity<1||capacity>100000)throw Error('Invalid inventory grant');
  await lockCharacter(c,characterId);
+ upgradeLevel=await allowedUpgrade(c,definitionId,upgradeLevel);
  const def=await c.query("SELECT data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND definition_id=$2",[revisionId,definitionId]);
  if(!def.rowCount)throw Error('Unknown item');
  const d=def.rows[0].data;
