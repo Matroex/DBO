@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {AuthService} from '../src/auth/service.mjs';
@@ -55,6 +56,20 @@ test('guild members can be sent to a planet within the capsule limit and recalle
   assert.equal(sent.moved.length,2);
   const at=async who=>(await pool.query('SELECT map_id,position_x FROM character_world_location WHERE character_id=$1',[who.hero.id])).rows[0];
   assert.equal((await at(a)).map_id,planetMapId('arlia'));
+  // Symulacja starego zapisu na Kaio: gracz wysłany, cień, gracz fabularny i niezgodne ID.
+  const client=await pool.connect();
+  try{
+   await client.query('BEGIN');
+   await client.query("UPDATE character_world_location SET map_id='planeta-kaio' WHERE character_id=ANY($1::uuid[])",[[a,b,plain,c3].map(w=>w.hero.id)]);
+   await client.query("UPDATE planet_presence SET planet_id='kaio',origin_map_id='planeta-kaio',shadow=(character_id=$2) WHERE character_id IN ($1,$2)",[a.hero.id,b.hero.id]);
+   await client.query("INSERT INTO planet_presence(character_id,planet_id,guild_id,origin_map_id,origin_x,origin_y) VALUES($1,'arlia',$2,'laguna',100,120)",[c3.hero.id,guild.id]);
+   await client.query(await readFile(new URL('../migrations/248_guild_map_ids.sql',import.meta.url),'utf8'));
+   for(const who of [a,b,plain,c3]){
+    const {rows:[row]}=await client.query('SELECT map_id,position_x,origin_map_id FROM character_world_location LEFT JOIN planet_presence USING(character_id) WHERE character_id=$1',[who.hero.id]);
+    assert.equal(row.map_id,who===a?planetMapId('kaio'):'planeta-kaio');
+    if(who===a||who===b)assert.equal(row.origin_map_id,'planeta-kaio');
+   }
+  }finally{await client.query('ROLLBACK');client.release();}
   v=await view(leader);
   assert.equal(v.occupants.arlia.length,2);assert.equal(v.planets.find(p=>p.id==='arlia').mine,2);
   assert.deepEqual(v.candidates.map(x=>x.planetId),['arlia','arlia']);
