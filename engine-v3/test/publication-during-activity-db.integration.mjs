@@ -12,6 +12,7 @@ import {calculateWorldKill} from '../src/battle/world-rewards.mjs';
 import {settleStaleWorldBattles} from '../src/battle/world-worker.mjs';
 import {loadPlayerSnapshot} from '../src/battle/player-snapshot.mjs';
 import {isEndlessEquipment} from '../dist/domain/item-scaling.js';
+import {fitsEquipmentSet} from '../src/client/item-categories.mjs';
 import {createWorldRuntime} from '../src/battle/world-runtime.mjs';
 import {StudioPublication} from '../src/content/studio-publication.mjs';
 import {TrainingService} from '../src/character/training-service.mjs';
@@ -68,6 +69,22 @@ async function settlesAndStops(service,h,battle){
  await service.settle(h.account,h.id,battle.id);
  assert.equal((await service.stop(h.account,h.id,battle.id)).status,'finished');
 }
+
+// Pierwszy w pliku: przywraca z historii na świeżej bazie.
+test('a version from history on which fights cannot start is not restored',async()=>{
+ const h=await hero(),maps=(await (await createWorldRuntime(pool)).initialSnapshot()).maps,loadMaps=async()=>maps,studio=new StudioPublication(pool);
+ // Bez rozpoczętych misji: inaczej przywrócenie blokowałby audyt questów, a nie brak zasad walki.
+ await pool.query('DELETE FROM character_quest_progress WHERE character_id=$1',[h.id]);
+ // Prawdziwa wersja z migracji, sprzed statystyk mobów (212).
+ const [{id:old}]=await rows('SELECT id FROM content_revisions WHERE revision=17');
+ const review=await studio.review(old,loadMaps);
+ const restore=await studio.activate({revisionId:old,expectedPublishedId:await publishedRevision(),expectedFingerprint:review.fingerprint,actorAccountId:h.account,loadMaps,restore:true}).then(()=>'restored',e=>e.message);
+ const battle=await world.start(h.account,h.id,'forest:mob:0');
+ await world.stop(h.account,h.id,battle.id);
+ assert.equal(restore,'content_runtime_conflict');
+ assert.equal(review.ok,false);
+ assert.ok(review.runtimeIssues.some(i=>i.reason==='missing_mob_rules'),JSON.stringify(review.runtimeIssues));
+});
 
 test('items and signs above the old limit use the new limit in an older revision',async()=>{
  const h=await hero(),signs=await definition('combat_rules','sign_bonuses');
@@ -244,11 +261,31 @@ test('a sign bonus on an endless item counts above the upgrade limit, also at th
   const bonus=Math.ceil(10*flatGrowth)+(data.base?.upgradeChancePct??0);
   assert.ok(snapshot.equipment.some(i=>i.upgradeChancePct===bonus),JSON.stringify(snapshot.equipment));
   const listed=await entry();
-  assert.ok(listed.quote.chance>without,listed.quote.chance+' <= '+without);
+  // Kowal dodaje do swojej szansy całe 20% z noszonego przedmiotu.
+  assert.deepEqual([without,listed.quote.chance],[51,71]);
   const c=await pool.connect();
   try{await c.query('BEGIN');await changeWallet(c,{characterId:h.id,currencyId:listed.quote.currency??'gold',delta:BigInt(listed.quote.gold),operationId:randomUUID(),reason:'test'});await c.query('COMMIT');}finally{c.release();}
   for(const [n,material] of listed.quote.materials.entries())await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,'common',$3,$4)",[h.id,material.id,material.count,n+1]);
   const result=await upgradeBagItem(pool,{...owner,itemId:bag.id,operationId:randomUUID(),expectedQuote:listed.quoteKey});
   assert.equal(result.quote.chance,listed.quote.chance);
+ }finally{await publish(patchDefinition('combat_rules','sign_bonuses',signs));}
+});
+
+test('a tournament entrant keeps the sign bonus of an item above the upgrade limit',async()=>{
+ // Osobny dzień: turniej bierze wersję opublikowaną przy pierwszych zapisach, już ze znakiem.
+ const clock=async()=>({day:'2000-01-02',phase:'open'});
+ const h=await hero(),{maxUpgrade}=await definition('combat_rules','item_scaling');
+ // Turniej liczy zestaw PvP, więc przedmiot bez końca ulepszeń musi do niego pasować.
+ const {definition_id:item,data}=(await rows("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'slot' NOT IN ('energia') AND data->>'stackable'='false' ORDER BY definition_id",[await publishedRevision()])).find(x=>isEndlessEquipment(x.definition_id)&&fitsEquipmentSet(x.definition_id,x.data,'pvp'));
+ const signs=await definition('combat_rules','sign_bonuses');
+ await publish(patchDefinition('combat_rules','sign_bonuses',{[item]:[{key:'upgradeChancePct',base:10,mode:'flat',threshold:maxUpgrade+2}]}));
+ try{
+  await pool.query('INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,upgrade_level,equipment_slot) VALUES($1,$2,$3,1,$4,$5)',[h.id,item,data.qualityIds[0],maxUpgrade+3,'pvp:'+data.slot]);
+  const c=await pool.connect();
+  try{await c.query('BEGIN');await changeWallet(c,{characterId:h.id,currencyId:'gold',delta:100000n,operationId:randomUUID(),reason:'test'});await c.query('COMMIT');}finally{c.release();}
+  await enrollTournament(pool,h.account,h.id,'21-50',{clock});
+  const [{participant}]=await rows('SELECT participant FROM tournament_entrants WHERE character_id=$1',[h.id]);
+  // Znak: 10 na progu, o poziom wyżej 20 (krzywa wzrostu ×2).
+  assert.deepEqual(participant.snapshot.equipment.map(i=>i.upgradeChancePct),[20]);
  }finally{await publish(patchDefinition('combat_rules','sign_bonuses',signs));}
 });

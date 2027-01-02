@@ -24,6 +24,9 @@ async function auditRuntime(c,id,definitions,maps){
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
  issues.push(...(await auditPendingQuestObjectives(c,id,definitions)).issues);
  issues.push(...reviewPendingPickupContent(await readPendingPickupPromises(c),definitions,maps).issues);
+ // Bez zasad statystyk mobów żadna walka na mapie nie ruszy (wersje sprzed migracji 212), więc takiej wersji nie da się włączyć.
+ if(!definitions.some(d=>d.kind==='combat_rules'&&d.id==='world_mob_stats'))issues.push({kind:'combat_rules',definition_id:'world_mob_stats',reason:'missing_mob_rules',affected:'1',
+  message:'Ta wersja nie ma zasad statystyk mobów, więc walki na mapie by nie ruszyły. Nie można jej włączyć.'});
  return {ok:issues.length===0,issues};
 }
 const contentMaps=definitions=>{

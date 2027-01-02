@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {StudioPublication} from '../src/content/studio-publication.mjs';
+// Wersja, na której da się walczyć: bez zasad statystyk mobów przegląd ją odrzuca i przykryłby sprawdzaną przyczynę.
+const mobRules=Object.fromEntries('goldPerLevel trainingsPerLevel mobHits mobStatPct bossStatPct mobMinDamagePct bossMinDamagePct strengthPerLevel lagunaStrengthPerLevel speedPerLevel endurancePerLevel attackPerStrength defensePerEndurance hpPerLevel hpBonusThreshold hpBonus'.split(' ').map(k=>[k,1]));
+const playable=sql=>sql.includes('FROM content_definitions WHERE revision_id=$1 ORDER BY')?[{kind:'combat_rules',id:'world_mob_stats',data:mobRules}]:[];
 test('review cannot approve a nonexistent content revision as an empty catalog',async()=>{
  let mapCalls=0,queries=0;
  const studio=new StudioPublication({query:async()=>{queries++;return {rows:[]};}});
@@ -8,7 +11,7 @@ test('review cannot approve a nonexistent content revision as an empty catalog',
  assert.equal(queries,1);assert.equal(mapCalls,0);
 });
 test('review returns a fingerprint for an existing revision',async()=>{
- const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'existing'}]:[]})});
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'existing'}]:playable(sql)})});
  const result=await studio.review('existing',async()=>[]);
  assert.equal(result.ok,true);assert.match(result.fingerprint,/^[a-f0-9]{64}$/);
 });
@@ -68,9 +71,9 @@ test('activation refuses incompatible persisted items before updating published 
   if(sql.includes("status='published' FOR NO KEY UPDATE"))return {rows:[{id:'base'}]};
   if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
   if(sql.includes('WITH used AS'))return {rows:[{source:'inventory',definition_id:'missing-item',quality_id:'common',reason:'missing_definition',affected:'1'}]};
-  return {rows:[]};
+  return {rows:playable(sql)};
  },release:()=>queries.push('RELEASE')};
- const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:[]}),connect:async()=>client});
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:playable(sql)}),connect:async()=>client});
  const loadMaps=async()=>[];
  const review=await studio.review('draft',loadMaps);
  await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:review.fingerprint,actorAccountId:'admin',loadMaps}),/content_runtime_conflict/);
@@ -86,7 +89,7 @@ test('review exposes incompatible player items and identities without changing t
   if(sql.includes('FROM content_revisions'))return {rows:[{id:'draft'}]};
   if(incompatible&&sql.includes('FROM inventory_items'))return {rows:[{source:'mail',definition_id:'lost-item',quality_id:'common',reason:'missing_definition',affected:'2'}]};
   if(incompatible&&sql.includes('FROM character_techniques'))return {rows:[{kind:'technique',definition_id:'lost-technique',affected:'1'}]};
-  return {rows:[]};
+  return {rows:playable(sql)};
  }});
  const clean=await studio.review('draft',async()=>[]);
  assert.equal(clean.ok,true);
@@ -106,9 +109,9 @@ test('activation refuses missing learned techniques even when all persisted item
   if(sql.includes("status='published' FOR NO KEY UPDATE"))return {rows:[{id:'base'}]};
   if(sql.includes('status,parent_revision_id'))return {rows:[{id:'draft',status:'draft',parent_revision_id:'base'}]};
   if(sql.includes('FROM character_techniques'))return {rows:[{kind:'technique',definition_id:'lost-technique',affected:'1'}]};
-  return {rows:[]};
+  return {rows:playable(sql)};
  },release:()=>queries.push('RELEASE')};
- const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:[]}),connect:async()=>client});
+ const studio=new StudioPublication({query:async(sql)=>({rows:sql.includes('FROM content_revisions')?[{id:'draft'}]:playable(sql)}),connect:async()=>client});
  const loadMaps=async()=>[];
  const review=await studio.review('draft',loadMaps);
  await assert.rejects(studio.activate({revisionId:'draft',expectedPublishedId:'base',expectedFingerprint:review.fingerprint,actorAccountId:'admin',loadMaps}),/content_runtime_conflict/);
