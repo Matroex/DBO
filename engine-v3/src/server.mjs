@@ -279,6 +279,7 @@ const worldEditorAssets=new Map([
  ['/world-editor-terrain.mjs',['../public/world-editor-terrain.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-canvas.mjs',['../public/world-editor-canvas.mjs','text/javascript; charset=utf-8']],
  ['/world-map-markers.mjs',['../src/battle/world-map-markers.mjs','text/javascript; charset=utf-8']],
+ ['/world-map-ids.mjs',['../src/battle/world-map-ids.mjs','text/javascript; charset=utf-8']],
  ['/world-map-graph.mjs',['../public/world-map-graph.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-lab.mjs',['../public/world-editor-lab.mjs','text/javascript; charset=utf-8']],
  ['/world-editor-content.mjs',['../public/world-editor-content.mjs','text/javascript; charset=utf-8']],

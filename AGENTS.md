@@ -7,11 +7,11 @@ Pracują agenci OpenBota: orkiestrator nie implementuje, najwyżej dwa zadania i
 - Instalacja: `npm ci`
 - Lint, typy, build i testy: `npm test`
 - Sam lint: `npm run lint`. Same typy: `npm run typecheck`
-- Testy bazy na jednorazowym PostgreSQL (Docker), każdy plik na własnej bazie: `npm run test:db` albo `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test uruchom przed oddaniem. Pliki z `tools/db-tests.mjs` (`ownStack`) działają tylko w CI.
-- Testy bazy i przeglądarki uruchamia CI na PR (`.github/workflows/engine-v3-db.yml`).
+- PostgreSQL w Dockerze, osobna baza na plik: `npm run test:db` albo `npm run test:db -- test/<nazwa>.integration.mjs`. Dodany lub zmieniony test uruchom przed oddaniem. Pliki z `tools/db-tests.mjs` (`ownStack`) działają tylko w CI.
+- CI na PR testuje bazę i przeglądarkę (`.github/workflows/engine-v3-db.yml`).
 - CI trwa ok. 2× dłużej niż zwykle (`gh run list`)? Zobacz, na którym kroku stoi job. Zwis GitHuba przed testem: anuluj i puść ten sam head. Zwis na teście: zbadaj, nie ponawiaj w ciemno.
 - Działanie w przeglądarce: skill `verify-dbo-engine`.
-- Przed zmianą plików przeczytaj, czego nauczyły poprzednie zadania: `node engine-v3/tools/lessons.mjs <ścieżki>`.
+- Przed zmianą przeczytaj lekcje: `node engine-v3/tools/lessons.mjs <ścieżki>`.
 
 Gałęzie wychodzą z `Enginev3` i tam idą pull requesty (`gh`).
 
@@ -24,12 +24,13 @@ Gałęzie wychodzą z `Enginev3` i tam idą pull requesty (`gh`).
 | Walka, trening i łup czytają z questa tylko bieżący etap | `engine-v3/test/quest-step-db.integration.mjs` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |
+| Osobne ID map podboju i migracja pozycji | `engine-v3/test/world-published-catalog.test.mjs`, `engine-v3/test/guild-planets-db.integration.mjs` |
 | Formularz kreatora z własnym „Zapisz” jest na wspólnej liście `public/creator-sections.mjs` („Zapisz wszystko”, Ctrl+S, „Opublikuj”, ostrzeżenie przy zamknięciu) | `engine-v3/test/creator-sections.test.mjs` (w `npm test`) |
 | Test woła kod, a nie dopasowuje tekstu modułu z `src/` lub `public/` | `npm run lint` (`no-restricted-syntax`); stare w `eslint-suppressions.json` |
 | Test w przeglądarce otwiera kartę przez `isolatedPage()`: inaczej żądanie wisi po zniknięciu ostatniej trasy (`{times:1}`, `unroute`) | `npm run lint` (`no-restricted-syntax`), `engine-v3/test/browser-page.test.mjs` |
-| Wymagany check `schema` czeka na każdą część workflow bazy i pada, gdy któraś nie przejdzie | `tools/harness.test.mjs` |
-| Istniejących migracji nie zmieniasz, nie usuwasz ani nie przenosisz, dodajesz nowe z numerem wyższym niż w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
-| Względne linki w plikach `.md` prowadzą do istniejących plików | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
+| Check `schema` wymaga sukcesu wszystkich części workflow bazy | `tools/harness.test.mjs` |
+| Migracje tylko dopisuj powyżej numerów w bazie | krok w `.github/workflows/engine-v3.yml` (na pull requeście) |
+| Działające linki względne w `.md` | `tools/links.test.mjs` (w `npm test`; bez `DZIENNIK.md` i `archiwum/`) |
 | Folder lub luźny moduł w `engine-v3/src` ma dział w `engine-v3/tools/owners.json` | `engine-v3/tools/owners.test.mjs` (w `npm test`) |
 | Pamięć podręczna w pamięci procesu (TTL) ma test z SQL jako wzorcem (remisy, polskie znaki) i współdzielenie odczytu; wzór: `engine-v3/test/arena-ranking-db.integration.mjs` | brak, pilnuje review |
 | PR z kodem ma wpis w `dziennik/` (niżej); `DZIENNIK.md` jest zamknięty | `tools/harness-gate.mjs` (`.github/workflows/harness.yml`) |
