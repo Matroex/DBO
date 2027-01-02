@@ -95,7 +95,7 @@ async function loadContext(db,characterId,race,bonuses){
   const {rows:worn}=await db.query(
    "SELECT definition_id,upgrade_level,attributes FROM inventory_items WHERE character_id=$1 AND equipment_slot LIKE 'main:%'",[characterId]);
   const equipment=worn.filter(item=>definitions.get(item.definition_id)?.stackable===false).map(item=>({
-   id:item.definition_id,level:item.upgrade_level,base:definitions.get(item.definition_id).base??{},
+   id:item.definition_id,category:definitions.get(item.definition_id).category,level:item.upgrade_level,base:definitions.get(item.definition_id).base??{},
    plans:item.attributes.plans,lost:item.attributes.lost,reinforced:item.attributes.reinforced===true
   }));
   // Aktywny tytuł daje premie kowalskie tak jak założony przedmiot.

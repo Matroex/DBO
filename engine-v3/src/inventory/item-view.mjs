@@ -35,7 +35,7 @@ export function itemTooltipView(rules,item,d,wornPvp=[]){
   const scaling=validateItemScalingRules(rules.item_scaling);
   const base=scaleItem(scaling,d.base??{},qualityRecipeTier(item.quality_id),Number(item.upgrade_level),true,true,effectiveInheritance(scaling,rules.itemDefs,item),d.category==='pvp'||isEndlessEquipment(item.definition_id),d.growth,item.definition_id);
   const signRules=rules.sign_bonuses??{};
-  const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level)):null;
+  const sign=Object.hasOwn(signRules,item.definition_id)?resolveSignBonuses(scaling,signRules[item.definition_id],Number(item.upgrade_level),{id:item.definition_id,category:d.category}):null;
   const resolved=resolveStoredPlans({...base,...(sign??{})},d.slot,item.attributes??{},item.definition_id);
   return {...(d.slot==='bron'&&d.category==='pvp'?{pvpWeapon:true}:{}),stats:{...base,...(sign??{})},signBonuses:sign?Object.entries(sign).map(([key,value])=>({key,value})):null,planBonuses:resolved.planBonuses,lostBonuses:resolved.lostBonuses,...(d.category==='pvp'&&pvpPool(d.slot)?{planMax:Object.fromEntries((rules.pvpPools?.[d.slot]??pvpPool(d.slot)).map(([k,,max])=>[k,max]))}:{}),reinforced:item.attributes?.reinforced===true&&reinforceable.includes(d.slot),...(takesMarks(d)&&rules.mark_rules?{marks:markView(rules.mark_rules,item.attributes)}:{}),...(set=>set?{set}:{})(setView(rules.item_sets,item.definition_id,wornPvp,id=>rules.itemDefs?.get(id)?.name))};
  }catch{return null;}

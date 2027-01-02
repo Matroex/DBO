@@ -17,6 +17,7 @@ import {StudioPublication} from '../src/content/studio-publication.mjs';
 import {TrainingService} from '../src/character/training-service.mjs';
 import {enrollTournament} from '../src/battle/tournament-enrollment.mjs';
 import {changeWallet} from '../src/economy/wallet.mjs';
+import {listBagUpgrades,upgradeBagItem} from '../src/inventory/upgrade.mjs';
 import {studioPublisher,patchDefinition} from './helpers/publish-during-activity.mjs';
 
 // Walka i sesja trzymają wersję treści ze startu. Po publikacji z wyższym limitem ulepszeń
@@ -224,14 +225,30 @@ test('tournament enrollment settles a spirit session of an older revision',async
  assert.deepEqual((await job(h)).map(j=>j.status),['completed']);
 });
 
-test('a sign bonus on an endless item does not break the snapshot above the upgrade limit',async()=>{
- const h=await hero(),{maxUpgrade}=await definition('combat_rules','item_scaling');
- const {definition_id:item,data}=(await rows("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'category'='pvp' AND data->>'slot'='zbroja' AND data->'qualityIds' ? 'common' ORDER BY definition_id LIMIT 1",[await publishedRevision()]))[0];
+test('a sign bonus on an endless item counts above the upgrade limit, also at the smith',async()=>{
+ const h=await hero(),{maxUpgrade,flatGrowth}=await definition('combat_rules','item_scaling');
+ const owner={accountId:h.account,characterId:h.id};
+ const {definition_id:item,data}=(await rows("SELECT definition_id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' AND data->>'slot'<>'bron' AND data->>'stackable'='false' AND coalesce(data->>'category','pvm')='pvm' ORDER BY definition_id",[await publishedRevision()])).find(x=>isEndlessEquipment(x.definition_id));
+ // Bez umiejętności Kowalstwo kowal nie ulepsza.
+ await pool.query("INSERT INTO character_skills(character_id,skill_id,level) VALUES($1,'kowalstwo',1)",[h.id]);
+ // Do ulepszenia druga sztuka noszonej broni, na poziomie, na którym szansa nie jest jeszcze pełna.
+ const {rows:[bag]}=await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,upgrade_level,bag_slot) SELECT character_id,definition_id,quality_id,1,7,0 FROM inventory_items WHERE character_id=$1 RETURNING id",[h.id]);
+ const entry=async()=>(await listBagUpgrades(pool,owner)).items.find(i=>i.id===bag.id);
  const signs=await definition('combat_rules','sign_bonuses');
- await publish(patchDefinition('combat_rules','sign_bonuses',{[item]:[{key:'defense',base:10,mode:'flat',threshold:0}]}));
- await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,upgrade_level,equipment_slot) VALUES($1,$2,'common',1,$3,$4)",[h.id,item,maxUpgrade+3,'pvp:'+data.slot]);
+ // Próg ponad limitem: bonus przycięty do limitu nie istniałby wcale.
+ await publish(patchDefinition('combat_rules','sign_bonuses',{[item]:[{key:'upgradeChancePct',base:10,mode:'flat',threshold:maxUpgrade+2}]}));
  try{
-  const snapshot=await loadPlayerSnapshot(pool,h.id,await publishedRevision(),{mode:'pvp'});
-  assert.ok(snapshot.equipment.some(i=>i.defense>0));
+  const without=(await entry()).quote.chance;
+  await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,upgrade_level,equipment_slot) VALUES($1,$2,$3,1,$4,$5)",[h.id,item,data.qualityIds[0],maxUpgrade+3,'main:'+data.slot]);
+  const snapshot=await loadPlayerSnapshot(pool,h.id,await publishedRevision());
+  const bonus=Math.ceil(10*flatGrowth)+(data.base?.upgradeChancePct??0);
+  assert.ok(snapshot.equipment.some(i=>i.upgradeChancePct===bonus),JSON.stringify(snapshot.equipment));
+  const listed=await entry();
+  assert.ok(listed.quote.chance>without,listed.quote.chance+' <= '+without);
+  const c=await pool.connect();
+  try{await c.query('BEGIN');await changeWallet(c,{characterId:h.id,currencyId:listed.quote.currency??'gold',delta:BigInt(listed.quote.gold),operationId:randomUUID(),reason:'test'});await c.query('COMMIT');}finally{c.release();}
+  for(const [n,material] of listed.quote.materials.entries())await pool.query("INSERT INTO inventory_items(character_id,definition_id,quality_id,quantity,bag_slot) VALUES($1,$2,'common',$3,$4)",[h.id,material.id,material.count,n+1]);
+  const result=await upgradeBagItem(pool,{...owner,itemId:bag.id,operationId:randomUUID(),expectedQuote:listed.quoteKey});
+  assert.equal(result.quote.chance,listed.quote.chance);
  }finally{await publish(patchDefinition('combat_rules','sign_bonuses',signs));}
 });

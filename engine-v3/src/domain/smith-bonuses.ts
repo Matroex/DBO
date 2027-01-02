@@ -7,6 +7,7 @@ const discountKey='upgradeMaterialDiscount';
 const qualityKey='qualityChancePct';
 interface EquippedSmithItem {
   id: string;
+  category?: unknown;
   level: number;
   base: BonusMap;
   plans?: unknown;
@@ -21,7 +22,7 @@ export function resolveSmithBonuses(
   equipment: readonly EquippedSmithItem[]
 ) {
   const worn = equipment.map(item => {
-    const sign = Object.hasOwn(signs,item.id) ? resolveSignBonuses(scaling,signs[item.id],item.level) : {};
+    const sign = Object.hasOwn(signs,item.id) ? resolveSignBonuses(scaling,signs[item.id],item.level,item) : {};
     const bonuses = {...item.base,...sign};
     if (Array.isArray(item.plans)) {
       const seen=new Set<string>();

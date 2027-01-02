@@ -10,6 +10,6 @@ export function previewItem(definitions,{id,data,qualityId,level}){
  const equippable=data.stackable===false&&isEquipmentSlot(data.slot);
  if(!equippable&&level!==0||level>(data.category==='pvp'||isEndlessEquipment(id)?2147483647:rules.maxUpgrade))throw Error('invalid_content_definition');
  const scaled=scaleItem(rules,data.base??{},data.slot==='energia-ki'?0:qualityRecipeTier(qualityId),level,equippable,equippable,{},data.category==='pvp'||isEndlessEquipment(id),data.growth,id);
- const sign=Object.hasOwn(signs,id)?resolveSignBonuses(rules,signs[id],level):{};
+ const sign=Object.hasOwn(signs,id)?resolveSignBonuses(rules,signs[id],level,{id,category:data.category}):{};
  return {base:data.base??{},resolved:{...scaled,...sign},qualityId,level};
 }
