@@ -4,4 +4,4 @@ Nauka: przywracana wersja może nie znać nowszych systemów gry, więc audyt li
 
 Zrobione: przywrócenie wersji sprzed łowienia; bonus znaku na przedmiocie bez końca ulepszeń powyżej limitu; testy startu treningu i zapisu na turniej po publikacji w trakcie sesji ducha.
 Sprawdzone: nowe testy padają bez poprawki (dla treningu i turnieju: bez reguły nowego limitu).
-Zostało: wersje sprzed statystyk mobów z migracji 212 nadal nie dają się przywrócić (walidator nie przyjmuje ich pól); to decyzja o zasadach gry.
+Zostało: wersje sprzed statystyk mobów z migracji 212 nadal nie dają się przywrócić (walidator nie przyjmuje ich pól); decyzja właściciela: zostawić bez zmian, bez osobnego zadania. Przywrócona wersja sprzed łowienia ma obecne zasady łowienia, a bonus znaku na przedmiocie bez końca ulepszeń rośnie dalej powyżej limitu; oba zachowania zostają.
