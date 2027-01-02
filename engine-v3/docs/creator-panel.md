@@ -63,6 +63,7 @@ Tego, co jest namalowane na obrazku tła (drzewa, domy), nie da się przesuwać.
 | Trwająca walka i zapisany turniej | kończą się na swojej wersji |
 | Otwarte okno kowala ze starą ceną | serwer odrzuca starą wycenę, gracz odświeża |
 | Przywrócenie wersji bez przedmiotu, który gracz już ma | przedmiot zostaje jako wycofany |
+| Przywrócenie wersji sprzed łowienia | zostają obecne zasady łowienia i przedmioty, które dają |
 | Przywrócenie wersji sprzed nowej mapy | mapa zostaje (silnik nie usuwa map), znikają prowadzące do niej portale i misje z jej NPC |
 
 Przywracając wersję zostaw zaznaczone „Przywróć też mapy”. Sama treść zostanie odrzucona, jeśli osierociłaby NPC lub portal.

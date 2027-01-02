@@ -1,4 +1,4 @@
-import {enhancedFlat,enhancedPercent,type ItemScalingRules} from './item-scaling.js';
+import {enhancedFlat,enhancedPercent,isEndlessEquipment,type ItemScalingRules} from './item-scaling.js';
 export interface SignBonus {key:string;base:number;mode:'flat'|'percent';threshold:number}
 export function validateSignBonuses(input:unknown):SignBonus[]{
  if(!Array.isArray(input)||input.length>32)throw Error('Invalid sign definition');
@@ -8,7 +8,9 @@ export function validateSignBonuses(input:unknown):SignBonus[]{
  seen.add(row.key);return {key:row.key,base:row.base,mode:row.mode,threshold:row.threshold};
  });
 }
-export function resolveSignBonuses(r:ItemScalingRules,definition:unknown,level:number){
- if(!Number.isInteger(level)||level<0||level>r.maxUpgrade)throw Error('Invalid sign level');
+// Przedmiot PvP i przedmiot bez końca ulepszeń nie mają limitu: bonus znaku rośnie z poziomem jak statystyki.
+export function resolveSignBonuses(r:ItemScalingRules,definition:unknown,level:number,item:{id:string;category?:unknown}){
+ const limit=item.category==='pvp'||isEndlessEquipment(item.id)?2147483647:r.maxUpgrade;
+ if(!Number.isInteger(level)||level<0||level>limit)throw Error('Invalid sign level');
  return Object.fromEntries(validateSignBonuses(definition).filter(b=>level>=b.threshold).map(b=>[b.key,b.mode==='flat'?enhancedFlat(r,b.base,level-b.threshold):enhancedPercent(r,b.base,level-b.threshold)]));
 }

@@ -4,6 +4,7 @@ import {auditWorldReferences} from '../battle/world-publication-audit.mjs';
 import {reviewWorldGeometry} from '../battle/world-geometry-review.mjs';
 import {readActiveWorldPublication} from '../battle/world-published-catalog.mjs';
 import {diffDefinitions,retiredItemIssues} from './studio-references.mjs';
+import {fishingItemIds,validateFishingRules} from './fishing-rules.mjs';
 import {readPendingPickupPromises,reviewPendingPickupContent} from './pending-pickup-promises.mjs';
 import {auditPendingQuestObjectives} from './studio-quest-objectives.mjs';
 import {auditCustomAssetReferences} from './custom-assets.mjs';
@@ -23,6 +24,9 @@ async function auditRuntime(c,id,definitions,maps){
  for(const audit of runtimeAudits)issues.push(...(await audit(c,id)).issues);
  issues.push(...(await auditPendingQuestObjectives(c,id,definitions)).issues);
  issues.push(...reviewPendingPickupContent(await readPendingPickupPromises(c),definitions,maps).issues);
+ // Bez zasad statystyk mobów żadna walka na mapie nie ruszy (wersje sprzed migracji 212), więc takiej wersji nie da się włączyć.
+ if(!definitions.some(d=>d.kind==='combat_rules'&&d.id==='world_mob_stats'))issues.push({kind:'combat_rules',definition_id:'world_mob_stats',reason:'missing_mob_rules',affected:'1',
+  message:'Ta wersja nie ma zasad statystyk mobów, więc walki na mapie by nie ruszyły. Nie można jej włączyć.'});
  return {ok:issues.length===0,issues};
 }
 const contentMaps=definitions=>{
@@ -51,17 +55,21 @@ async function activateWorld(pool,c,{revisionId,expectedPublicationId,actorAccou
  if(failed.length)throw Object.assign(Error('release_geometry_failed'),{details:failed});
 }
 // Przywrócona wersja nie zna przedmiotów dodanych później, a raz opublikowane zostają:
-// wchodzą do niej jako wycofane.
+// wchodzą do niej jako wycofane. Wersja sprzed łowienia nie ma też jego zasad, a gra i tak
+// pozwala łowić, więc bierze opublikowane zasady razem z przedmiotami, które one dają.
 async function publishedSince(c,baseId,rows){
  const known=new Set(rows.filter(d=>d.kind==='item').map(d=>d.id));
- const {rows:items}=await c.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND kind='item' ORDER BY definition_id",[baseId]);
- return items.filter(d=>!known.has(d.id)).map(d=>({...d,data:{...d.data,retired:true}}));
+ const {rows:current}=await c.query("SELECT kind,definition_id AS id,data FROM content_definitions WHERE revision_id=$1 AND (kind='item' OR (kind='combat_rules' AND definition_id='fishing')) ORDER BY kind,definition_id",[baseId]);
+ const fishing=rows.some(d=>d.kind==='combat_rules'&&d.id==='fishing')?undefined:current.find(d=>d.kind==='combat_rules');
+ const fished=new Set(fishing?fishingItemIds(validateFishingRules(fishing.data)):[]);
+ const items=current.filter(d=>d.kind==='item'&&!known.has(d.id)).map(d=>fished.has(d.id)?d:{...d,data:{...d.data,retired:true}});
+ return fishing?[fishing,...items]:items;
 }
 // Historyczna rewizja pozostaje niezmieniona: przedmioty dostaje jej nowa kopia.
 async function copyWithItems(c,base,target,items){
  const {rows:[copy]}=await c.query('INSERT INTO content_revisions(schema_version,parent_revision_id) SELECT schema_version,$2 FROM content_revisions WHERE id=$1 RETURNING id',[target.id,base.id]);
  await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) SELECT $1,kind,definition_id,data FROM content_definitions WHERE revision_id=$2',[copy.id,target.id]);
- for(const d of items)await c.query("INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,'item',$2,$3::jsonb)",[copy.id,d.id,JSON.stringify(d.data)]);
+ for(const d of items)await c.query('INSERT INTO content_definitions(revision_id,kind,definition_id,data) VALUES($1,$2,$3,$4::jsonb)',[copy.id,d.kind,d.id,JSON.stringify(d.data)]);
  return copy;
 }
 // Silnik nie usuwa map (gracze mogą na nich stać): mapy dodane po przywracanej wersji zostają,
@@ -111,7 +119,7 @@ export class StudioPublication{
   const runtime=await auditRuntime(this.pool,revisionId,rows,maps);
   // Przenoszone przedmioty wejdą do gry z definicjami opublikowanej wersji, więc ich braki liczy audyt na niej;
   // reszta pochodzi z zapisanej rewizji. Razem daje to ten sam wynik co audyt kopii przy przywracaniu.
-  const added=new Set(carried.map(d=>d.id)),isCarried=i=>!i.kind&&added.has(i.definition_id);
+  const added=new Set(carried.filter(d=>d.kind==='item').map(d=>d.id)),isCarried=i=>!i.kind&&added.has(i.definition_id);
   const runtimeIssues=runtime.issues.filter(i=>!isCarried(i));
   if(added.size)runtimeIssues.push(...(await auditRuntime(this.pool,base.id,rows,maps)).issues.filter(isCarried));
   const story=reviewStoryProgression(maps,rows);
@@ -144,7 +152,7 @@ export class StudioPublication{
    if(fingerprint(revisionId,rows,maps)!==expectedFingerprint)throw Error('content_review_conflict');
    let activatedId=revisionId,kept=[];
    const carried=restore?await publishedSince(c,base.id,rows):[];
-   if(carried.length){target=await copyWithItems(c,base,target,carried);activatedId=target.id;kept=carried.map(d=>d.id);rows=[...rows,...carried];}
+   if(carried.length){target=await copyWithItems(c,base,target,carried);activatedId=target.id;kept=carried.filter(d=>d.kind==='item').map(d=>d.id);rows=[...rows,...carried];}
    const report=auditStudioContent(rows,maps);
    if(!report.ok||retiredItemIssues(rows).length||(await auditCustomAssetReferences(c,rows.map(r=>r.data))).length)throw Error('content_audit_failed');
    const previousWorld=await readActiveWorldPublication(c);
