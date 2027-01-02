@@ -20,7 +20,7 @@ Gałęzie wychodzą z `Enginev3` i tam idą pull requesty (`gh`).
 | Reguła | Wymusza |
 |---|---|
 | Bez nowych błędów lintu, w tym w `src/` niezaczekanych zapytań `.query()` i promise'ów ze znanym typem (wywołań na `any` reguła nie widzi) | `npm run lint`; stary dług w `eslint-suppressions.json` |
-| `src/`: bez `loadMap` w pętli i `FOR UPDATE` na `content_revisions` | `npm run lint`; stare w `eslint-suppressions.json` |
+| `src/`: bez `loadMap` w pętli, `FOR UPDATE` na `content_revisions` i `questUpgradeDestination` bez sufitu | `npm run lint`; stare w `eslint-suppressions.json` |
 | Walka, trening i łup czytają z questa tylko bieżący etap | `engine-v3/test/quest-step-db.integration.mjs` |
 | Bez nowych błędów typów w `src/` | `npm run typecheck`; stary dług w `typecheck-baseline.json` |
 | CI uruchamia każdy test bazy (nowego nigdzie nie dopisujesz) i każdy test `.sql` | `npm run test:db`, `tools/harness.test.mjs` |
