@@ -1,6 +1,7 @@
 import {grantItem,restoreStack,defaultBagCapacity} from '../inventory/repository.mjs';
 import {chatText} from './chat.mjs';
 import {publishedRevisionId,revisionItems} from '../content/content-cache.mjs';
+import {allowedUpgrade} from '../content/upgrade-limit.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const mailPageSize=10,mailKinds=['message','report','system'];
 // kind: undefined = wszystkie; 'support' = wspólna skrzynka GM (tylko dla GM/admina).
@@ -86,6 +87,7 @@ export async function deliverMail(client,{recipientId,senderId=null,senderLabel,
 // Nagroda bez okna: do plecaka, a gdy jej część jest pełna, na pocztę bez terminu ważności.
 export async function grantOrMail(c,{characterId,revisionId,definitionId,qualityId,quantity,bound=false,enhancement=0,senderLabel,subject='Nagroda czeka na poczcie'}){
  try{
+  enhancement=await allowedUpgrade(c,definitionId,enhancement);
   const items=await grantItem(c,{characterId,revisionId,definitionId,qualityId,quantity,capacity:defaultBagCapacity,bound});
   if(enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),characterId,enhancement]);
   return items;
@@ -149,7 +151,7 @@ export async function claimMailAttachment(pool,accountId,id,messageId){
   if(!revision)throw Error('mail_invalid_attachment');
   const items=a.rows?await restoreStack(c,{characterId:id,revisionId:revision.id,attachment:a})
    :await grantItem(c,{characterId:id,revisionId:revision.id,definitionId:a.definitionId,qualityId:a.qualityId,quantity:a.quantity,capacity:defaultBagCapacity,upgradeLevel:a.upgradeLevel??0,bound:!!a.bound});
-  if(a.enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),id,a.enhancement]);
+  if(a.enhancement)await c.query('UPDATE inventory_items SET upgrade_level=$3 WHERE id=ANY($1::uuid[]) AND character_id=$2',[items.map(i=>i.id),id,await allowedUpgrade(c,a.definitionId,a.enhancement)]);
   await c.query('UPDATE character_mail SET claimed_at=now(),read_at=COALESCE(read_at,now()) WHERE id=$1',[messageId]);
   await c.query('COMMIT');return {ok:true,items};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

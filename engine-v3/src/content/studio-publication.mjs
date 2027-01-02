@@ -12,6 +12,7 @@ import {reviewStoryProgression} from '../battle/world-story-review.mjs';
 import {auditPublishedItems,auditPersistedItems,auditPersistedIdentities,auditPendingTournamentRewards,auditActiveBattleCatalogs,auditPendingQuestRewards,auditPendingDailyRewards,auditPendingCraftRewards} from './studio-runtime-compatibility.mjs';
 import {createHash} from 'node:crypto';
 import {auditStudioContent} from './studio-audit.mjs';
+import {lowerToUpgradeLimit} from './upgrade-limit.mjs';
 // JSON object property order is not a content change. Array order remains significant.
 const canonical=value=>value instanceof Date?value.toJSON():Array.isArray(value)?value.map(canonical):value!==null&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
 const hash=rows=>createHash('sha256').update(JSON.stringify(canonical(rows))).digest('hex');
@@ -171,6 +172,7 @@ export class StudioPublication{
    // is being modified. NOWAIT avoids deadlocks with character-first transactions.
    await c.query("LOCK TABLE active_world_battles, daily_activity_day_rules, character_daily_activities, character_mail, character_map_pickup_claims, character_quest_progress, character_technique_books, character_techniques, characters, craft_attempts, inventory_items, market_offers, stored_items, tournaments IN SHARE MODE NOWAIT");
    if(!(await auditRuntime(c,activatedId,rows,maps)).ok)throw Error('content_runtime_conflict');
+   await lowerToUpgradeLimit(c,previousDefinitions,rows);
    await c.query("UPDATE content_revisions SET status='archived' WHERE id=$1",[base.id]);
    await c.query("UPDATE content_revisions SET status='published' WHERE id=$1",[target.id]);
    if(world)await activateWorld(this.pool,c,{...world,actorAccountId},{definitions:rows,previousDefinitions,previousBroken,geometry});

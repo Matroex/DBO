@@ -26,8 +26,9 @@ test('reward mutation only changes enhancement on selected owned inventory insta
  const c={query:async(sql,args)=>{calls.push({sql,args});return {rows:[{id,definition_id:'sword',upgrade_level:2,data:sword}]};}};
  assert.deepEqual(await applyQuestUpgrade(c,{characterId:'hero',revisionId:'rev',step:step(undefined),itemId:id}),{itemId:id,from:2,to:4});
  assert.match(calls[0].sql,/i.character_id=\$1 AND i.id=\$2 AND i.bag_slot IS NOT NULL/);
- assert.equal(calls[1].sql,'UPDATE inventory_items SET upgrade_level=$3 WHERE character_id=$1 AND id=$2');
- assert.deepEqual(calls[1].args,['hero',id,4]);
+ const writes=calls.filter(q=>!q.sql.startsWith('SELECT'));
+ assert.deepEqual(writes.map(q=>q.sql),['UPDATE inventory_items SET upgrade_level=$3 WHERE character_id=$1 AND id=$2']);
+ assert.deepEqual(writes[0].args,['hero',id,4]);
 });
 test('candidate listing excludes nonmatching and already upgraded items',async()=>{
  const c={query:async()=>({rows:[{id:'a',definition_id:'sword',upgrade_level:2,quality_id:'common',bag_slot:0,data:sword},{id:'b',definition_id:'sword',upgrade_level:4,data:sword},{id:'c',definition_id:'other',upgrade_level:2,data:sword}]})};

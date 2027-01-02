@@ -1,6 +1,7 @@
 import {beginGmReceipt,saveGmReceipt} from './gm-receipt.mjs';
 import {settleSpiritJob} from './spirit-session.mjs';
 import {listInventory,canSetInventoryUpgrade} from '../inventory/repository.mjs';
+import {allowedUpgrade} from '../content/upgrade-limit.mjs';
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function getGmInventory(pool,actorId,characterId){
  if(typeof characterId!=='string'||!uuid.test(characterId))throw Error('invalid_request');
@@ -41,6 +42,7 @@ export async function editGmInventory(pool,actorId,input){
   if(!item)throw Error('not_found');
   if(item.quality_id!==input.expectedQualityId||item.upgrade_level!==input.expectedUpgradeLevel)throw Error('item_changed');
   if(!item.data.qualityIds?.includes(input.qualityId)||input.upgradeLevel!==item.upgrade_level&&!canSetInventoryUpgrade(item.data))throw Error('invalid_item');
+  if(input.upgradeLevel!==item.upgrade_level&&await allowedUpgrade(c,item.definition_id,input.upgradeLevel)<input.upgradeLevel)throw Error('invalid_item');
   if(item.equipment_slot)await settleSpiritJob(c,input.characterId);
   await c.query('UPDATE inventory_items SET quality_id=$2,upgrade_level=$3 WHERE id=$1',[item.id,input.qualityId,input.upgradeLevel]);
   await c.query("INSERT INTO admin_audit(actor_id,action,target_id,details) VALUES($1,'character.inventory.edit',$2,$3::jsonb)",[actorId,input.characterId,JSON.stringify({itemId:item.id,definitionId:item.definition_id,old:{qualityId:item.quality_id,upgradeLevel:item.upgrade_level},value:{qualityId:input.qualityId,upgradeLevel:input.upgradeLevel}})]);
