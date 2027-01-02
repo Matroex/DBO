@@ -166,6 +166,7 @@ export function createPlayerApi({baseUrl='',fetchImpl=globalThis.fetch,storage=n
   mailBattle:(id,messageId)=>request(character(id,'/mail/'+encodeURIComponent(messageId)+'/battle')),
   mailThread:(id,messageId)=>request(character(id,'/mail/'+encodeURIComponent(messageId)+'/thread')),
   markMailRead:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/read'),{}),
+  claimAllMail:id=>post(character(id,'/mail/claim-all'),{}),
   claimMail:(id,messageId)=>post(character(id,'/mail/'+encodeURIComponent(messageId)+'/claim'),{}),
   sendGuildGroupMail:(id,subject,body,operationId)=>post(character(id,'/guild/group'),{subject,body,operationId}),
   guildActivity:id=>request(character(id,'/guild/activity')),

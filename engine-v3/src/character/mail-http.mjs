@@ -2,7 +2,7 @@ import {getGmInventory,editGmInventory} from './gm-inventory.mjs';
 import {setGmStat,getGmStats,getGmHistory} from './gm-stats.mjs';
 import {grantGmItem} from './gm-items.mjs';
 import {sendGmMail,gmMailCatalog,broadcastGmMail} from './gm-mail.mjs';
-import {sendPlayerMail,characterInbox,markMailRead,claimMailAttachment,deleteMail,mailThread,mailBattle,mailCounts} from './mail.mjs';
+import {sendPlayerMail,characterInbox,markMailRead,claimMailAttachment,claimAllMailAttachments,deleteMail,mailThread,mailBattle,mailCounts} from './mail.mjs';
 const pattern=/^\/api\/v1\/characters\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/mail(?:\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(read|claim|thread|battle))?$/i;
 export function mailHandler(auth,pool){
  return async(req,path)=>{
@@ -52,9 +52,10 @@ export function mailHandler(auth,pool){
   }
   const pageMatch=/^(.+\/mail)(?:\/(message|report|system|support))?\/page\/(\d{1,7})$/.exec(path);
   const deleteMatch=/^(.+\/mail)\/delete$/.exec(path);
-  const match=pattern.exec(pageMatch?pageMatch[1]:deleteMatch?deleteMatch[1]:path);if(!match)return null;
+  const claimAllMatch=/^(.+\/mail)\/claim-all$/.exec(path);
+  const match=pattern.exec(pageMatch?pageMatch[1]:deleteMatch?deleteMatch[1]:claimAllMatch?claimAllMatch[1]:path);if(!match)return null;
   const [,id,messageId,rawAction]=match,action=rawAction?.toLowerCase();
-  const method=action==='thread'||action==='battle'?'GET':action||deleteMatch?'POST':'GET';
+  const method=action==='thread'||action==='battle'?'GET':action||deleteMatch||claimAllMatch?'POST':'GET';
   if(req.method!==method)return {status:405,headers:{Allow:method},body:{error:'method_not_allowed'}};
   const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization??'')?.[1];
   const account=token?await auth.authenticate(token):null;
@@ -71,7 +72,7 @@ export function mailHandler(auth,pool){
    }catch{return {status:400,body:{error:'invalid_request'}};}
   }
   try{
-   const body=deleteMatch?await deleteMail(pool,account.id,id,ids):action==='thread'?await mailThread(pool,account.id,id,messageId):action==='battle'?await mailBattle(pool,account.id,id,messageId):action==='read'?await markMailRead(pool,account.id,id,messageId):action==='claim'?await claimMailAttachment(pool,account.id,id,messageId):await characterInbox(pool,account.id,id,pageMatch?Number(pageMatch[3]):1,pageMatch?.[2]);
+   const body=claimAllMatch?await claimAllMailAttachments(pool,account.id,id):deleteMatch?await deleteMail(pool,account.id,id,ids):action==='thread'?await mailThread(pool,account.id,id,messageId):action==='battle'?await mailBattle(pool,account.id,id,messageId):action==='read'?await markMailRead(pool,account.id,id,messageId):action==='claim'?await claimMailAttachment(pool,account.id,id,messageId):await characterInbox(pool,account.id,id,pageMatch?Number(pageMatch[3]):1,pageMatch?.[2]);
    return {status:200,body};
   }catch(e){
    if(e.message==='not_found')return {status:404,body:{error:'not_found'}};

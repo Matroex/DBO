@@ -564,7 +564,7 @@ setInterval(()=>void guildHeartbeat(),30000);
 let mailRequest=0,mailSelected=null,mailPage=1,mailKind='message',mailIsGm=false,mailMessages=[],mailConfirm='';
 const mailKindNames={message:'Wiadomości',report:'Raporty',system:'Wiadomości Systemowe',support:'Support'};
 function clearMailView(){
- mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailWindow').hidden=true;$('mailDetail').hidden=true;$('mailReply').hidden=true;$('mailThread').replaceChildren();$('mailReplyText').value='';$('mailReplyStatus').textContent='';$('mailClaim').hidden=true;$('mailInvite').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
+ mailShown=false;mailRequest++;mailSelected=null;mailMessages=[];mailConfirm='';$('mailPrev').hidden=true;$('mailNext').hidden=true;$('mailPage').textContent='';$('mailRows').replaceChildren();$('mailWindow').hidden=true;$('mailDetail').hidden=true;$('mailReply').hidden=true;$('mailThread').replaceChildren();$('mailReplyText').value='';$('mailReplyStatus').textContent='';$('mailClaim').hidden=true;$('mailClaimAll').hidden=true;$('mailInvite').hidden=true;$('mailStatus').textContent='';$('mailAll').checked=false;for(const key of ['Subject','Sender','Body','Attachment'])$('mail'+key).textContent='';
 }
 // Zaproszenie do przyjaciół z Raportów: odpowiedź usuwa wiadomość.
 async function inviteAnswer(action,m){
@@ -625,10 +625,10 @@ async function refreshMail(selected=null,page=mailPage){
  let request=++mailRequest;
  const current=()=>request===mailRequest&&character===id()&&currentPage==='mail'&&api.authenticated()&&kind===mailKind;
  try{
-  const {messages,total,unread,pageSize,unreadKinds,isGm}=await api.inbox(character,page,kind);if(!current())return;
+  const {messages,total,unread,pageSize,unreadKinds,isGm,claimable}=await api.inbox(character,page,kind);if(!current())return;
   mailIsGm=!!isGm;
   for(const b of $('mailTabs').querySelectorAll('.mail-badge')){const n=unreadKinds?.[b.parentNode.dataset.mailKind]??0;b.hidden=!n;b.textContent=String(n);}
-  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;mailMessages=messages;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
+  const pages=Math.max(1,Math.ceil(Number(total)/pageSize));if(page>pages){await refreshMail(null,pages);return;}clearMailView();request=mailRequest;mailPage=page;mailMessages=messages;$('mailClaimAll').hidden=!claimable;$('mailPage').textContent=page+' / '+pages;$('mailPrev').hidden=page<=1;$('mailNext').hidden=page>=pages;
   $('mailStatus').textContent=Number(total)>0?'Razem: '+total+' · Nieprzeczytane: '+unread:'Brak wiadomości.';
   const openMailBattle=async(characterId,m)=>{
    let data=null,failure='';
@@ -681,6 +681,16 @@ $('mailRefresh').onclick=()=>void refreshMail(mailSelected);
 $('mailPrev').onclick=()=>{if(mailPage>1)void refreshMail(null,mailPage-1);};
 $('mailNext').onclick=()=>void refreshMail(null,mailPage+1);
 $('mailClaim').onclick=async()=>{if(busy||currentPage!=='mail'||!mailSelected||$('mailClaim').hidden)return;const character=id(),message=mailSelected;let saved=false;await run(async()=>{await api.claimMail(character,message);saved=true;},true);if(saved&&id()===character&&currentPage==='mail'){await refreshMail(message);await syncView();}};
+// Odbiera załączniki ze wszystkich zakładek naraz; czego nie zmieści plecak, zostaje na poczcie.
+$('mailClaimAll').onclick=async()=>{
+ if(busy||currentPage!=='mail')return;
+ const character=id();let result=null,failure='';
+ await run(async()=>{try{result=await api.claimAllMail(character);}catch(error){if(error.status===401)throw error;failure=error.message;}},true);
+ if(id()!==character||currentPage!=='mail')return;
+ await refreshMail(mailSelected);
+ $('mailStatus').textContent=result?'Odebrane przesyłki: '+result.claimed+'. Zostało na poczcie: '+result.left+(result.left?' (nie zmieściły się w plecaku albo nie dało się ich odebrać).':'.'):'Nie udało się odebrać: '+failure;
+ if(result?.claimed)await syncView();
+};
 const mailButton=document.createElement('button');mailButton.type='button';mailButton.dataset.page='mail';mailButton.textContent='POCZTA';mailButton.onclick=()=>{showPage('mail','POCZTA');if(currentPage==='mail'){setMailKind('message');void refreshMail(null,1);}};$('nav').append(mailButton);
 // Kreator zawartości działa poza grą (/creator, własne logowanie); w grze jest tylko odnośnik dla admina.
 let gmMailAllowed=false,gmCreatorAllowed=false;
