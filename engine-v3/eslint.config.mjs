@@ -22,6 +22,12 @@ const towerPace = {
   message: 'Pass only the callback: the timer argument of autoSend is for tests.',
   selector: 'CallExpression[callee.property.name="autoSend"][arguments.length>1]',
 };
+// The default ceiling of 10 ignores the published item_scaling.maxUpgrade (ADR 0024): take it from publishedCeiling
+// or from the audited definitions.
+const upgradeCeiling = {
+  message: 'Pass the ceiling: without the fourth argument questUpgradeDestination ignores the published upgrade limit.',
+  selector: 'CallExpression:matches([callee.name="questUpgradeDestination"], [callee.property.name="questUpgradeDestination"])[arguments.length<4]',
+};
 export default [
   {ignores: ['dist/**', 'node_modules/**', 'backups/**']},
   js.configs.recommended,
@@ -72,7 +78,7 @@ export default [
   {
     files: ['src/**/*.mjs'],
     ignores: ['src/battle/world-map-names.mjs'],
-    rules: {'no-restricted-syntax': ['error', revisionLock, towerPace, ...[
+    rules: {'no-restricted-syntax': ['error', revisionLock, towerPace, upgradeCeiling, ...[
       ':matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement) > .body',
       'CallExpression[callee.property.name=/^(map|flatMap|forEach|filter|find|some|every|reduce)$/] > :function',
     ].map(repeated => ({
